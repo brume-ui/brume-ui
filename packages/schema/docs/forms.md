@@ -200,12 +200,12 @@
 
 ## 結構欄位與版型節點
 
-- `{ type: 'keyValue', keyLabel?, valueLabel?, max? }`：值是 `{ key, value }[]`，用陣列而不是物件，順序才不會丟，空值也不會在 `{}` 與 `[]` 之間漂移。最多 200 組（`max` 可再調低），key 最長 255 字、value 最長 65,535 字。**儲存**時是單一 `array`／`json` cast 屬性裡的 JSON 物件 `{ "k": "v" }`（與 Dcat 相容），空值存 `{}`；讀取接受物件、清單（key 變成 `"0"`、`"1"`…）、`[]` 與 `null`。key 會去除前後空白、不可為空、不可重複（無論有沒有宣告規則）；value 一律是字串，空值保留為 `""`。看起來像數字的 key（`"1"`）仍是 key，儲存的 JSON 永遠是物件。
+- `{ type: 'keyValue', keyLabel?, valueLabel?, max? }`：值是 `{ key, value }[]`，用陣列而不是物件，傳輸時順序才不會丟，空值也不會在 `{}` 與 `[]` 之間漂移。最多 200 組（`max` 可再調低），key 最長 255 字、value 最長 65,535 字。**儲存**時是單一 `array`／`json` cast 屬性裡的 JSON 物件 `{ "k": "v" }`（與 Dcat 相容），空值存 `{}`。順序只在文字型欄位（`text` 等，搭配 `array`／`json` cast）裡保留；原生 JSON 欄位（MySQL `json`、PostgreSQL `jsonb`）會依資料庫自己的順序回傳 key，與 Dcat 相同。讀取接受物件、清單（key 變成 `"0"`、`"1"`…）、`[]` 與 `null`。key 會去除前後空白、不可為空、不可重複（無論有沒有宣告規則）；value 一律是字串，空值保留為 `""`。看起來像數字的 key（`"1"`）仍是 key，儲存的 JSON 永遠是物件。
 - `{ type: 'list', min?, max?, maxLength?, sortable? }`：值是 `string[]`，順序保留、可重複，最多 500 項。**儲存**為 JSON 清單。只含空白的項目在儲存時（瀏覽器與伺服器）丟棄；`min`／`max` 計算保留下來的項目，`maxLength` 限制每一項（預設 255）。`min > max` 是宣告階段的錯誤，不是 schema 的錯誤。
 - `{ type: 'autocomplete', options?, remote?, minLength?, maxLength? }`：值是 `string | null`，與 `text` 相同（空白 → `null`）。建議永遠不限制輸入值：沒有符合的文字照輸入儲存。靜態 `options` 是 `string[]`（最多 500 項），屬於 `PlainFieldDef`（排在 `plainFields` 最後）；`remote` 變體不是。`options` 與 `remote` 擇一。
 - `{ type: 'tree', options, mode, expanded? }`：`options` 是攤平、深度優先的 `{ value, label, depth, disabled? }[]`，`depth` 0 為根，最多 2,000 個節點、深度最多 20。值是節點 id 的 `string[]`。`mode: 'leaves'`（預設行為：父子連動，只儲存葉節點，與 Dcat 預設相同）、`'all'`（連動，每個完全勾選的節點都儲存，包含父節點）、`'independent'`（不連動，恰為勾選的節點）。伺服器每次寫入與讀取都會正規化到欄位的 mode：`leaves` 下儲存的父節點 id 展開為其葉節點；`all` 下葉節點全部在內的父節點會補上；讀取時未知 id 丟棄，寫入時未知 id 拒絕。儲存順序是樹的深度優先順序。
 - `multipleSelect` 的 `appearance: 'listbox'`：以清單框呈現，值仍是 `string[]`；只接受靜態 `options`，不可與 `remote` 同用。
-- `repeater` 的 `layout?: 'stack' | 'table'`：省略時為 `'stack'`。`'table'` 只允許欄位節點作為直接子節點（不可有 `section`、`row`、`columns`、`block`、`embeds`、`fieldset`、`group`，也不可在欄內放巢狀的 repeater／relation／upload／richText）。這條規則由宣告檢查（伺服器與 renderer）強制，不在 JSON Schema 內。
+- `repeater` 的 `layout?: 'stack' | 'table'`：省略時為 `'stack'`。`'table'` 只允許欄位節點作為直接子節點（不可有 `section`、`row`、`columns`、`block`、`embeds`、`fieldset`、`group`，也不可在欄內放 repeater／relation／upload／richText／keyValue／list／tree／custom，或 `appearance: 'listbox'` 的 `multipleSelect`）。這條規則由宣告檢查（伺服器與 renderer）強制，不在 JSON Schema 內。
 - `{ type: 'fieldset', key, title, collapsed? }`：可收合的欄位群組，只是版型，值路徑不變；`collapsed` 只是初始狀態。收合不會丟值，也不會略過驗證。不能放進 `row`。
 - `{ type: 'group', showWhen, children }`：**只做呈現**的條件群組，`showWhen` 必填。群組內每個欄位也必須帶同一個 `showWhen`；consumer 不可只靠 `group` 判斷欄位是否啟用（伺服器的啟用判斷、驗證與寫入只看欄位自己的 `showWhen`）。不能放進 `row`。
 - `keyValue`、`list`、`tree` 與 listbox 外觀的 `multipleSelect` 都不是 `PlainFieldDef`，不能出現在 Action 輸入欄位、快速新增或 `upload.extra`。
@@ -220,7 +220,7 @@
 - `list`：項目**不** trim，但只含空白的項目在 `min`／`max`／送出前丟棄。依序：`required` 規則（`null`、`undefined`、空陣列或丟棄後為空都算失敗；失敗時只回這一個欄位錯誤，其餘檢查略過）→ 項目數少於 `min`（欄位錯誤，路徑 `name`；`min` 對空清單也成立）→ 項目數超過 `min(max ?? 500, 500)`（欄位錯誤）→ 逐項超過 `maxLength`（預設 255）（`name.N`）。非字串項目是形狀錯誤（欄位錯誤）。
 - `tree`：以欄位的 `mode` 正規化（寫入時未知 id 在瀏覽器端直接丟棄，伺服器則拒絕直接 POST 的未知 id）；`required` 指正規化後至少一個 id（`null`、`undefined`、空陣列或正規化後為空都算失敗；失敗時只回這一個欄位錯誤）。
 - `autocomplete`：等同 `text`（`''` 存為 `null`；`minLength`／`maxLength`／規則同 `text`）。
-- 條件：`empty` 套用在 `keyValue`／`list`／`tree` 時，看的是正規化後的值（只有空白列／項目、只有未知 id = 空）；`null`、`undefined` 與 `[]` 都是「空」。形狀錯誤的值（字串、數字、非陣列物件、非配對列、非字串項目）視為無效，條件保守地視為成立。共用 fixture：`fixtures/conditions/evaluation.json`。
+- 條件：`empty` 套用在 `keyValue`／`list`／`tree` 時，看的是正規化後的值（只有空白列／項目、只有未知 id = 空）；`null`、`undefined` 與 `[]` 都是「空」。形狀錯誤的值（字串、數字、非陣列物件、非配對列、非字串項目）不會正規化：伺服器對該欄位回 422；整個值不是陣列時，依賴它的條件保守地視為成立，陣列裡個別項目形狀錯誤時，條件直接以原始值判斷。瀏覽器端不另外檢查形狀。共用 fixture：`fixtures/conditions/evaluation.json`。
 - 隱藏、停用或唯讀的欄位不正規化也不驗證，草稿原樣保留（與既有的隱藏欄位語意相同）。
 
 ### 哪一層拒絕什麼
