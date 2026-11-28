@@ -255,3 +255,42 @@ describe('DualListbox', () => {
     expect(spy).toHaveBeenLastCalledWith(['gone', 'a']);
   });
 });
+
+describe('DualListbox scrolling', () => {
+  it('never scrolls the page: renders and keyboard moves do not call scrollIntoView', () => {
+    const spy = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = spy;
+    try {
+      const view = setup({ value: ['a'] });
+      view.rerender(
+        <BrumeProvider adapter={createMemoryAdapter()}>
+          <Harness value={['a']} />
+        </BrumeProvider>,
+      );
+      avail().focus();
+      fireEvent.keyDown(avail(), { key: 'ArrowDown' });
+      fireEvent.keyDown(avail(), { key: 'End' });
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it('scrolls only its own pane, and only when the active option changes', () => {
+    setup();
+    const box = avail();
+    const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
+    box.getBoundingClientRect = () => rect(100, 200);
+    for (const option of within(box).getAllByRole('option'))
+      option.getBoundingClientRect = () => rect(260, 290);
+    expect(box.scrollTop).toBe(0);
+    box.focus();
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    expect(box.scrollTop).toBe(90);
+    // A re-render with the same active option leaves the pane where the user put it.
+    box.scrollTop = 0;
+    fireEvent.keyDown(box, { key: 'Shift' });
+    expect(box.scrollTop).toBe(0);
+  });
+});

@@ -533,6 +533,24 @@ test.describe('fieldset and table', () => {
     await expect.poll(async () => (await draft(page)).regions).toEqual(['tw', 'outer']);
   });
 
+  test('the dual listbox never scrolls the page when another field re-renders the form', async ({
+    page,
+  }) => {
+    // A short viewport puts the listbox below the fold.
+    await page.setViewportSize({ width: 1440, height: 320 });
+    await openLayout(page, 'fieldset');
+    await trigger(page, SHIPPING).click();
+    const group = page.getByRole('group', { name: '配送地區', exact: true });
+    await expect(group.getByRole('listbox', { name: /可選/ })).toBeAttached();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const first = page.getByRole('textbox', { name: '商品名稱' });
+    await first.focus();
+    const before = await page.evaluate(() => window.scrollY);
+    await page.keyboard.type('xyz');
+    await expect(first).toHaveValue(/xyz$/);
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  });
+
   test('wide: the panes sit side by side', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openLayout(page, 'fieldset');

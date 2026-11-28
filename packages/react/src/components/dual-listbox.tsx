@@ -288,12 +288,23 @@ function Pane({
     state.active !== null && positions.has(state.active) ? state.active : (list[0]?.value ?? null);
   const picked = new Set(state.picked);
 
+  // Keep the active option in view inside the pane. Only the pane scrolls:
+  // `scrollIntoView` would also scroll every ancestor, moving the page each
+  // time the form re-renders. Nothing happens until the active option changes.
+  const scrolledFor = useRef(activeValue);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: optionId derives from the same list as activeValue.
   useEffect(() => {
-    if (activeValue === null) return;
-    root.current
-      ?.querySelector<HTMLElement>(`[id="${optionId(activeValue)}"]`)
-      ?.scrollIntoView?.({ block: 'nearest' });
-  });
+    if (scrolledFor.current === activeValue) return;
+    scrolledFor.current = activeValue;
+    const pane = root.current;
+    if (!pane || activeValue === null) return;
+    const option = pane.querySelector<HTMLElement>(`[id="${optionId(activeValue)}"]`);
+    if (!option) return;
+    const box = pane.getBoundingClientRect();
+    const item = option.getBoundingClientRect();
+    if (item.top < box.top) pane.scrollTop -= box.top - item.top;
+    else if (item.bottom > box.bottom) pane.scrollTop += item.bottom - box.bottom;
+  }, [activeValue]);
 
   const range = (from: string, to: string) => {
     const a = positions.get(from) ?? -1;
