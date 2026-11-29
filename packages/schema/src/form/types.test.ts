@@ -94,6 +94,23 @@ type KeyValueInPlain = Extract<FieldDef, { type: 'keyValue' }>;
 // @ts-expect-error keyValue 不是 PlainFieldDef
 const keyValueInPlain = (x: KeyValueInPlain): PlainFieldDefInferred => x;
 
+type MarkdownInPlain = Extract<FieldDef, { type: 'markdown' }>;
+// @ts-expect-error markdown 不是 PlainFieldDef
+const markdownInPlain = (x: MarkdownInPlain): PlainFieldDefInferred => x;
+type MapInPlain = Extract<FieldDef, { type: 'map' }>;
+// @ts-expect-error map 不是 PlainFieldDef
+const mapInPlain = (x: MapInPlain): PlainFieldDefInferred => x;
+type MarkdownInExtra = Omit<Extract<FieldDef, { type: 'upload' }>, 'extra'> & {
+  extra?: (Extract<FieldDef, { type: 'markdown' }> | Extract<FieldDef, { type: 'map' }>)[];
+};
+// @ts-expect-error markdown 與 map 不可放進 upload.extra
+const markdownInExtra = (x: MarkdownInExtra): FieldDefInferred => x;
+type GoogleMapWithoutGoogle =
+  | Exclude<FieldDef, { type: 'map' }>
+  | { type: 'map'; name: string; label: string; provider: 'google' };
+// @ts-expect-error provider 為 google 時 google 必填
+const googleMapWithoutGoogle = (x: GoogleMapWithoutGoogle): FieldDefInferred => x;
+
 describe('form types agree with their schemas', () => {
   // 真正的檢查是 tsc（pnpm typecheck）；這裡只讓 vitest 載入本檔，通過不代表型別一致。
   it('is a compile-time guard: pnpm typecheck fails on drift, not this test', () => {
@@ -118,7 +135,11 @@ describe('form types agree with their schemas', () => {
       groupWithoutShowWhen,
       listboxWithRemote,
       keyValueInPlain,
-    ]).toHaveLength(20);
+      markdownInPlain,
+      mapInPlain,
+      markdownInExtra,
+      googleMapWithoutGoogle,
+    ]).toHaveLength(24);
   });
 });
 

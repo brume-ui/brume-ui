@@ -175,6 +175,100 @@ describe('schema 0.4', () => {
     }
   });
 
+  it('accepts markdown and map at their option bounds on both validators, rejects them outside', () => {
+    const form = fixture('fixtures/valid', 'form-full.json') as {
+      page: { form: { nodes: unknown[] } };
+    };
+    const md = { type: 'markdown', name: 'notes', label: '備註' };
+    const map = { type: 'map', name: 'place', label: '位置', provider: 'leaflet' };
+    const google = { key: 'k' };
+    const cases: [string, Record<string, unknown>, boolean][] = [
+      ['markdown plain', md, true],
+      ['markdown height 120', { ...md, height: 120 }, true],
+      ['markdown height 2000', { ...md, height: 2000 }, true],
+      ['markdown height 2001', { ...md, height: 2001 }, false],
+      ['markdown maxLength 1', { ...md, maxLength: 1 }, true],
+      ['markdown maxLength 65535', { ...md, maxLength: 65535 }, true],
+      ['markdown maxLength 0', { ...md, maxLength: 0 }, false],
+      ['markdown maxLength 65536', { ...md, maxLength: 65536 }, false],
+      ['markdown images without maxSize', { ...md, images: { accept: ['image/png'] } }, false],
+      ['map height 160', { ...map, height: 160 }, true],
+      ['map height 800', { ...map, height: 800 }, true],
+      ['map height 801', { ...map, height: 801 }, false],
+      ['map zoom 1', { ...map, zoom: 1 }, true],
+      ['map zoom 20', { ...map, zoom: 20 }, true],
+      ['map zoom 0', { ...map, zoom: 0 }, false],
+      ['map zoom 21', { ...map, zoom: 21 }, false],
+      ['map zoom 1.5', { ...map, zoom: 1.5 }, false],
+      ['map center at the bounds', { ...map, center: { lat: -90, lng: 180 } }, true],
+      ['map center lat 91', { ...map, center: { lat: 91, lng: 0 } }, false],
+      ['map center lng -181', { ...map, center: { lat: 0, lng: -181 } }, false],
+      ['map center lng missing', { ...map, center: { lat: 0 } }, false],
+      [
+        'map tiles maxZoom 22',
+        { ...map, tiles: { url: 'u', attribution: 'a', maxZoom: 22 } },
+        true,
+      ],
+      [
+        'map tiles maxZoom 23',
+        { ...map, tiles: { url: 'u', attribution: 'a', maxZoom: 23 } },
+        false,
+      ],
+      ['map tiles without attribution', { ...map, tiles: { url: 'u' } }, false],
+      ['map search without url', { ...map, search: {} }, true],
+      ['map google provider with key', { ...map, provider: 'google', google }, true],
+      ['map google provider without google', { ...map, provider: 'google' }, false],
+      ['map leaflet with unused google', { ...map, google }, true],
+      ['map without provider', { type: 'map', name: 'p', label: 'P' }, false],
+      ['map unknown provider', { ...map, provider: 'bing' }, false],
+    ];
+    for (const [name, f, ok] of cases) {
+      const copy = structuredClone(form);
+      copy.page.form.nodes.push({ type: 'field', field: f });
+      expect(validateEnvelope(copy).ok, name).toBe(ok);
+      expect(checkEnvelope(copy), `ajv ${name}`).toBe(ok);
+    }
+  });
+
+  it('accepts markdown and map in a stacked JSON repeater row, rejects them in upload.extra', () => {
+    const form = fixture('fixtures/valid', 'form-full.json') as {
+      page: { form: { nodes: unknown[] } };
+    };
+    const md = { type: 'markdown', name: 'notes', label: '備註' };
+    const map = { type: 'map', name: 'place', label: '位置', provider: 'leaflet' };
+    const row = structuredClone(form);
+    row.page.form.nodes.push({
+      type: 'field',
+      field: {
+        type: 'repeater',
+        name: 'r',
+        label: 'R',
+        mode: 'json',
+        nodes: [md, map].map((field) => ({ type: 'field', field })),
+      },
+    });
+    expect(validateEnvelope(row)).toEqual({ ok: true });
+    expect(checkEnvelope(row), JSON.stringify(checkEnvelope.errors)).toBe(true);
+    for (const extra of [md, map]) {
+      const bad = structuredClone(form);
+      bad.page.form.nodes.push({
+        type: 'field',
+        field: {
+          type: 'upload',
+          name: 'u',
+          label: 'U',
+          kind: 'file',
+          multiple: false,
+          accept: ['a/b'],
+          maxSize: 1,
+          extra: [extra],
+        },
+      });
+      expect(validateEnvelope(bad).ok, extra.type).toBe(false);
+      expect(checkEnvelope(bad), `ajv ${extra.type}`).toBe(false);
+    }
+  });
+
   it('accepts color and tel in an action form and quick create, rejects bad swatches and an html node in a row', () => {
     const base = fixture('fixtures/valid', 'grid-full.json') as GridFull;
     const extras = [

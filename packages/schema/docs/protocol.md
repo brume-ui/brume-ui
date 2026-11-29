@@ -50,6 +50,19 @@
 
 見 [forms.md 的富文字欄位](./forms.md#富文字欄位richtext)。`RichTextImageResponse.url` 直接寫進 HTML 的 `<img src>`，不是暫存 token。
 
+## 地名搜尋（Geocode）
+
+`map` 欄位（Leaflet）的 `search.url` 是一個 GET 端點：`GET {search.url}?q=<2..200 字>`。見 [forms.md 的地圖欄位](./forms.md#地圖欄位map)。
+
+| 狀態 | 意義                                                                                                                           |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 200  | `GeocodeResponse`：`{ results: { label, lat, lng }[] }`，最多 5 筆，可以是空陣列；`lat`／`lng` 是十進位字串，格式同 `map` 的值 |
+| 422  | `q` 不是 2–200 字                                                                                                              |
+| 429  | 被限流                                                                                                                         |
+| 502  | 上游地理編碼服務失敗                                                                                                           |
+
+瀏覽器從不直接呼叫 Nominatim；只有按 Enter 或搜尋鈕才送出請求，不會每個按鍵一次（Nominatim 的使用政策禁止 autocomplete）。
+
 ## 挑選器
 
 `PickerSearchResponse` 的 `columns` 與 `sections` 供挑選器顯示欄位與分區。挑選器搜尋打的是同一個 `endpoints.options`（`{source}` 為挑選器的來源鍵），多帶 `section=<key>` 選分區，`key` 取自 `sections[].key`；搜尋省略時為第一個分區；帶 `value[]` 解析已選標籤且未指定 section 時使用授權 base scope，明確指定 section 時仍限於該分區。參數名稱定義在 `OPTIONS_PARAMS`。挑選器 UI 在子計畫 3 實作。

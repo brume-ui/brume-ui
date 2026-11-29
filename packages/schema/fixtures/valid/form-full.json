@@ -399,6 +399,45 @@
             {
               "type": "field",
               "field": {
+                "type": "markdown",
+                "name": "notes",
+                "label": "備註",
+                "height": 240,
+                "maxLength": 20000,
+                "images": { "accept": ["image/jpeg", "image/png"], "maxSize": 2097152 }
+              }
+            },
+            {
+              "type": "field",
+              "field": {
+                "type": "map",
+                "name": "place",
+                "label": "位置",
+                "provider": "leaflet",
+                "height": 320,
+                "zoom": 15,
+                "center": { "lat": 25.0339, "lng": 121.5645 },
+                "tiles": {
+                  "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                  "attribution": "© OpenStreetMap contributors",
+                  "maxZoom": 19
+                },
+                "search": { "url": "/admin/geocode" }
+              }
+            },
+            {
+              "type": "field",
+              "field": {
+                "type": "map",
+                "name": "branch",
+                "label": "門市",
+                "provider": "google",
+                "google": { "key": "demo-key", "mapId": "demo-map" }
+              }
+            },
+            {
+              "type": "field",
+              "field": {
                 "type": "upload",
                 "name": "manual",
                 "label": "說明書",

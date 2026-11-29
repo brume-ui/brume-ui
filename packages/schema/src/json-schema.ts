@@ -11,6 +11,7 @@ import { PageEnvelopeSchema } from './page';
 import { DisplaySchema, InlineEditorSchema } from './protocol/display';
 import { FilterInputSchema } from './protocol/filter';
 import { FormSubmitRequestSchema, FormSubmitResponseSchema } from './protocol/form';
+import { GeocodeResponseSchema } from './protocol/geocode';
 import {
   ActionRequestSchema,
   ActionResponseSchema,
@@ -74,6 +75,7 @@ export function emitJsonSchema(): string {
       UploadTempResponse: plain(UploadTempResponseSchema),
       UploadValue: plain(UploadValueSchema),
       RichTextImageResponse: plain(RichTextImageResponseSchema),
+      GeocodeResponse: plain(GeocodeResponseSchema),
       ReorderMoveRequest: plain(ReorderMoveRequestSchema),
       ReorderListRequest: plain(ReorderListRequestSchema),
       ReorderResponse: plain(ReorderResponseSchema),

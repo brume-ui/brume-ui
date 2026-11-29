@@ -57,6 +57,8 @@
 | `time`                                                 | `HH:mm`（`seconds: true` 時為 `HH:mm:ss`）或 `null`           |
 | `range`                                                | `{ start?, end? }`，各為未分組小數字串，對應兩欄              |
 | `timeRange`                                            | `{ start?, end? }`，各為 `time` 值，對應兩欄                  |
+| `markdown`                                             | Markdown 原文字串或 `null`（trim 後為空一律是 `null`）        |
+| `map`                                                  | `{ lat?: string, lng?: string }`，十進位字串，對應兩欄        |
 | `keyValue`                                             | `{ key: string, value: string }[]`，保序的配對（不是物件）    |
 | `list`                                                 | `string[]`，順序保留，可重複                                  |
 | `autocomplete`                                         | string 或 `null`，與 `text` 相同；建議不限制輸入值            |
@@ -187,6 +189,39 @@
 - HTML 由伺服器清理：每次寫入與每次送給瀏覽器前都要處理，前端不信任載入的值。
 - 圖片上傳打 `page.uploadUrl`（參數同 `UPLOAD_PARAMS`，`field` 為這個欄位的值路徑），成功回 `RichTextImageResponse`（`{ url, name? }`），`url` 直接寫進 `<img src>`。非圖片、SVG、超過 `maxSize`，或 `field` 不是宣告過 `images` 的 richText 欄位，回 422，不寫入任何檔案。
 - richText 不是 `PlainFieldDef`，所以不能出現在 Action 輸入欄位、快速新增或 `upload.extra`。
+
+## Markdown 欄位（`markdown`）
+
+`{ type: 'markdown', height?, maxLength?, images? }`，值是 Markdown 原文字串或 `null`。
+
+- `height`：編輯區高度（px），整數 120–2000。`maxLength`：整數 1–65,535，省略時上限就是 65,535；長度以正規化後的 code point 計（不是 UTF-16 單位），瀏覽器與伺服器必須算出相同的數字。
+- 儲存的是原文：換行正規化為 `\n`，之後只要 JS trim 後為空就是 `null`；文字本身不 trim、不改寫。非法 UTF-8 回 422。
+- 渲染：CommonMark + GFM（表格、刪除線、任務清單、自動連結）。原始 HTML 一律當文字顯示，不會被渲染；連結與圖片只保留 `http:`、`https:`、`mailto:` 與相對網址；連結以 `rel="noopener noreferrer" target="_blank"` 開啟。預覽與唯讀檢視用同一個 renderer，輸出只來自 parser，所以不需要 iframe 或 sanitiser。伺服器只存文字、不渲染；host 自己的頁面請用 `Str::markdown($text, ['html_input' => 'escape', 'allow_unsafe_links' => false])`。
+- `images`：`{ accept: string[], maxSize }`（bytes），格式與 `richText` 完全相同。省略表示不開放圖片；宣告後，工具列按鈕、貼上與拖放都打 `page.uploadUrl`（參數同 `UPLOAD_PARAMS`），成功回 `RichTextImageResponse`，並在游標處插入 `![name](url)`。接受 jpeg／png／gif／webp，不接受 SVG；預設目錄 `brume/{formId}/markdown`，所以要有 `Form::id()`。與 `richText` 相同，圖片永久保存、不清理。
+- 不是 `PlainFieldDef`：不能出現在 Action 輸入欄位、快速新增、`upload.extra` 或 `layout: 'table'` 的 repeater 欄。可放進 stack 版面的 JSON repeater 列與 relation 列。
+- 作為條件運算元：行為與 `textarea` 相同。
+
+## 地圖欄位（`map`）
+
+`{ type: 'map', provider, height?, zoom?, center?, tiles?, google?, search? }`，值是 `{ lat?: string, lng?: string }`。
+
+- 值：純十進位字串（可有正負號、整數位、最多 7 位小數；不可有指數或空白）。兩者皆空 = 空值；只空一個，錯誤落在空的那個。`lat` 在 ±90、`lng` 在 ±180（含端點）。錯誤路徑 `name.lat`／`name.lng`；字串以外的型別或陣列是欄位形狀錯誤（路徑 `name`）。座標字串的內容由 renderer 與伺服器驗證，不在這份 schema 內。兩個欄位只在 PHP 端命名（線上不出現），與 `range` 相同。讀取時小數尾端的 0 會去掉（`25.0339000` 讀成 `25.0339`），未改動就儲存不得把 model 標為 dirty（以數值比較）。
+- `provider`：`'leaflet'` 或 `'google'`，必填。`height`：整數 160–800（預設 320）。`zoom`：整數 1–20（預設 15）。`center`：`{ lat, lng }` 數字，`lat` ±90、`lng` ±180，沒有值時顯示的位置（預設台北 25.0339, 121.5645）。
+- `tiles`（Leaflet）：`{ url, attribution, maxZoom? }`，`maxZoom` 整數 1–22。`google`：`{ key, mapId? }`，`provider` 為 `'google'` 時必填。`search: { url? }`：Leaflet 需要 `url` 才會顯示搜尋；Google 忽略。
+- 地名搜尋協定見 [protocol.md](./protocol.md#地名搜尋geocode)。瀏覽器從不直接呼叫 Nominatim，只在按 Enter 或搜尋鈕時送出請求，不會每個按鍵一次。
+- 座標輸入永遠可用：地圖 chunk、圖磚或 Google 載入失敗時，欄位顯示簡短提示，兩個輸入框仍然能輸入、驗證與儲存。
+- 不是 `PlainFieldDef`：不能出現在 Action 輸入欄位、快速新增、`upload.extra` 或 `layout: 'table'` 的 repeater 欄。可放進 stack 版面的 JSON repeater 列與 relation 列。
+- 作為條件運算元：**只支援 `empty`**，其他運算子是宣告錯誤。
+- 外部請求：Leaflet 會向圖磚主機載入圖磚、Google 會向 Google 主機載入腳本與圖磚，對方因此看得到管理者的 IP 與瀏覽的範圍；host 的 CSP 必須允許這些來源（見各 README）。
+
+### 這兩個欄位由哪一層拒絕什麼
+
+| 規則                                                                                                                                                                             | 由誰拒絕                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `markdown` 的 `height` 120–2000、`maxLength` 1–65,535、`images` 形狀；`map` 的 `height`、`zoom`、`center` 範圍、`tiles.maxZoom`、`provider` 值、`provider: 'google'` 缺 `google` | JSON Schema（`schema/v0.json`）與 TypeBox 驗證（`map` 以兩個分支表達 google 必填）   |
+| 兩者出現在 Action 輸入欄位、快速新增或 `upload.extra`                                                                                                                            | JSON Schema 與 TypeBox 驗證（它們不是 `PlainFieldDef`）                              |
+| 兩者作為 `layout: 'table'` repeater 的欄；`map` 上 `empty` 以外的條件運算子                                                                                                      | 宣告檢查（伺服器 `DeclarationRegistry` 與 renderer 的宣告檢查），不在 JSON Schema 內 |
+| 值的內容：Markdown 長度與換行、座標字串格式與範圍                                                                                                                                | 伺服器與 renderer 的值驗證，不在 JSON Schema 內                                      |
 
 ## 色彩、電話欄位與 `html` 節點
 

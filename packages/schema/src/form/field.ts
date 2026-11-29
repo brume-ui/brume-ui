@@ -157,6 +157,22 @@ export type CustomFieldDef = FieldBase & {
 };
 /** Form-page only: the typed answer is validated server-side and never saved. */
 export type CaptchaFieldDef = FieldBase & { type: 'captcha'; src: string };
+type MapFieldOptions = {
+  type: 'map';
+  /** px，整數 160–800；省略為 320 */
+  height?: number;
+  /** 整數 1–20；省略為 15 */
+  zoom?: number;
+  /** 沒有值時地圖置中的位置；省略為台北 */
+  center?: { lat: number; lng: number };
+  /** Leaflet 的圖磚來源；`maxZoom` 整數 1–22 */
+  tiles?: { url: string; attribution: string; maxZoom?: number };
+  /** Leaflet 的地名搜尋端點（`GeocodeResponse`）；Google 忽略 */
+  search?: { url?: string };
+};
+type MapProvider =
+  | { provider: 'leaflet'; google?: { key: string; mapId?: string } }
+  | { provider: 'google'; google: { key: string; mapId?: string } };
 export type FieldDef =
   | Exclude<PlainFieldDef, { type: 'select' | 'multipleSelect' | 'tags' | 'radio' | 'checkbox' }>
   | RemoteChoiceFieldDef
@@ -198,6 +214,18 @@ export type FieldDef =
       /** 省略表示不開放圖片上傳；`maxSize` 為 bytes */
       images?: { accept: string[]; maxSize: number };
     })
+  /** 值是 Markdown 原文字串或 `null`；不是 PlainFieldDef */
+  | (FieldBase & {
+      type: 'markdown';
+      /** px，整數 120–2000；省略時由 renderer 決定 */
+      height?: number;
+      /** 字元（code point）上限，1–65535；省略為 65535 */
+      maxLength?: number;
+      /** 省略表示不開放圖片上傳；`maxSize` 為 bytes */
+      images?: { accept: string[]; maxSize: number };
+    })
+  /** 值是 `{ lat?: string; lng?: string }`（十進位字串）；不是 PlainFieldDef */
+  | (FieldBase & MapFieldOptions & MapProvider)
   | (FieldBase & {
       type: 'upload';
       kind: 'image' | 'file';
@@ -249,6 +277,28 @@ const TREE_MAX_OPTIONS = 2000;
 const TREE_MAX_DEPTH = 20;
 const KEY_VALUE_MAX_PAIRS = 200;
 const LIST_MAX_ITEMS = 500;
+
+const MARKDOWN_MAX_LENGTH = 65535;
+
+const mapGoogle = Type.Object({ key: Type.String(), mapId: Type.Optional(Type.String()) });
+const mapOptions = {
+  height: Type.Optional(Type.Integer({ minimum: 160, maximum: 800 })),
+  zoom: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),
+  center: Type.Optional(
+    Type.Object({
+      lat: Type.Number({ minimum: -90, maximum: 90 }),
+      lng: Type.Number({ minimum: -180, maximum: 180 }),
+    }),
+  ),
+  tiles: Type.Optional(
+    Type.Object({
+      url: Type.String(),
+      attribution: Type.String(),
+      maxZoom: Type.Optional(Type.Integer({ minimum: 1, maximum: 22 })),
+    }),
+  ),
+  search: Type.Optional(Type.Object({ url: Type.Optional(Type.String()) })),
+};
 
 const count = () => Type.Optional(Type.Integer({ minimum: 0 }));
 
@@ -461,6 +511,30 @@ export const FieldDefRaw = Type.Union(
           maxSize: Type.Integer({ minimum: 1 }),
         }),
       ),
+    }),
+    variant(literals('markdown'), {
+      height: Type.Optional(Type.Integer({ minimum: 120, maximum: 2000 })),
+      maxLength: Type.Optional(Type.Integer({ minimum: 1, maximum: MARKDOWN_MAX_LENGTH })),
+      images: Type.Optional(
+        Type.Object({
+          accept: Type.Array(Type.String()),
+          maxSize: Type.Integer({ minimum: 1 }),
+        }),
+      ),
+    }),
+    Type.Object({
+      type: Type.Literal('map'),
+      ...fieldBase,
+      ...mapOptions,
+      provider: Type.Literal('leaflet'),
+      google: Type.Optional(mapGoogle),
+    }),
+    Type.Object({
+      type: Type.Literal('map'),
+      ...fieldBase,
+      ...mapOptions,
+      provider: Type.Literal('google'),
+      google: mapGoogle,
     }),
     variant(literals('upload'), {
       kind: literals('image', 'file'),

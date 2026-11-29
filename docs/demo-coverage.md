@@ -95,6 +95,15 @@
 | `form.field.autocomplete`   | 操作：輸入「示範」用方向鍵與 Enter 選建議；輸入沒有建議的文字後 Tab 離開；用注音組字時按 Enter。 結果：500 個建議最多顯示 50 筆；組字中的 Enter 不選建議也不送出；沒有符合的文字照原樣儲存。 e2e：apps/playground/e2e/fields-5.spec.ts。                                                                                                                                                                                                                           | READY | `#/form-fields?example=form.field.autocomplete / memory`   | `brume-ui:packages/schema/src/form/field.ts; brume-ui:packages/renderer/src/form/fields/text.tsx`; `brume-ui:apps/playground/src/pages/structural-fields-data.ts; brume-ui:apps/playground/src/pages/form-feature-fixtures.ts; brume-ui:apps/playground/e2e/fields-5.spec.ts`       |
 | `form.field.tree`           | 操作：用方向鍵與 Space 勾選分類，勾選單一子項看父節點 mixed；比較三種模式，全選與全部展開。 結果：請求值是節點 id 陣列，依模式正規化；收合子樹不渲染；停用節點不可改。 e2e：apps/playground/e2e/fields-5.spec.ts。                                                                                                                                                                                                                                                 | READY | `#/form-fields?example=form.field.tree / memory`           | `brume-ui:packages/schema/src/form/field.ts; brume-ui:packages/renderer/src/form/fields/structural.tsx`; `brume-ui:apps/playground/src/pages/structural-fields-data.ts; brume-ui:apps/playground/src/pages/form-feature-fixtures.ts; brume-ui:apps/playground/e2e/fields-5.spec.ts` |
 
+## 待補（markdown、map；Task 5 轉成 READY）
+
+schema 已有 `markdown` 與 `map`，但 renderer 與示範尚未實作，所以這兩列**不是 READY**，也不計入上方的盤點列數與 40 種 FieldDef。狀態放在第一欄（ID 在第二欄）是刻意的：`demo-catalog.test.ts` 要求每一個以 ID 開頭的列都是 READY 且有 catalog target。Task 5 補完示範與 e2e 後，要把這兩列併回上方的表、改成 READY 並更新列數。
+
+| 狀態           | ID                    | 說明                                                          | Source evidence                              |
+| -------------- | --------------------- | ------------------------------------------------------------- | -------------------------------------------- |
+| PENDING-Task 5 | `form.field.markdown` | 尚無示範；見 packages/schema/docs/forms.md 的 Markdown 欄位。 | `brume-ui:packages/schema/src/form/field.ts` |
+| PENDING-Task 5 | `form.field.map`      | 尚無示範；見 packages/schema/docs/forms.md 的地圖欄位。       | `brume-ui:packages/schema/src/form/field.ts` |
+
 ## Form 結構、屬性與驗證
 
 | ID                                        | 操作／預期行為與限制                                                                                                                                                                                                                                                               | 狀態  | 既有 target／後續 task                                                      | Source evidence                                                                                                                                                                                                                                                                 |

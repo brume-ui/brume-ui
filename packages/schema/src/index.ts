@@ -110,6 +110,7 @@ export {
   type FormSubmitSuccess,
   FormSubmitSuccessSchema,
 } from './protocol/form';
+export { type GeocodeResponse, GeocodeResponseSchema } from './protocol/geocode';
 export {
   type ActionRequest,
   ActionRequestSchema,

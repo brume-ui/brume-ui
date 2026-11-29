@@ -22,6 +22,7 @@ const PROTOCOL_DEFS = [
   'UploadTempResponse',
   'UploadValue',
   'RichTextImageResponse',
+  'GeocodeResponse',
   'ReorderMoveRequest',
   'ReorderListRequest',
   'ReorderResponse',
