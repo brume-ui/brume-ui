@@ -12,6 +12,8 @@ import {
   UPLOAD_PRESETS,
   upload,
 } from './form-feature-data';
+import { buildMapFixture } from './map-demo-data';
+import { buildMarkdownFixture } from './markdown-demo-data';
 import { buildRichTextFixture } from './rich-text-demo-data';
 import { BUTTON_DEMO, SMALL_FIELD_FIXTURES } from './small-fields-data';
 import { STRUCTURAL_FIXTURES } from './structural-fields-data';
@@ -62,6 +64,14 @@ export function buildFocusedFixture(id: string): {
     const rich = buildRichTextFixture();
     form.nodes = rich.form.nodes;
     values = rich.values;
+  } else if (id === 'form.field.markdown') {
+    const markdown = buildMarkdownFixture();
+    form.nodes = markdown.form.nodes;
+    values = markdown.values;
+  } else if (id === 'form.field.map') {
+    const map = buildMapFixture();
+    form.nodes = map.form.nodes;
+    values = map.values;
   } else if (id === 'form.field.color') {
     form.nodes = [
       node(colorField),

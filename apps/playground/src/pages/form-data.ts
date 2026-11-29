@@ -31,7 +31,18 @@ export function buildFormPage(layout: 'stacked' | 'horizontal' = 'stacked', id =
         type: 'section',
         key: 'files',
         title: '檔案附件',
-        children: [{ ...meta, children: uploads }],
+        // markdown and map have their own focused demos (#/form-fields); the Google map would also
+        // reach for the network, which every other playground page avoids.
+        children: [
+          {
+            ...meta,
+            children: uploads.filter(
+              (node) =>
+                node.type !== 'field' ||
+                (node.field.type !== 'markdown' && node.field.type !== 'map'),
+            ),
+          },
+        ],
       },
     ],
   };

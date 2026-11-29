@@ -46,10 +46,11 @@ describe('focused public Form examples', () => {
       await waitFor(() => expect(output('form-saved').value).toEqual({ start, end }));
     },
   );
-  // richText, captcha and the structural fields have their own tests (a required field that starts empty).
+  // richText, captcha, markdown, map and the structural fields have their own tests (several fields, or a required one that starts empty).
   it.each(
     FIELD_EXAMPLES.filter(
-      (x) => !['richText', 'captcha', ...STRUCTURAL_TYPES].includes(x.field.type),
+      (x) =>
+        !['richText', 'captcha', 'markdown', 'map', ...STRUCTURAL_TYPES].includes(x.field.type),
     ),
   )(
     'serializes the public $field.type field through a real save request',
@@ -84,6 +85,33 @@ describe('focused public Form examples', () => {
     expect(output('form-saved')).not.toHaveProperty('code');
     // The answer is for one submit only: the form reset leaves it empty.
     await waitFor(() => expect(output('form-draft').code ?? null).toBeNull());
+  });
+  it('saves the markdown demo text byte for byte, including the repeater rows', async () => {
+    renderWithBrume(<FocusedFormDemo exampleId="form.field.markdown" />);
+    const sample = output('form-draft').description;
+    expect(sample).toContain('| 品項 | 容量 | 價格 |');
+    save();
+    await waitFor(() => expect(output('form-saved').description).toBe(sample));
+    expect(output('form-wire').description).toBe(sample);
+    expect(output('form-saved').sections).toHaveLength(2);
+    expect(output('form-saved').story).toContain('海拔 1,200 公尺');
+  });
+  it('blocks the map demo save when its required point is cleared, then saves typed coordinates', async () => {
+    renderWithBrume(<FocusedFormDemo exampleId="form.field.map" />);
+    expect(output('form-draft').required).toEqual({ lat: '25.0339', lng: '121.5645' });
+    const group = within(screen.getByRole('group', { name: '必填位置' }));
+    fireEvent.click(group.getByRole('button', { name: '清除' }));
+    save();
+    await waitFor(() => expect(screen.getAllByText('請設定位置。').length).toBeGreaterThan(0));
+    expect(output('form-wire')).toEqual({});
+    fireEvent.change(group.getByLabelText('緯度'), { target: { value: '25.1' } });
+    fireEvent.change(group.getByLabelText('經度'), { target: { value: '121.5' } });
+    save();
+    await waitFor(() =>
+      expect(output('form-saved').required).toEqual({ lat: '25.1', lng: '121.5' }),
+    );
+    expect(output('form-saved').store).toEqual({ lat: '25.0478', lng: '121.517' });
+    expect(output('form-saved').warehouse).toBeNull();
   });
   it('blocks the richText demo save on its required, empty-looking summary (<p><br></p>)', async () => {
     renderWithBrume(<FocusedFormDemo exampleId="form.field.richText" />);

@@ -1,4 +1,6 @@
 import type { CustomFieldDef, FieldDef, FormNode } from '@brume-ui/brume-schema';
+import { GEOCODE_QUERIES, SHOP_POINT, storeField } from './map-demo-data';
+import { markdownField } from './markdown-demo-data';
 import {
   captchaField,
   iconField,
@@ -141,6 +143,18 @@ export const FIELD_EXAMPLES: { field: FieldDef; value: unknown; title: string }[
     value: null,
     title: '富文字編輯器',
   },
+  {
+    // The focused markdown demo has several editors; see markdown-demo-data.ts (values set there).
+    field: markdownField,
+    value: null,
+    title: 'Markdown 編輯器',
+  },
+  {
+    // The focused map demo has several maps; see map-demo-data.ts (values set there).
+    field: storeField,
+    value: SHOP_POINT,
+    title: '地圖位置',
+  },
   { field: colorField, value: '#0091ff', title: '顏色' },
   { field: telField, value: '02-2345-6789', title: '市話與分機' },
   { field: ipField, value: '192.168.1.10', title: 'IP 位址' },
@@ -258,21 +272,43 @@ const TEL_GUIDE = {
   ],
   expected: '合法電話照輸入內容（去除前後空白）儲存，不改寫格式；不合法的文字不會送出。',
 };
+const MARKDOWN_GUIDE = {
+  steps: [
+    '在「商品說明」按工具列的粗體、標題或表格，再按 Ctrl＋Z（⌘＋Z）：文字會回到上一步；窄螢幕用「預覽」分頁、寬螢幕左右並排看結果。',
+    '在「品牌故事」貼上或拖放圖片，會在游標處插入 ![名稱](網址)；勾選「模擬上傳失敗」可看失敗訊息。',
+    '輸入 <script>、[x](javascript:alert(1)) 等內容，預覽只會把它當文字或略過連結；「已發布說明」是唯讀檢視。',
+  ],
+  expected:
+    '儲存值是原樣的 Markdown 文字（換行統一為 \n，空白內容為 null）；原始 HTML 不會被執行，連結只保留 http／https／mailto 與相對網址，並另開新分頁。',
+};
+const MAP_GUIDE = {
+  steps: [
+    '在「門市位置」點地圖、拖曳標記，座標欄位會更新為最多 7 位小數；改打座標，標記跟著移動。',
+    `搜尋「台北車站」按 Enter 並選一筆結果；改搜「${GEOCODE_QUERIES.empty}」、「${GEOCODE_QUERIES.throttled}」、「${GEOCODE_QUERIES.upstream}」看無結果、太頻繁與失敗訊息。`,
+    '按「在彈窗中編輯」確認地圖在彈窗內正常顯示；「載入 Google 地圖（示範）」因沒有金鑰會顯示說明，座標仍可輸入。',
+  ],
+  expected:
+    '儲存值是 { lat, lng } 兩個十進位字串（無多餘的 0）；清空兩個欄位為 null，只填一個會顯示錯誤；圖磚或地圖載入失敗時仍可輸入座標。',
+};
 const guideOf = (type: string) =>
   type === 'richText'
     ? RICH_TEXT_GUIDE
-    : type === 'color'
-      ? COLOR_GUIDE
-      : type === 'tel'
-        ? TEL_GUIDE
-        : (SMALL_FIELD_GUIDES[type] ??
-          STRUCTURAL_GUIDES[type] ?? {
-            steps: [
-              '修改可編輯欄位，再按「儲存後繼續編輯」。',
-              '比較目前草稿、實際請求與記憶體儲存值；唯讀欄位只供查看。',
-            ],
-            expected: '值出現在實際請求；精確數值保持字串。隱藏值仍可由草稿與請求核對。',
-          });
+    : type === 'markdown'
+      ? MARKDOWN_GUIDE
+      : type === 'map'
+        ? MAP_GUIDE
+        : type === 'color'
+          ? COLOR_GUIDE
+          : type === 'tel'
+            ? TEL_GUIDE
+            : (SMALL_FIELD_GUIDES[type] ??
+              STRUCTURAL_GUIDES[type] ?? {
+                steps: [
+                  '修改可編輯欄位，再按「儲存後繼續編輯」。',
+                  '比較目前草稿、實際請求與記憶體儲存值；唯讀欄位只供查看。',
+                ],
+                expected: '值出現在實際請求；精確數值保持字串。隱藏值仍可由草稿與請求核對。',
+              });
 export const FORM_EXAMPLES: FormExample[] = [
   ...FIELD_EXAMPLES.map(({ field, title }) => ({
     id: `form.field.${field.type}`,

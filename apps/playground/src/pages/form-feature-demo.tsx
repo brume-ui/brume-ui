@@ -15,6 +15,7 @@ import { keepFormActionStable } from './form-action-focus';
 import { FORM_EXAMPLES } from './form-feature-data';
 import { buildFocusedFixture } from './form-feature-fixtures';
 import { createFocusedAdapter, type Reply, type Store } from './form-feature-memory';
+import { MapDemoTools } from './map-demo';
 import { Page, Panel } from './page';
 import { RichTextDemoTools } from './rich-text-demo';
 import { IconDemoTools } from './small-fields-demo';
@@ -269,6 +270,7 @@ function FocusedContent({
         {exampleId.startsWith('upload.') ||
         exampleId === 'form.field.upload' ||
         exampleId === 'form.field.richText' ||
+        exampleId === 'form.field.markdown' ||
         exampleId === 'form.rule.maxFiles' ? (
           <label>
             <input
@@ -373,6 +375,7 @@ function FocusedContent({
               onRemount={() => setMount((n) => n + 1)}
             />
           ) : null}
+          {exampleId === 'form.field.map' ? <MapDemoTools /> : null}
           {exampleId === 'form.field.color' ? <ColorDemoTools /> : null}
           {exampleId === 'form.field.icon' ? <IconDemoTools /> : null}
           {exampleId.includes('condition') || exampleId === 'form.behavior.enable-when' ? (
@@ -455,6 +458,9 @@ function EvidencePanel({
         儲存請求：{store.requests}；上傳：{store.uploads}；取消：{store.aborted}；hydrate 批次：
         {store.hydrateBatches.join(', ')}
       </p>
+      {exampleId === 'form.field.map' ? (
+        <p data-testid="geocode-count">地名搜尋請求：{store.geocodes ?? 0}</p>
+      ) : null}
       <p data-testid="options-pending">選項請求中：{store.pendingOptions}</p>
       {exampleId === 'form.behavior.default-value' ? (
         <Evidence

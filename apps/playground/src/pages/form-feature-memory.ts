@@ -2,10 +2,12 @@ import { createMemoryAdapter, type HttpRequest, type HttpResponse } from '@brume
 import { collectValueFields, getAt, setAt } from '@brume-ui/brume-renderer';
 import type {
   FormSubmitRequest,
+  GeocodeResponse,
   PickerSearchResponse,
   RichTextImageResponse,
 } from '@brume-ui/brume-schema';
 import type { buildFocusedFixture } from './form-feature-fixtures';
+import { GEOCODE_QUERIES, GEOCODE_URL } from './map-demo-data';
 import { CAPTCHA_ANSWER } from './small-fields-data';
 export type Reply = 'success' | 'server422' | 'cancel' | 'network';
 export interface Store {
@@ -14,6 +16,8 @@ export interface Store {
   requests: number;
   uploads: number;
   aborted: number;
+  /** Geocoder requests answered by the mock (the map demo). */
+  geocodes?: number;
   hydrateBatches: number[];
   pendingOptions: number;
   currentId: string;
@@ -34,6 +38,11 @@ export function createFocusedAdapter(
       const current = controls.current;
       if (req.method === 'get' && req.url === '/demo/focused/stored')
         return { status: 200, data: structuredClone(store.current.saved) };
+      if (req.method === 'get' && req.url === GEOCODE_URL) {
+        store.current.geocodes = (store.current.geocodes ?? 0) + 1;
+        changed();
+        return geocode(String(req.query?.q ?? ''));
+      }
       if (req.method === 'get' && req.url === '/demo/focused/options') {
         store.current.pendingOptions++;
         changed();
@@ -106,8 +115,8 @@ export function createFocusedAdapter(
           return { status: 0, data: { message: '已取消上傳。' } };
         }
         const file = req.body.get('file');
-        if (exampleId === 'form.field.richText') {
-          // Rich text images: the server rejects with a field error (422) or answers RichTextImageResponse.
+        if (exampleId === 'form.field.richText' || exampleId === 'form.field.markdown') {
+          // Editor images (richText, markdown): the server rejects with a field error (422) or answers RichTextImageResponse.
           // A pasted/dropped file comes from the editing iframe's realm: `instanceof File` is false there.
           if (current.uploadFailure || typeof file === 'string' || !file)
             return {
@@ -263,4 +272,27 @@ export function acceptConditionalDraft(
     if (value !== undefined) accepted = setAt(accepted, field.path, structuredClone(value));
   }
   return accepted;
+}
+
+/**
+ * The mock geocoder (`GeocodeResponse`): fixed Taipei places for a normal query, and one magic query
+ * per failure the field must survive (no results, 429, 502). A query outside 2–200 characters is a 422.
+ */
+function geocode(q: string): HttpResponse {
+  const query = q.trim();
+  if ([...query].length < 2 || [...query].length > 200)
+    return { status: 422, data: { message: '搜尋字詞需為 2 到 200 個字。' } };
+  if (query === GEOCODE_QUERIES.throttled)
+    return { status: 429, data: { message: '搜尋太頻繁。' } };
+  if (query === GEOCODE_QUERIES.upstream)
+    return { status: 502, data: { message: '地圖服務暫時無法使用。' } };
+  const results: GeocodeResponse['results'] =
+    query === GEOCODE_QUERIES.empty
+      ? []
+      : [
+          { label: `${query}・台北車站（臺北市中正區）`, lat: '25.0478', lng: '121.517' },
+          { label: `${query}・西門町（臺北市萬華區）`, lat: '25.0421', lng: '121.5081' },
+          { label: `${query}・松山文創園區（臺北市信義區）`, lat: '25.0439', lng: '121.5606' },
+        ];
+  return { status: 200, data: { results } };
 }
