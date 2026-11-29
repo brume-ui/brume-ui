@@ -270,6 +270,7 @@ export const en: Record<MessageKey, string> = {
   'markdown.previewFailed': "The preview didn't load. Check your connection and try again.",
   'markdown.counter': '{count} / {max} characters',
   'markdown.empty': 'No content',
+  'markdown.task': 'Task item',
   'validation.ip': 'Enter a valid IP address',
   'validation.ip4': 'Enter a valid IPv4 address',
   'validation.ip6': 'Enter a valid IPv6 address',

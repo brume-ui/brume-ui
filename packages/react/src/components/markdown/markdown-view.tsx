@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '../../cn';
 import { useBrume } from '../../provider';
 import { Button } from '../button';
@@ -18,14 +18,42 @@ interface RenderedProps {
   className?: string;
 }
 
+/** The text of the list item a checkbox belongs to, without its nested lists. */
+function itemText(box: HTMLInputElement): string {
+  const item = box.closest('li');
+  if (!item) return '';
+  let text = '';
+  const walk = (node: Node) => {
+    for (const child of node.childNodes) {
+      if (child === box) continue;
+      if (child instanceof HTMLElement && (child.tagName === 'UL' || child.tagName === 'OL'))
+        continue;
+      if (child.nodeType === Node.TEXT_NODE) text += child.textContent ?? '';
+      else walk(child);
+    }
+  };
+  walk(item);
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 /** Set by the lazy load below, before `RenderedMarkdown` first renders. */
 let render: ((source: string) => string) | null = null;
 
 /** Memoised on the source: a parent re-render with the same text must not run the parser again. */
 const RenderedMarkdown = memo(function RenderedMarkdown({ value, className }: RenderedProps) {
+  const { t } = useBrume();
   const html = useMemo(() => render?.(value) ?? '', [value]);
+  const root = useRef<HTMLDivElement>(null);
+  // The parser's task-list checkboxes carry no name: give each one its own item's text.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: html is the trigger, the DOM is what changes.
+  useLayoutEffect(() => {
+    for (const box of root.current?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ??
+      [])
+      box.setAttribute('aria-label', itemText(box) || t('markdown.task'));
+  }, [html, t]);
   return (
     <div
+      ref={root}
       className={cn('br-markdown', className)}
       // biome-ignore lint/security/noDangerouslySetInnerHtml: micromark output with raw HTML escaped and URLs allow-listed (see markdown-render.ts).
       dangerouslySetInnerHTML={{ __html: html }}

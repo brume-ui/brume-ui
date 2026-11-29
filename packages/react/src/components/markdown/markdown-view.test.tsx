@@ -23,6 +23,19 @@ describe('MarkdownView', () => {
     expect(document.querySelector('.br-markdown input[type="checkbox"]')).not.toBeNull();
   });
 
+  it('names every task-list checkbox after its own item text, nested items included', async () => {
+    view('- [x] 茶葉**裝罐**\n  - [ ] 內袋 &amp; 封口\n- [ ] 外盒貼標\n- [ ] ![](/p.png)\n');
+    await waitFor(() => expect(document.querySelector('.br-markdown input')).not.toBeNull());
+    const boxes = [...document.querySelectorAll<HTMLInputElement>('.br-markdown input')];
+    expect(boxes.map((box) => box.getAttribute('aria-label'))).toEqual([
+      '茶葉裝罐',
+      '內袋 & 封口',
+      '外盒貼標',
+      '待辦項目',
+    ]);
+    expect(boxes.map((box) => box.checked)).toEqual([true, false, false, false]);
+  });
+
   it.each([null, '', '  \n\t'])('shows the standard empty dash for %j', (value) => {
     view(value);
     expect(screen.getByText('—')).toBeTruthy();

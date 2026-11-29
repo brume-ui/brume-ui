@@ -268,6 +268,7 @@ export const zhTW = {
   'markdown.previewFailed': '預覽載入失敗，請檢查網路後再試一次。',
   'markdown.counter': '{count} / {max} 字',
   'markdown.empty': '沒有內容',
+  'markdown.task': '待辦項目',
   'validation.ip': '請輸入有效的 IP 位址',
   'validation.ip4': '請輸入有效的 IPv4 位址',
   'validation.ip6': '請輸入有效的 IPv6 位址',
