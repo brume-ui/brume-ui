@@ -1,3 +1,4 @@
+import { collectFields } from '@brume-ui/brume-renderer';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildFormPage, respondForm } from './form-data';
 import { buildOrdersPage, createOrderDb } from './grid-data';
@@ -15,6 +16,14 @@ describe('playground form server', () => {
     expect(first.form.nodes.filter((node) => node.type === 'section')).toHaveLength(4);
     first.values.title = 'changed';
     expect(second.values.title).toBe('春季訂單');
+  });
+  it('has no map or markdown field: that page must never reach for the network (Google, tiles) or hold a second editor', () => {
+    for (const layout of ['stacked', 'horizontal'] as const) {
+      const types = collectFields(buildFormPage(layout).form.nodes).map(({ def }) => def.type);
+      expect(types.length).toBeGreaterThan(5);
+      expect(types).not.toContain('map');
+      expect(types).not.toContain('markdown');
+    }
   });
   it('loads records, rejects a server-only error, and accepts a corrected submit', async () => {
     const loaded = await respondForm({ method: 'get', url: '/admin/orders/43/edit' }, db);

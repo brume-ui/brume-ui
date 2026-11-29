@@ -13,7 +13,9 @@ import { animationsIdle, test as base, expect, type Scheme, storeScheme } from '
 
 const FIELD = (type: string) => `/#/form-fields?example=form.field.${type}`;
 const TILE_HOST = 'tile.openstreetmap.org';
-const GOOGLE_HOST = 'maps.googleapis.com';
+/** Every host a Google Maps load could contact. */
+const GOOGLE_HOSTS =
+  /^https?:\/\/([a-z0-9-]+\.)*(googleapis|gstatic|google|googleusercontent)\.com\//i;
 /** One 1x1 PNG answers every tile (it is scaled to the tile size). */
 const TILE_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -34,7 +36,7 @@ interface Net {
 
 const test = base.extend<{ net: Net }>({
   net: [
-    async ({ page, consoleErrors }, use) => {
+    async ({ page, consoleErrors, baseURL }, use) => {
       const tiles: string[] = [];
       const google: string[] = [];
       const external: string[] = [];
@@ -50,7 +52,7 @@ const test = base.extend<{ net: Net }>({
               body: TILE_PNG,
             });
       });
-      await page.route(`**/${GOOGLE_HOST}/**`, (route) => {
+      await page.route(GOOGLE_HOSTS, (route) => {
         google.push(route.request().url());
         return route.abort('blockedbyclient');
       });
@@ -59,9 +61,9 @@ const test = base.extend<{ net: Net }>({
         if (/^(data|blob|about):/.test(url)) return;
         const { origin, hostname } = new URL(url);
         if (
-          origin === 'http://localhost:4180' ||
+          origin === new URL(baseURL ?? '').origin ||
           hostname === TILE_HOST ||
-          hostname === GOOGLE_HOST
+          GOOGLE_HOSTS.test(url)
         )
           return;
         external.push(url);
@@ -333,8 +335,7 @@ test.describe('markdown: toolbar, undo, IME, Tab (Review Focus 2)', () => {
     await expect(text).toBeFocused();
     // Undo restores the text before the insertion: the placeholder first, then the original text.
     await page.keyboard.press('ControlOrMeta+z');
-    await expect(text).not.toHaveValue(/uploaded\.svg/);
-    await expect(text).toHaveValue(/^前文.*後文$/);
+    await expect(text).toHaveValue('前文![上傳中… 1]()後文');
     await page.keyboard.press('ControlOrMeta+z');
     await expect(text).toHaveValue('前文後文');
   });
@@ -406,6 +407,12 @@ test.describe('markdown: layout', () => {
     await expect(preview.locator('h1')).toHaveText('高山烏龍茶禮盒');
     await expect(preview.locator('table')).toBeVisible();
     await expect(preview.locator('input[type="checkbox"]')).toHaveCount(3);
+    // Task-list boxes in a preview are read-only: none can be toggled.
+    expect(
+      await preview
+        .locator('input[type="checkbox"]')
+        .evaluateAll((boxes) => boxes.map((box) => (box as HTMLInputElement).disabled)),
+    ).toEqual([true, true, true]);
     await text.fill('# 新標題');
     await expect(preview.locator('h1')).toHaveText('新標題');
     expect(await noPageScroll(page)).toBe(true);
@@ -569,6 +576,57 @@ test.describe('map: picking a point (Review Focus 6)', () => {
       })
       .toBeLessThan(6);
     expect(await draft(page)).toMatchObject({ store: { lat: '25.06', lng: '121.53' } });
+  });
+
+  test('coordinates typed into the inputs are sent exactly as typed, and the marker follows', async ({
+    page,
+  }) => {
+    await open(page, 'map');
+    const store = mapField(page, '門市位置');
+    await mapReady(store.region);
+    await store.lat.fill('25.060');
+    await store.lng.fill('121.50');
+    await expect(store.lat).toHaveValue('25.060');
+    await expect(store.lng).toHaveValue('121.50');
+    await save(page);
+    await expect
+      .poll(async () => (await wire(page)).store)
+      .toEqual({ lat: '25.060', lng: '121.50' });
+    await expect
+      .poll(async () => (await saved(page)).store)
+      .toEqual({ lat: '25.060', lng: '121.50' });
+    // The marker is at the typed point: the tip on the map centre.
+    await expect
+      .poll(async () =>
+        store.region.evaluate((region) => {
+          const map = region.getBoundingClientRect();
+          const marker = region.querySelector('.leaflet-marker-icon')?.getBoundingClientRect();
+          if (!marker) return 999;
+          return Math.max(
+            Math.abs(marker.x + marker.width / 2 - (map.x + map.width / 2)),
+            Math.abs(marker.y + marker.height - (map.y + map.height / 2)),
+          );
+        }),
+      )
+      .toBeLessThan(6);
+  });
+
+  test('a latitude out of range with a blank longitude marks both inputs and lists both in the summary', async ({
+    page,
+  }) => {
+    await open(page, 'map');
+    const store = mapField(page, '門市位置');
+    await store.lat.fill('91');
+    await store.lng.fill('');
+    await save(page);
+    await expect(requests(page)).toContainText('儲存請求：0');
+    await expect(store.lat).toHaveAttribute('aria-invalid', 'true');
+    await expect(store.lng).toHaveAttribute('aria-invalid', 'true');
+    await expect(store.group.getByText('緯度須介於 -90 到 90 之間')).toBeVisible();
+    await expect(store.group.getByText('請輸入經度')).toBeVisible();
+    const summary = page.locator('[id$="-summary"][role="alert"]');
+    await expect(summary).toContainText('緯度須介於 -90 到 90 之間');
+    await expect(summary).toContainText('請輸入經度');
   });
 
   test('clearing both coordinates stores null; one coordinate alone is an error and nothing is sent', async ({
@@ -829,22 +887,38 @@ test.describe('map: failures leave the inputs working (Review Focus 5)', () => {
     net.allowFailedLoads();
   });
 
-  test('Google without a key: a notice, no request beyond the blocked script, inputs work', async ({
+  test('Google is never contacted until the visitor supplies a key and asks for it', async ({
     page,
     net,
   }) => {
     await open(page, 'map');
-    await page.getByRole('button', { name: '載入 Google 地圖（示範）' }).click();
+    const setup = page.getByTestId('map-google-setup');
+    await expect(setup).toContainText('Brume 不會儲存金鑰');
+    const load = setup.getByRole('button', { name: '載入 Google 地圖' });
+    // Nothing yet: the page, its maps and the empty key box asked Google for nothing.
+    await expect(load).toBeDisabled();
+    await page.waitForTimeout(300);
+    expect(net.google).toEqual([]);
+    await setup.getByRole('textbox', { name: 'Google Maps API 金鑰' }).fill('fake-key-for-test');
+    await page.waitForTimeout(300);
+    expect(net.google, 'typing a key must not load Google').toEqual([]);
+    await expect(page.getByTestId('map-google-demo')).toHaveCount(0);
+    await load.click();
     const google = page.getByTestId('map-google-demo');
     await expect(
       google.getByRole('status').filter({ hasText: 'Google 地圖載入失敗，仍可直接輸入座標。' }),
     ).toBeVisible();
     expect(net.google.length).toBeGreaterThan(0);
-    expect(net.google[0]).toContain('key=DEMO-KEY-NOT-CONFIGURED');
+    expect(net.google[0]).toContain('key=fake-key-for-test');
     const lat = google.getByRole('textbox', { name: '緯度' });
     await lat.fill('25.05');
     await google.getByRole('textbox', { name: '經度' }).fill('121.55');
     await expect(lat).toHaveValue('25.05');
+    // The key is neither stored nor put in the address.
+    expect(page.url()).not.toContain('fake-key-for-test');
+    expect(
+      await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])),
+    ).not.toContain('fake-key-for-test');
     net.allowFailedLoads();
   });
 });
@@ -867,8 +941,7 @@ test.describe('map: inside a dialog', () => {
     expect(net.tiles.length).toBeGreaterThan(requestedBefore);
     const box = await region.boundingBox();
     const dialogBox = await dialog.boundingBox();
-    expect(box && dialogBox).toBeTruthy();
-    if (!box || !dialogBox) return;
+    if (!box || !dialogBox) throw new Error('the map or the dialog has no box');
     expect(box.height).toBeGreaterThanOrEqual(298);
     expect(box.height).toBeLessThanOrEqual(302);
     expect(box.width).toBeGreaterThan(300);
@@ -960,7 +1033,8 @@ test.describe('axe', () => {
   });
   test('Google notice', async ({ page, net }) => {
     await open(page, 'map');
-    await page.getByRole('button', { name: '載入 Google 地圖（示範）' }).click();
+    await page.getByRole('textbox', { name: 'Google Maps API 金鑰' }).fill('fake-key-for-test');
+    await page.getByRole('button', { name: '載入 Google 地圖' }).click();
     await expect(
       page.getByTestId('map-google-demo').getByRole('status').filter({ hasText: 'Google' }),
     ).toBeVisible();

@@ -34,6 +34,8 @@ describe('MarkdownView', () => {
       '待辦項目',
     ]);
     expect(boxes.map((box) => box.checked)).toEqual([true, false, false, false]);
+    // A rendered task list is a record, not a form: none can be toggled.
+    expect(boxes.every((box) => box.disabled)).toBe(true);
   });
 
   it.each([null, '', '  \n\t'])('shows the standard empty dash for %j', (value) => {
