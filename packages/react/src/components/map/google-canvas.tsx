@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef } from 'react';
 import type { MapCanvasProps } from './canvas-contract';
+import { type LatLng, pickedLatLng, samePoint } from './coordinates';
 import {
   type GoogleLatLng,
   type GoogleMap,
@@ -23,13 +24,15 @@ function literal(p: GoogleLatLng | { lat: number; lng: number }) {
 }
 
 export default function GoogleCanvas(props: MapCanvasProps) {
-  const { point, height, label, interactive, markerLabel, google } = props;
+  const { point, center, zoom, height, label, interactive, markerLabel, google } = props;
+  const centerLat = center.lat;
+  const centerLng = center.lng;
   const host = useRef<HTMLElement>(null);
   const map = useRef<GoogleMap | null>(null);
   const marker = useRef<GoogleMarker | null>(null);
   const latest = useRef(props);
   latest.current = props;
-  const selfPick = useRef(false);
+  const lastPick = useRef<LatLng | null>(null);
   // Bumped when the map becomes ready so the point effect runs for the initial point.
   const ready = useRef(false);
   const syncRef = useRef<() => void>(() => {});
@@ -38,8 +41,8 @@ export default function GoogleCanvas(props: MapCanvasProps) {
     const m = map.current;
     const { point: p, interactive: canDrag, markerLabel: title } = latest.current;
     if (!m || !marker.current) return;
-    const own = selfPick.current;
-    selfPick.current = false;
+    const own = p !== null && lastPick.current !== null && samePoint(p, lastPick.current);
+    lastPick.current = null;
     marker.current.gmpDraggable = canDrag;
     marker.current.title = title;
     marker.current.position = p ?? null;
@@ -78,13 +81,15 @@ export default function GoogleCanvas(props: MapCanvasProps) {
       marker.current = mk;
       listener = m.addListener('click', (e) => {
         if (!latest.current.interactive || !e.latLng) return;
-        selfPick.current = true;
-        latest.current.onPick(literal(e.latLng));
+        const at = literal(e.latLng);
+        lastPick.current = pickedLatLng(at);
+        latest.current.onPick(at);
       });
       dragEnd = () => {
         if (!latest.current.interactive || !mk.position) return;
-        selfPick.current = true;
-        latest.current.onPick(literal(mk.position));
+        const at = literal(mk.position);
+        lastPick.current = pickedLatLng(at);
+        latest.current.onPick(at);
       };
       mk.addEventListener('gmp-dragend', dragEnd);
       ready.current = true;
@@ -108,6 +113,13 @@ export default function GoogleCanvas(props: MapCanvasProps) {
   useEffect(() => {
     if (ready.current) syncRef.current();
   }, [point?.lat, point?.lng, interactive, markerLabel]);
+
+  // No point: the map follows `center` / `zoom`.
+  useEffect(() => {
+    if (!ready.current || latest.current.point) return;
+    map.current?.setCenter({ lat: centerLat, lng: centerLng });
+    map.current?.setZoom(zoom);
+  }, [centerLat, centerLng, zoom]);
 
   return (
     <section

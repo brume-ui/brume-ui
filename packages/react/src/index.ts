@@ -89,6 +89,8 @@ export { Link, LinkButton, type LinkButtonProps, type LinkProps } from './compon
 export { ListInput, type ListInputProps } from './components/list-input';
 export {
   formatCoordinate,
+  inLatRange,
+  inLngRange,
   normalizeLng,
   parseCoordinate,
   parsePoint,
@@ -97,6 +99,7 @@ export {
 export {
   MapInput,
   type MapInputProps,
+  MapSearchError,
   type MapSearchResult,
   type MapValue,
 } from './components/map/map-input';

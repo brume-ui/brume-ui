@@ -19,7 +19,7 @@ import { ChunkBoundary } from '../rich-text/rich-text-editor';
 import { Skeleton } from '../skeleton';
 import type { MapCanvasProps, MapErrorKind } from './canvas-contract';
 import { formatCoordinate, type LatLng, parsePoint, pickedPoint } from './coordinates';
-import { searchPlaces } from './google-loader';
+import { GoogleLoadError, searchPlaces } from './google-loader';
 
 export interface MapValue {
   lat?: string;
@@ -30,6 +30,20 @@ export interface MapSearchResult {
   label: string;
   lat: string;
   lng: string;
+}
+
+/**
+ * What a `search` function rejects with when the geocoder answers with an HTTP error. `status: 429`
+ * shows the "too many requests" message; any other rejection shows the generic failure message.
+ * An `AbortError` shows nothing.
+ */
+export class MapSearchError extends Error {
+  readonly status: number;
+  constructor(status: number, message = `Map search failed (${status})`) {
+    super(message);
+    this.name = 'MapSearchError';
+    this.status = status;
+  }
 }
 
 export interface MapInputProps extends FieldControlProps {
@@ -49,6 +63,9 @@ export interface MapInputProps extends FieldControlProps {
   /**
    * Shows the search box. Leaflet: called on Enter or the search button only (never per keystroke).
    * Google: only its presence matters, suggestions come from Places.
+   * Resolve with at most 5 results (an empty array shows "no results"). Reject with a
+   * `MapSearchError` carrying the HTTP status: 429 shows "too many requests", anything else the
+   * generic failure message.
    */
   search?: (query: string, signal: AbortSignal) => Promise<MapSearchResult[]>;
   /** Per-coordinate messages, each linked to only its input. */
@@ -71,11 +88,21 @@ const MIN_QUERY = 2;
 const MAX_QUERY = 200;
 
 type Hit = { label: string; resolve(): Promise<LatLng> };
-type Status = 'idle' | 'loading' | 'results' | 'empty' | 'throttled' | 'failed';
+type Status = 'idle' | 'loading' | 'results' | 'empty' | 'throttled' | 'failed' | 'short';
 
 function isAbort(err: unknown): boolean {
   return (
     typeof err === 'object' && err !== null && (err as { name?: string }).name === 'AbortError'
+  );
+}
+
+/** A permanent live region: the text changes, so the notice is announced when it appears. */
+function MapNotice({ error }: { error: MapErrorKind | null }) {
+  const { t } = useBrume();
+  return (
+    <p role="status" className={cn('br:text-sm br:text-text-muted', !error && 'br:hidden')}>
+      {error ? t(error === 'tiles' ? 'map.tilesFailed' : 'map.scriptFailed') : ''}
+    </p>
   );
 }
 
@@ -124,6 +151,10 @@ export function MapInput({
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt is the retry trigger.
   const Canvas = useMemo(() => lazy(() => mapChunks[provider]()), [provider, attempt]);
 
+  // A new provider or tile source starts over: the old notice no longer applies.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the listed props are the reset triggers.
+  useEffect(() => setCanvasError(null), [provider, tiles?.url, tiles?.attribution, google?.key]);
+
   const lat = value.lat ?? '';
   const lng = value.lng ?? '';
   const point = useMemo(() => parsePoint(lat, lng), [lat, lng]);
@@ -165,7 +196,15 @@ export function MapInput({
 
   const runSearch = () => {
     const text = query.trim();
-    if (text.length < MIN_QUERY || text.length > MAX_QUERY || !searchRef.current) return;
+    if (!searchRef.current) return;
+    if (text.length < MIN_QUERY) {
+      controller.current?.abort();
+      setHits([]);
+      setListOpen(false);
+      setStatus('short');
+      return;
+    }
+    if (text.length > MAX_QUERY) return;
     controller.current?.abort();
     const ctl = new AbortController();
     controller.current = ctl;
@@ -175,7 +214,7 @@ export function MapInput({
     setListOpen(false);
     const request: Promise<Hit[]> =
       provider === 'google'
-        ? searchPlaces(text, locale)
+        ? searchPlaces(text, google?.key ?? '', locale)
         : Promise.resolve()
             .then(() => (searchRef.current as NonNullable<typeof search>)(text, ctl.signal))
             .then((results) =>
@@ -202,6 +241,11 @@ export function MapInput({
       (err: unknown) => {
         if (ctl.signal.aborted || isAbort(err)) {
           if (controller.current === ctl) setStatus('idle');
+          return;
+        }
+        if (err instanceof GoogleLoadError) {
+          setCanvasError('script');
+          setStatus('idle');
           return;
         }
         const code = (err as { status?: number } | null)?.status;
@@ -271,7 +315,9 @@ export function MapInput({
           ? t('map.tooMany')
           : status === 'failed'
             ? t('map.searchFailed')
-            : '';
+            : status === 'short'
+              ? t('map.queryShort')
+              : '';
 
   // ---- coordinate inputs ---------------------------------------------------------------------
   const coordinate = (bound: 'lat' | 'lng') => {
@@ -352,11 +398,7 @@ export function MapInput({
             </Suspense>
           </ChunkBoundary>
         ) : null}
-        {canvasError ? (
-          <p role="status" className="br:text-sm br:text-text-muted">
-            {t(canvasError === 'tiles' ? 'map.tilesFailed' : 'map.scriptFailed')}
-          </p>
-        ) : null}
+        <MapNotice error={canvasError} />
         <p className="br:text-sm br:text-text">{text}</p>
       </div>
     );
@@ -402,12 +444,7 @@ export function MapInput({
               onKeyDown={onSearchKey}
               className={cn(CONTROL_BASE, CONTROL_BORDER, FOCUS_RING, 'br:min-w-0 br:flex-1')}
             />
-            <Button
-              variant="outline"
-              type="button"
-              disabled={query.trim().length < MIN_QUERY}
-              onClick={runSearch}
-            >
+            <Button variant="outline" type="button" onClick={runSearch}>
               {t('map.search')}
             </Button>
           </div>
@@ -488,11 +525,7 @@ export function MapInput({
           />
         </Suspense>
       </ChunkBoundary>
-      {canvasError ? (
-        <p role="status" className="br:text-sm br:text-text-muted">
-          {t(canvasError === 'tiles' ? 'map.tilesFailed' : 'map.scriptFailed')}
-        </p>
-      ) : null}
+      <MapNotice error={canvasError} />
 
       <div className="br:grid br:grid-cols-2 br:gap-3">
         {coordinate('lat')}

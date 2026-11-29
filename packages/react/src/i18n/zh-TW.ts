@@ -305,4 +305,5 @@ export const zhTW = {
   'map.retry': '重試',
   'map.tilesFailed': '地圖圖磚載入失敗，仍可直接輸入座標。',
   'map.scriptFailed': 'Google 地圖載入失敗，仍可直接輸入座標。',
+  'map.queryShort': '請輸入至少 2 個字再搜尋。',
 } as const;

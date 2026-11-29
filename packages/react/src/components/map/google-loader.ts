@@ -17,6 +17,7 @@ export interface GoogleListener {
 }
 export interface GoogleMap {
   setCenter(c: GoogleLatLngLiteral): void;
+  setZoom(z: number): void;
   getZoom(): number | undefined;
   addListener(
     event: 'click',
@@ -76,13 +77,38 @@ function win(): GoogleWindow {
   return window as unknown as GoogleWindow;
 }
 
-/** Google calls `window.gm_authFailure` when the key is rejected (the map shows an error overlay). */
+let previousAuthFailure: (() => void) | undefined;
+let authHandler: (() => void) | undefined;
+
+/**
+ * Google calls `window.gm_authFailure` when the key is rejected (the map shows an error overlay).
+ * A handler the host already set keeps running; it is put back when the last listener is gone.
+ */
 export function onGoogleAuthFailure(listener: () => void): () => void {
   authListeners.add(listener);
-  win().gm_authFailure = () => {
-    for (const l of authListeners) l();
+  if (!authHandler) {
+    previousAuthFailure = win().gm_authFailure;
+    authHandler = () => {
+      for (const l of [...authListeners]) l();
+      previousAuthFailure?.();
+    };
+    win().gm_authFailure = authHandler;
+  }
+  return () => {
+    authListeners.delete(listener);
+    if (authListeners.size > 0 || !authHandler) return;
+    if (win().gm_authFailure === authHandler) win().gm_authFailure = previousAuthFailure;
+    authHandler = undefined;
+    previousAuthFailure = undefined;
   };
-  return () => authListeners.delete(listener);
+}
+
+/** The Google script could not be loaded (network, blocked host). */
+export class GoogleLoadError extends Error {
+  constructor(message = 'Google Maps could not be loaded') {
+    super(message);
+    this.name = 'GoogleLoadError';
+  }
 }
 
 /**
@@ -97,7 +123,7 @@ export function loadGoogleMaps(key: string): Promise<void> {
     const fail = (reason: string) => {
       script.remove();
       delete win()[CALLBACK];
-      reject(new Error(reason));
+      reject(new GoogleLoadError(reason));
     };
     win()[CALLBACK] = () => {
       delete win()[CALLBACK];
@@ -132,8 +158,16 @@ export interface PlaceSuggestion {
 
 let sessionToken: object | null = null;
 
-/** Places (New) suggestions for a text; at most 5. Needs `loadGoogleMaps` to have succeeded. */
-export async function searchPlaces(query: string, language?: string): Promise<PlaceSuggestion[]> {
+/**
+ * Places (New) suggestions for a text; at most 5. Loads the script first (shared with the map);
+ * a failed load rejects with `GoogleLoadError`.
+ */
+export async function searchPlaces(
+  query: string,
+  key: string,
+  language?: string,
+): Promise<PlaceSuggestion[]> {
+  await loadGoogleMaps(key);
   const { AutocompleteSuggestion, AutocompleteSessionToken } = await importGoogleLibrary('places');
   sessionToken ??= new AutocompleteSessionToken();
   const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
@@ -165,4 +199,8 @@ export function resetGoogleLoader(): void {
   pending = null;
   sessionToken = null;
   authListeners.clear();
+  if (authHandler && win().gm_authFailure === authHandler)
+    win().gm_authFailure = previousAuthFailure;
+  authHandler = undefined;
+  previousAuthFailure = undefined;
 }

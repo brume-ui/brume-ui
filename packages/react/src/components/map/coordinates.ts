@@ -24,11 +24,16 @@ export function parseCoordinate(s: string): number | null {
   return Number.isFinite(n) ? n + 0 : null; // + 0: "-0" becomes 0
 }
 
+/** Inclusive ±90. */
+export const inLatRange = (n: number): boolean => Number.isFinite(n) && Math.abs(n) <= 90;
+/** Inclusive ±180. */
+export const inLngRange = (n: number): boolean => Number.isFinite(n) && Math.abs(n) <= 180;
+
 /** Both texts valid and in range (lat ±90, lng ±180, inclusive), else null. */
 export function parsePoint(lat: string | undefined, lng: string | undefined): LatLng | null {
   const a = parseCoordinate(lat ?? '');
   const b = parseCoordinate(lng ?? '');
-  if (a === null || b === null || Math.abs(a) > 90 || Math.abs(b) > 180) return null;
+  if (a === null || b === null || !inLatRange(a) || !inLngRange(b)) return null;
   return { lat: a, lng: b };
 }
 
@@ -44,4 +49,14 @@ export function normalizeLng(lng: number): number {
 export function pickedPoint(point: LatLng): { lat: string; lng: string } {
   const lat = Math.max(-90, Math.min(90, point.lat));
   return { lat: formatCoordinate(lat), lng: formatCoordinate(normalizeLng(point.lng)) };
+}
+
+/** The numbers a pick ends up as once written and parsed back; canvases compare against this to spot their own picks. */
+export function pickedLatLng(point: LatLng): LatLng {
+  const p = pickedPoint(point);
+  return { lat: Number(p.lat), lng: Number(p.lng) };
+}
+
+export function samePoint(a: LatLng, b: LatLng): boolean {
+  return Math.abs(a.lat - b.lat) < 5e-8 && Math.abs(a.lng - b.lng) < 5e-8;
 }

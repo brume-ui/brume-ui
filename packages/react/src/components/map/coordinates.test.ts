@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatCoordinate,
+  inLatRange,
+  inLngRange,
   normalizeLng,
   parseCoordinate,
   parsePoint,
@@ -103,5 +105,22 @@ describe('normalizeLng / pickedPoint', () => {
       lng: '-170',
     });
     expect(pickedPoint({ lat: 95, lng: -0.00000001 })).toEqual({ lat: '90', lng: '0' });
+  });
+});
+
+describe('range helpers', () => {
+  it('are inclusive and reject non-finite numbers', () => {
+    expect([
+      inLatRange(90),
+      inLatRange(-90),
+      inLatRange(90.0000001),
+      inLatRange(Number.NaN),
+    ]).toEqual([true, true, false, false]);
+    expect([
+      inLngRange(180),
+      inLngRange(-180),
+      inLngRange(180.1),
+      inLngRange(Number.POSITIVE_INFINITY),
+    ]).toEqual([true, true, false, false]);
   });
 });

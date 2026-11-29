@@ -14,7 +14,10 @@ export interface MapCanvasProps {
   zoom: number;
   /** Outer height in px. */
   height: number;
-  /** False: no picking and no marker dragging (read-only, disabled). The map can still be panned. */
+  /**
+   * False (read-only, disabled): no picking and no marker dragging. The map itself can still be
+   * panned and zoomed, so a viewer can look around the stored point.
+   */
   interactive: boolean;
   /** A click on the map or the end of a marker drag. May carry a wrapped longitude (190). */
   onPick(point: LatLng): void;

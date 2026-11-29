@@ -6,6 +6,10 @@ import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
 import type { MapCanvasProps } from './canvas-contract';
+import { type LatLng, pickedLatLng, samePoint } from './coordinates';
+
+/** Test seam: called with each map instance as it is created. */
+export const leafletHooks: { created?: (map: L.Map) => void } = {};
 
 const PIN = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="36" viewBox="0 0 28 36" aria-hidden="true" focusable="false"><path d="M14 35C14 35 2 22.5 2 13.5a12 12 0 0 1 24 0C26 22.5 14 35 14 35Z" fill="var(--br-accent, #2563eb)" stroke="var(--br-surface, #fff)" stroke-width="2"/><circle cx="14" cy="13.5" r="4.5" fill="var(--br-surface, #fff)"/></svg>`;
 
@@ -23,14 +27,17 @@ const DEFAULT_TILES = {
 };
 
 export default function LeafletCanvas(props: MapCanvasProps) {
-  const { point, height, interactive, label, tiles } = props;
+  const { point, center, zoom, height, interactive, label, tiles } = props;
+  const centerLat = center.lat;
+  const centerLng = center.lng;
   const host = useRef<HTMLElement>(null);
   const map = useRef<L.Map | null>(null);
   const marker = useRef<L.Marker | null>(null);
   // Always the latest callbacks and flags, without re-creating the map.
   const latest = useRef(props);
   latest.current = props;
-  const selfPick = useRef(false);
+  /** The last point this canvas picked (as the field will hold it); an unchanged point is never mistaken for an outside change. */
+  const lastPick = useRef<LatLng | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the map is created once per tile source; everything else is read through `latest`.
   useEffect(() => {
@@ -43,6 +50,7 @@ export default function LeafletCanvas(props: MapCanvasProps) {
       worldCopyJump: true,
     });
     map.current = m;
+    leafletHooks.created?.(m);
     const source = tiles ?? DEFAULT_TILES;
     let loaded = false;
     let reported = false;
@@ -61,7 +69,7 @@ export default function LeafletCanvas(props: MapCanvasProps) {
     layer.addTo(m);
     m.on('click', (e: L.LeafletMouseEvent) => {
       if (!latest.current.interactive) return;
-      selfPick.current = true;
+      lastPick.current = pickedLatLng({ lat: e.latlng.lat, lng: e.latlng.lng });
       latest.current.onPick({ lat: e.latlng.lat, lng: e.latlng.lng });
     });
     let observer: ResizeObserver | undefined;
@@ -82,8 +90,8 @@ export default function LeafletCanvas(props: MapCanvasProps) {
   useEffect(() => {
     const m = map.current;
     if (!m) return;
-    const own = selfPick.current;
-    selfPick.current = false;
+    const own = point !== null && lastPick.current !== null && samePoint(point, lastPick.current);
+    lastPick.current = null;
     if (!point) {
       marker.current?.remove();
       marker.current = null;
@@ -98,8 +106,8 @@ export default function LeafletCanvas(props: MapCanvasProps) {
       });
       mk.on('dragend', () => {
         if (!latest.current.interactive) return;
-        selfPick.current = true;
         const at = mk.getLatLng();
+        lastPick.current = pickedLatLng({ lat: at.lat, lng: at.lng });
         latest.current.onPick({ lat: at.lat, lng: at.lng });
       });
       mk.addTo(m);
@@ -109,6 +117,11 @@ export default function LeafletCanvas(props: MapCanvasProps) {
     }
     if (!own) m.setView(point, m.getZoom());
   }, [point?.lat, point?.lng, tiles?.url, tiles?.attribution, tiles?.maxZoom]);
+
+  // No point: the map follows `center` / `zoom` (a point, once set, owns the view).
+  useEffect(() => {
+    if (!latest.current.point) map.current?.setView({ lat: centerLat, lng: centerLng }, zoom);
+  }, [centerLat, centerLng, zoom]);
 
   useEffect(() => {
     const mk = marker.current;

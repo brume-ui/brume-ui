@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MapCanvasProps } from './canvas-contract';
 import GoogleCanvas, { DEMO_MAP_ID } from './google-canvas';
 import {
+  GoogleLoadError,
   loadGoogleMaps,
   onGoogleAuthFailure,
   resetGoogleLoader,
@@ -16,6 +17,7 @@ interface Stub {
   maps: Record<string, unknown>;
   mapOptions: Record<string, unknown>[];
   markers: StubMarker[];
+  maps_: { setCenter: ReturnType<typeof vi.fn>; setZoom: ReturnType<typeof vi.fn> }[];
   clickHandler?: (e: { latLng: { lat(): number; lng(): number } }) => void;
 }
 class StubMarker {
@@ -39,12 +41,14 @@ class StubMarker {
 }
 
 function installGoogle(): Stub {
-  const stub: Stub = { maps: {}, mapOptions: [], markers: [] };
+  const stub: Stub = { maps: {}, mapOptions: [], markers: [], maps_: [] };
   class StubMap {
     constructor(_el: HTMLElement, o: Record<string, unknown>) {
       stub.mapOptions.push(o);
+      stub.maps_.push(this);
     }
     setCenter = vi.fn();
+    setZoom = vi.fn();
     getZoom = () => 15;
     addListener(_e: string, h: Stub['clickHandler']) {
       stub.clickHandler = h;
@@ -154,13 +158,37 @@ describe('google-loader', () => {
     (window as unknown as { gm_authFailure: () => void }).gm_authFailure();
     expect(cb).toHaveBeenCalledTimes(1);
     off();
-    (window as unknown as { gm_authFailure: () => void }).gm_authFailure();
-    expect(cb).toHaveBeenCalledTimes(1);
+    expect((window as unknown as { gm_authFailure?: () => void }).gm_authFailure).toBeUndefined();
+  });
+
+  it('chains a host gm_authFailure handler and restores it when the last listener is gone', () => {
+    const host = vi.fn();
+    const w = window as unknown as { gm_authFailure?: () => void };
+    w.gm_authFailure = host;
+    const a = vi.fn();
+    const b = vi.fn();
+    const offA = onGoogleAuthFailure(a);
+    const offB = onGoogleAuthFailure(b);
+    w.gm_authFailure?.();
+    expect([a.mock.calls.length, b.mock.calls.length, host.mock.calls.length]).toEqual([1, 1, 1]);
+    offA();
+    w.gm_authFailure?.();
+    expect([a.mock.calls.length, b.mock.calls.length, host.mock.calls.length]).toEqual([1, 2, 2]);
+    offB();
+    expect(w.gm_authFailure).toBe(host);
+    delete w.gm_authFailure;
+  });
+
+  it('searchPlaces loads the script first, and a failed load rejects with GoogleLoadError', async () => {
+    const pendingSearch = searchPlaces('台北', 'K');
+    expect(scripts()).toHaveLength(1);
+    scripts()[0]?.onerror?.(new Event('error'));
+    await expect(pendingSearch).rejects.toBeInstanceOf(GoogleLoadError);
   });
 
   it('searchPlaces maps predictions and resolves coordinates lazily', async () => {
     installGoogle();
-    const found = await searchPlaces('台北', 'zh-TW');
+    const found = await searchPlaces('台北', 'K', 'zh-TW');
     expect(found.map((f) => f.label)).toEqual(['台北 101']);
     expect(await found[0]?.resolve()).toEqual({ lat: 25.0339, lng: 121.5645 });
   });
@@ -206,6 +234,35 @@ describe('GoogleCanvas (stub global)', () => {
     expect(onPick).not.toHaveBeenCalled();
     unmount();
     expect(marker.handlers.size).toBe(0);
+  });
+
+  it('follows center and zoom while empty only', async () => {
+    const stub = installGoogle();
+    const { rerender } = render(<GoogleCanvas {...props()} />);
+    await waitFor(() => expect(stub.maps_).toHaveLength(1));
+    const m = stub.maps_[0];
+    rerender(<GoogleCanvas {...props({ center: { lat: 10, lng: 20 }, zoom: 7 })} />);
+    expect(m?.setCenter).toHaveBeenLastCalledWith({ lat: 10, lng: 20 });
+    expect(m?.setZoom).toHaveBeenLastCalledWith(7);
+    m?.setZoom.mockClear();
+    rerender(
+      <GoogleCanvas
+        {...props({ point: { lat: 1, lng: 1 }, center: { lat: 30, lng: 40 }, zoom: 9 })}
+      />,
+    );
+    expect(m?.setZoom).not.toHaveBeenCalled();
+  });
+
+  it('a pick that leaves the point unchanged does not swallow the next outside recentre', async () => {
+    const stub = installGoogle();
+    const onPick = vi.fn();
+    const { rerender } = render(<GoogleCanvas {...props({ onPick, point: { lat: 1, lng: 1 } })} />);
+    await waitFor(() => expect(stub.maps_).toHaveLength(1));
+    const m = stub.maps_[0];
+    act(() => stub.clickHandler?.({ latLng: { lat: () => 1, lng: () => 1 } }));
+    m?.setCenter.mockClear();
+    rerender(<GoogleCanvas {...props({ onPick, point: { lat: 5, lng: 6 } })} />);
+    expect(m?.setCenter).toHaveBeenCalledWith({ lat: 5, lng: 6 });
   });
 
   it('uses the configured map ID', async () => {

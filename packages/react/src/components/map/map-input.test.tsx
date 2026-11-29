@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../../memory-adapter';
 import { BrumeProvider } from '../../provider';
 import type { MapCanvasProps } from './canvas-contract';
-import { MapInput, type MapInputProps, mapChunks } from './map-input';
+import { MapInput, type MapInputProps, MapSearchError, mapChunks } from './map-input';
 
 // The real canvases (Leaflet, Google) must never load in these shell tests.
 vi.mock('./leaflet-canvas', () => {
@@ -157,6 +157,31 @@ describe('MapInput shell', () => {
     expect(screen.getByText(/Google 地圖載入失敗/)).toBeTruthy();
   });
 
+  it('keeps one permanent status region and clears the notice when the provider changes', async () => {
+    fakeChunks();
+    const view = (provider: 'leaflet' | 'google') => (
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <MapInput
+          provider={provider}
+          label="Spot"
+          value={{}}
+          onChange={() => {}}
+          google={{ key: 'K' }}
+        />
+      </BrumeProvider>
+    );
+    const { rerender, container } = render(view('leaflet'));
+    await screen.findByTestId('canvas');
+    const region = container.querySelector('[role="status"]:not([aria-label])') as HTMLElement;
+    expect(region).toBeTruthy();
+    expect(region.textContent).toBe('');
+    act(() => canvas?.onError('tiles'));
+    expect(container.querySelector('[role="status"]:not([aria-label])')).toBe(region);
+    expect(region.textContent).toContain('圖磚載入失敗');
+    rerender(view('google'));
+    await waitFor(() => expect(region.textContent).toBe(''));
+  });
+
   it('a failing chunk shows a notice, the inputs still work, and Retry loads it again', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const user = userEvent.setup();
@@ -255,15 +280,51 @@ describe('MapInput search', () => {
     const { user, box } = await setup(search);
     await user.type(box, '台{Enter}');
     expect(search).not.toHaveBeenCalled();
-    expect((screen.getByRole('button', { name: '搜尋' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('請輸入至少 2 個字再搜尋。')).toBeTruthy();
+    await user.clear(box);
+    await user.type(box, '  ');
+    await user.click(screen.getByRole('button', { name: '搜尋' }));
+    expect(search).not.toHaveBeenCalled();
+    expect(screen.getByText('請輸入至少 2 個字再搜尋。')).toBeTruthy();
+  });
+
+  it('a plain rejection (no status) shows the generic message', async () => {
+    const search = vi.fn().mockRejectedValue(new Error('boom'));
+    const { user, box } = await setup(search);
+    await user.type(box, '火星{Enter}');
+    expect(await screen.findByText('搜尋失敗，請稍後再試。')).toBeTruthy();
+  });
+
+  it('MapSearchError carries its status', () => {
+    const e = new MapSearchError(429);
+    expect([e.status, e.name, e instanceof Error]).toEqual([429, 'MapSearchError', true]);
+  });
+
+  it('a Google search whose script cannot load shows the script notice, not "search failed"', async () => {
+    fakeChunks();
+    const user = userEvent.setup();
+    render(<Harness provider="google" google={{ key: 'K' }} search={vi.fn()} />);
+    await screen.findByTestId('canvas');
+    await user.type(screen.getByRole('combobox', { name: '搜尋地點' }), '台北{Enter}');
+    await waitFor(() =>
+      expect(document.head.querySelector('script[src*="maps.googleapis.com"]')).toBeTruthy(),
+    );
+    const script = document.head.querySelector(
+      'script[src*="maps.googleapis.com"]',
+    ) as HTMLScriptElement;
+    await act(async () => {
+      script.onerror?.(new Event('error'));
+    });
+    expect(await screen.findByText(/Google 地圖載入失敗/)).toBeTruthy();
+    expect(screen.queryByText('搜尋失敗，請稍後再試。')).toBeNull();
   });
 
   it('shows the empty, throttled and failed messages', async () => {
     const search = vi
       .fn()
       .mockResolvedValueOnce([])
-      .mockRejectedValueOnce(Object.assign(new Error('x'), { status: 429 }))
-      .mockRejectedValueOnce(Object.assign(new Error('x'), { status: 502 }));
+      .mockRejectedValueOnce(new MapSearchError(429))
+      .mockRejectedValueOnce(new MapSearchError(502));
     const { user, box } = await setup(search);
     await user.type(box, '火星{Enter}');
     expect(await screen.findByText('找不到符合的地點。')).toBeTruthy();
