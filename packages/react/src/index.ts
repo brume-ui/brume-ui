@@ -87,6 +87,19 @@ export {
 } from './components/key-value-input';
 export { Link, LinkButton, type LinkButtonProps, type LinkProps } from './components/link';
 export { ListInput, type ListInputProps } from './components/list-input';
+export {
+  formatCoordinate,
+  normalizeLng,
+  parseCoordinate,
+  parsePoint,
+  pickedPoint,
+} from './components/map/coordinates';
+export {
+  MapInput,
+  type MapInputProps,
+  type MapSearchResult,
+  type MapValue,
+} from './components/map/map-input';
 export { MarkdownEditor, type MarkdownEditorProps } from './components/markdown/markdown-editor';
 export { MarkdownView, type MarkdownViewProps } from './components/markdown/markdown-view';
 export { NumberInput, type NumberInputProps } from './components/number-input';
