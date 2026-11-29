@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useMemo, useState } from 'react';
 import { cn } from '../../cn';
 import { useBrume } from '../../provider';
 import { Button } from '../button';
@@ -21,15 +21,17 @@ interface RenderedProps {
 /** Set by the lazy load below, before `RenderedMarkdown` first renders. */
 let render: ((source: string) => string) | null = null;
 
-function RenderedMarkdown({ value, className }: RenderedProps) {
+/** Memoised on the source: a parent re-render with the same text must not run the parser again. */
+const RenderedMarkdown = memo(function RenderedMarkdown({ value, className }: RenderedProps) {
+  const html = useMemo(() => render?.(value) ?? '', [value]);
   return (
     <div
       className={cn('br-markdown', className)}
       // biome-ignore lint/security/noDangerouslySetInnerHtml: micromark output with raw HTML escaped and URLs allow-listed (see markdown-render.ts).
-      dangerouslySetInnerHTML={{ __html: render?.(value) ?? '' }}
+      dangerouslySetInnerHTML={{ __html: html }}
     />
   );
-}
+});
 
 /**
  * Renders `value` through the lazy chunk. The parser's output is the only HTML (raw HTML in the

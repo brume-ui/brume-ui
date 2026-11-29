@@ -4,7 +4,12 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../../memory-adapter';
 import { BrumeProvider } from '../../provider';
-import { MarkdownEditor, type MarkdownEditorProps, replaceText } from './markdown-editor';
+import {
+  MarkdownEditor,
+  type MarkdownEditorProps,
+  modifierName,
+  replaceText,
+} from './markdown-editor';
 import { markdownChunk } from './markdown-view';
 
 let width = 0;
@@ -433,7 +438,7 @@ describe('images', () => {
     expect(click).toHaveBeenCalled();
     select(7);
     fireEvent.change(input, { target: { files: [png()] } });
-    expect(area().value).toBe('before ![上傳中…]()after');
+    expect(area().value).toBe('before ![上傳中… 1]()after');
     expect(upload).toHaveBeenCalledTimes(1);
     expect(upload.mock.calls[0]?.[1]).toBeInstanceOf(AbortSignal);
     await act(async () => resolve({ ok: true, url: '/files/cat.png', name: 'cat.png' }));
@@ -596,5 +601,134 @@ describe('images', () => {
       dataTransfer: { types: ['Files'], files: [png()] },
     });
     expect(upload).not.toHaveBeenCalled();
+  });
+});
+
+describe('fix round 1', () => {
+  const images = { accept: ['image/png'], maxSize: 1000 };
+  const png = (name: string) => new File([new Uint8Array(4)], name, { type: 'image/png' });
+  const fileInput = () => document.querySelector('input[type="file"]') as HTMLInputElement;
+
+  it('two uploads resolving in reverse order keep each name next to its own URL', async () => {
+    const resolvers: ((v: { ok: true; url: string }) => void)[] = [];
+    const upload = vi.fn(
+      (_f: File, _s: AbortSignal) =>
+        new Promise<{ ok: true; url: string }>((r) => {
+          resolvers.push(r);
+        }),
+    );
+    renderEditor({ images, upload });
+    fireEvent.change(fileInput(), { target: { files: [png('one.png'), png('two.png')] } });
+    expect(area().value).toContain('![上傳中… 1]()');
+    expect(area().value).toContain('![上傳中… 2]()');
+    await act(async () => resolvers[1]?.({ ok: true, url: '/two.png' }));
+    await act(async () => resolvers[0]?.({ ok: true, url: '/one.png' }));
+    expect(area().value).toContain('![one](/one.png)');
+    expect(area().value).toContain('![two](/two.png)');
+    expect(area().value.indexOf('one')).toBeLessThan(area().value.indexOf('two'));
+  });
+
+  it('a failure removes only its own placeholder while another upload is pending', async () => {
+    const resolvers: ((v: { ok: boolean; url?: string; message?: string }) => void)[] = [];
+    const upload = vi.fn(
+      (_f: File, _s: AbortSignal) =>
+        new Promise<{ ok: true; url: string } | { ok: false; message: string }>((r) => {
+          resolvers.push(r as never);
+        }),
+    );
+    renderEditor({ images, upload });
+    fireEvent.change(fileInput(), { target: { files: [png('a.png'), png('b.png')] } });
+    await act(async () => resolvers[0]?.({ ok: false, message: 'nope' }));
+    expect(area().value).toBe('![上傳中… 2]()');
+    await act(async () => resolvers[1]?.({ ok: true, url: '/b.png' }));
+    expect(area().value).toBe('![b](/b.png)');
+  });
+
+  it('the image insert refocuses the textarea so execCommand (native undo) is used', () => {
+    const exec = vi.fn((cmd: string, _ui?: boolean, text?: string) => {
+      const el = document.activeElement as HTMLTextAreaElement;
+      el.setRangeText(text ?? '', el.selectionStart, el.selectionEnd, 'end');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return cmd === 'insertText';
+    });
+    (document as unknown as { execCommand: typeof exec }).execCommand = exec;
+    renderEditor({ initial: 'ab', images, upload: vi.fn(() => new Promise<never>(() => {})) });
+    select(1);
+    const button = screen.getByRole('button', { name: '插入圖片' });
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    fireEvent.change(fileInput(), { target: { files: [png('a.png')] } });
+    expect(exec).toHaveBeenCalledWith('insertText', false, '![上傳中… 1]()');
+    expect(area().value).toBe('a![上傳中… 1]()b');
+    expect(document.activeElement).toBe(area());
+  });
+
+  it('toolbar actions use execCommand even when the button had focus', () => {
+    const exec = vi.fn((_c: string, _u?: boolean, text?: string) => {
+      const el = document.activeElement as HTMLTextAreaElement;
+      el.setRangeText(text ?? '', el.selectionStart, el.selectionEnd, 'end');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    });
+    (document as unknown as { execCommand: typeof exec }).execCommand = exec;
+    renderEditor({ initial: 'ab' });
+    select(0, 2);
+    const button = screen.getByRole('button', { name: /^粗體/ });
+    button.focus();
+    fireEvent.click(button);
+    expect(exec).toHaveBeenCalledTimes(1);
+    expect(area().value).toBe('**ab**');
+  });
+
+  it('never double-applies when execCommand claims success with a different result', () => {
+    (document as unknown as { execCommand: () => boolean }).execCommand = () => {
+      const el = document.activeElement as HTMLTextAreaElement;
+      el.setRangeText('WRONG', el.selectionStart, el.selectionEnd, 'end');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    };
+    const onValue = vi.fn();
+    renderEditor({ initial: 'ab', onValue });
+    select(0, 2);
+    fireEvent.click(screen.getByRole('button', { name: /^粗體/ }));
+    expect(area().value).toBe('**ab**');
+    expect(onValue).toHaveBeenLastCalledWith('**ab**');
+  });
+
+  it('tab navigation works when the id contains selector characters', () => {
+    width = 500;
+    render(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <MarkdownEditor id="a.b:c[0]" value="" onChange={() => {}} />
+      </BrumeProvider>,
+    );
+    const list = screen.getByRole('tablist');
+    expect(() => fireEvent.keyDown(list, { key: 'ArrowRight' })).not.toThrow();
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: '預覽' }));
+    fireEvent.keyDown(list, { key: 'Home' });
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: '編輯' }));
+  });
+
+  it('paste with text and an image keeps the text paste and does not upload', () => {
+    const upload = vi.fn();
+    renderEditor({ images, upload });
+    const both = fireEvent.paste(area(), {
+      clipboardData: { files: [png('x.png')], types: ['text/plain', 'Files'] },
+    });
+    expect(both).toBe(true);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('modifierName: ⌘ on Apple platforms, Ctrl elsewhere', () => {
+    expect(modifierName('MacIntel')).toBe('⌘');
+    expect(modifierName('iPhone')).toBe('⌘');
+    expect(modifierName('Win32')).toBe('Ctrl+');
+    expect(modifierName('')).toBe('Ctrl+');
+  });
+
+  it('toolbar labels show the platform modifier', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    renderEditor();
+    expect(screen.getByRole('button', { name: '粗體 (⌘B)' })).toBeTruthy();
   });
 });

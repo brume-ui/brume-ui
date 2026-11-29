@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../../memory-adapter';
 import { BrumeProvider } from '../../provider';
-import { MarkdownView } from './markdown-view';
+import { MarkdownContent, MarkdownView, markdownChunk } from './markdown-view';
 
 function view(value: string | null) {
   return render(
@@ -64,6 +64,28 @@ describe('MarkdownView', () => {
       </BrumeProvider>,
     );
     await waitFor(() => expect(document.querySelector('.br-markdown.extra')).not.toBeNull());
+    vi.restoreAllMocks();
+  });
+});
+
+describe('MarkdownContent memoisation', () => {
+  it('does not render again when the parent re-renders with the same value', async () => {
+    const renderMarkdown = vi.fn((s: string) => `<p>${s}</p>`);
+    vi.spyOn(markdownChunk, 'load').mockResolvedValue({ renderMarkdown });
+    const tree = (value: string, other: number) => (
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <span>{other}</span>
+        <MarkdownContent value={value} />
+      </BrumeProvider>
+    );
+    const { rerender } = render(tree('a', 0));
+    await waitFor(() => expect(document.querySelector('.br-markdown')?.textContent).toBe('a'));
+    const calls = renderMarkdown.mock.calls.length;
+    rerender(tree('a', 1));
+    rerender(tree('a', 2));
+    expect(renderMarkdown.mock.calls.length).toBe(calls);
+    rerender(tree('b', 2));
+    expect(renderMarkdown.mock.calls.length).toBe(calls + 1);
     vi.restoreAllMocks();
   });
 });

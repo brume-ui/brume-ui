@@ -13,6 +13,8 @@ import { gfm, gfmHtml } from 'micromark-extension-gfm';
  * openings can only have come from the parser.
  */
 
+// Ruling: a URL without a scheme counts as relative, protocol-relative `//host/path` included (it
+// reaches the same hosts as https). Tests pin this; do not tighten it without changing them.
 const LINK_SCHEMES = new Set(['http', 'https', 'mailto']);
 const IMAGE_SCHEMES = new Set(['http', 'https']);
 

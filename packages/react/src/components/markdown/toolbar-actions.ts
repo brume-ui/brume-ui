@@ -284,7 +284,10 @@ export function continueList(text: string, selStart: number, selEnd: number): Ed
   if (!m) return null;
   const [, indent = '', bullet, num, delim, task, content = ''] = m;
   const markerLen = line.length - content.length;
-  if (selStart - lineStart < markerLen) return null;
+  const caretInLine = selStart - lineStart;
+  if (caretInLine < markerLen) return null;
+  // Right after the marker of an item with text: a plain newline (no empty marker above the text).
+  if (caretInLine === markerLen && content.trim() !== '') return null;
 
   if (content.trim() === '') {
     // An empty item ends the list: its marker goes, the line stays.

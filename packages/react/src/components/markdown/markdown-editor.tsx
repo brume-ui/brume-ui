@@ -118,7 +118,11 @@ export function replaceText(el: HTMLTextAreaElement, next: EditResult): void {
       } catch {
         done = false;
       }
-      if (done && el.value !== next.text) done = false;
+      if (done && el.value !== next.text) {
+        // The browser did something else: undo its edit before the fallback, never apply twice.
+        el.value = before;
+        done = false;
+      }
     }
     if (!done) {
       el.setRangeText(insert, from, to, 'end');
@@ -126,6 +130,11 @@ export function replaceText(el: HTMLTextAreaElement, next: EditResult): void {
     }
   }
   el.setSelectionRange(next.selStart, next.selEnd);
+}
+
+/** The shortcut modifier as shown in labels: ⌘ on Apple platforms, otherwise Ctrl+. */
+export function modifierName(platform: string): string {
+  return /mac|iphone|ipad|ipod/i.test(platform) ? '⌘' : 'Ctrl+';
 }
 
 function imageMarkdown(name: string, url: string): string {
@@ -171,6 +180,12 @@ export function MarkdownEditor({
   const fileRef = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
   const controllers = useRef(new Set<AbortController>());
+  const uploadSeq = useRef(0);
+  const editTabRef = useRef<HTMLButtonElement>(null);
+  const previewTabRef = useRef<HTMLButtonElement>(null);
+  const [modifier] = useState(() =>
+    modifierName(typeof navigator === 'undefined' ? '' : (navigator.platform ?? '')),
+  );
   const [wide, setWide] = useState(false);
   const [tab, setTab] = useState<'edit' | 'preview'>('edit');
   const [activeTool, setActiveTool] = useState(0);
@@ -280,7 +295,15 @@ export function MarkdownEditor({
       return;
     }
     setImageError(null);
-    const placeholderText = `![${t('upload.uploading')}]()`;
+    // Unique per upload, so a finished or failed upload only ever touches its own placeholder.
+    const placeholderText = `![${t('upload.uploading')} ${++uploadSeq.current}]()`;
+    if (document.activeElement !== el) {
+      // The toolbar button holds focus: take it back (keeping the caret) so execCommand, and with
+      // it native undo, is used for the insert.
+      const { selectionStart, selectionEnd } = el;
+      el.focus();
+      el.setSelectionRange(selectionStart, selectionEnd);
+    }
     const at = el.selectionEnd;
     replaceText(el, {
       text: el.value.slice(0, at) + placeholderText + el.value.slice(at),
@@ -319,6 +342,8 @@ export function MarkdownEditor({
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     if (!imagesEnabled || locked) return;
+    // Word and Excel put text and a picture of it on the clipboard: the text paste wins.
+    if (e.clipboardData?.types.includes('text/plain')) return;
     const files = imageFiles(e.clipboardData?.files);
     if (files.length === 0) return;
     e.preventDefault();
@@ -383,9 +408,7 @@ export function MarkdownEditor({
     e.preventDefault();
     const next = e.key === 'Home' || e.key === 'ArrowLeft' ? 'edit' : 'preview';
     setTab(next);
-    e.currentTarget
-      .querySelector<HTMLButtonElement>(`#${next === 'edit' ? editId : previewId}`)
-      ?.focus();
+    (next === 'edit' ? editTabRef : previewTabRef).current?.focus();
   };
 
   return (
@@ -409,6 +432,7 @@ export function MarkdownEditor({
           <button
             type="button"
             role="tab"
+            ref={editTabRef}
             id={editId}
             aria-selected={tab === 'edit'}
             aria-controls={editPanelId}
@@ -421,6 +445,7 @@ export function MarkdownEditor({
           <button
             type="button"
             role="tab"
+            ref={previewTabRef}
             id={previewId}
             aria-selected={tab === 'preview'}
             aria-controls={previewPanelId}
@@ -453,7 +478,7 @@ export function MarkdownEditor({
                 size="sm"
                 label={
                   shortcut
-                    ? `${t(`markdown.${action}`)} (Ctrl+${shortcut})`
+                    ? `${t(`markdown.${action}`)} (${modifier}${shortcut})`
                     : t(`markdown.${action}`)
                 }
                 disabled={locked}

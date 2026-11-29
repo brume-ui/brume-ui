@@ -133,3 +133,14 @@ describe('renderMarkdown: CommonMark + GFM', () => {
     expect(renderMarkdown('')).toBe('');
   });
 });
+
+describe('renderMarkdown: protocol-relative URLs (ruling: allowed, same reach as https)', () => {
+  it('keeps a protocol-relative link and image', () => {
+    expect(mount('[x](//example.com)').querySelector('a')?.getAttribute('href')).toBe(
+      '//example.com',
+    );
+    expect(mount('![x](//example.com/a.png)').querySelector('img')?.getAttribute('src')).toBe(
+      '//example.com/a.png',
+    );
+  });
+});
