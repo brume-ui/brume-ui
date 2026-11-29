@@ -1335,5 +1335,33 @@
       }
     ],
     "expected": true
+  },
+  {
+    "name": "not(empty map) with an extra key stays active",
+    "condition": {
+      "op": "not",
+      "condition": {
+        "op": "empty",
+        "field": {
+          "scope": "root",
+          "path": "v"
+        }
+      }
+    },
+    "values": {
+      "v": {
+        "lat": "",
+        "lng": "",
+        "extra": "x"
+      }
+    },
+    "fields": [
+      {
+        "type": "map",
+        "name": "v",
+        "label": "V"
+      }
+    ],
+    "expected": true
   }
 ]

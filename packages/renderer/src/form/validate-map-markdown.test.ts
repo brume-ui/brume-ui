@@ -32,32 +32,44 @@ describe('map validation', () => {
     expect(validateField(map(), value, t)).toBeNull();
   });
 
-  const lat = (message: string) => ({ message, bound: 'lat' });
-  const lng = (message: string) => ({ message, bound: 'lng' });
+  const bad = (...items: Array<[string, string]>) => ({
+    message: items[0]?.[1],
+    items: items.map(([suffix, message]) => ({ suffix, message })),
+  });
+  const latRange: [string, string] = ['lat', t('validation.map.latRange')];
+  const syntax = (bound: string): [string, string] => [bound, t('validation.map.syntax')];
+  const wrongType = (bound: string): [string, string] => [bound, `V${t('common.hasError')}`];
+  const lngRequired: [string, string] = ['lng', t('validation.map.lngRequired')];
+  const latRequired: [string, string] = ['lat', t('validation.map.latRequired')];
   it.each([
-    [{ lat: '91', lng: '1' }, lat(t('validation.map.latRange'))],
-    [{ lat: '-90.0000001', lng: '1' }, lat(t('validation.map.latRange'))],
-    [{ lat: '90.5', lng: '1' }, lat(t('validation.map.latRange'))],
-    [{ lat: '1', lng: '181' }, lng(t('validation.map.lngRange'))],
-    [{ lat: '1', lng: '-180.5' }, lng(t('validation.map.lngRange'))],
-    [{ lat: '1e2', lng: '1' }, lat(t('validation.map.syntax'))],
-    [{ lat: ' 25', lng: '1' }, lat(t('validation.map.syntax'))],
-    [{ lat: '25 ', lng: '1' }, lat(t('validation.map.syntax'))],
-    [{ lat: '25.12345678', lng: '1' }, lat(t('validation.map.syntax'))],
-    [{ lat: '1,5', lng: '1' }, lat(t('validation.map.syntax'))],
-    [{ lat: '.5', lng: '1' }, lat(t('validation.map.syntax'))],
-    [{ lat: '25.', lng: '1' }, lat(t('validation.map.syntax'))],
-    [{ lat: 'abc', lng: '1' }, lat(t('validation.map.syntax'))],
-    [{ lat: 25, lng: '1' }, lat(`V${t('common.hasError')}`)],
-    [{ lat: '1', lng: 121 }, lng(`V${t('common.hasError')}`)],
-    [{ lat: '1', lng: ['1'] }, lng(`V${t('common.hasError')}`)],
-    [{ lat: '25.03' }, lng(t('validation.map.lngRequired'))],
-    [{ lat: '25.03', lng: '' }, lng(t('validation.map.lngRequired'))],
-    [{ lat: '25.03', lng: '  ' }, lng(t('validation.map.lngRequired'))],
-    [{ lng: '121.5' }, lat(t('validation.map.latRequired'))],
-    [{ lat: null, lng: '121.5' }, lat(t('validation.map.latRequired'))],
-    // The offending bound wins over the blank one.
-    [{ lat: '91' }, lat(t('validation.map.latRange'))],
+    [{ lat: '91', lng: '1' }, bad(latRange)],
+    [{ lat: '-90.0000001', lng: '1' }, bad(latRange)],
+    [{ lat: '1', lng: '181' }, bad(['lng', t('validation.map.lngRange')])],
+    [{ lat: '1', lng: '-180.5' }, bad(['lng', t('validation.map.lngRange')])],
+    [{ lat: '1e2', lng: '1' }, bad(syntax('lat'))],
+    [{ lat: ' 25', lng: '1' }, bad(syntax('lat'))],
+    [{ lat: '25 ', lng: '1' }, bad(syntax('lat'))],
+    [{ lat: '25.12345678', lng: '1' }, bad(syntax('lat'))],
+    [{ lat: '1,5', lng: '1' }, bad(syntax('lat'))],
+    [{ lat: '.5', lng: '1' }, bad(syntax('lat'))],
+    [{ lat: '25.', lng: '1' }, bad(syntax('lat'))],
+    [{ lat: 'abc', lng: '1' }, bad(syntax('lat'))],
+    [{ lat: 25, lng: '1' }, bad(wrongType('lat'))],
+    [{ lat: '1', lng: 121 }, bad(wrongType('lng'))],
+    [{ lat: '1', lng: ['1'] }, bad(wrongType('lng'))],
+    // One valid + one blank.
+    [{ lat: '25.03' }, bad(lngRequired)],
+    [{ lat: '25.03', lng: '' }, bad(lngRequired)],
+    [{ lat: '25.03', lng: '  ' }, bad(lngRequired)],
+    [{ lng: '121.5' }, bad(latRequired)],
+    [{ lat: null, lng: '121.5' }, bad(latRequired)],
+    // One bad + one blank: two independent errors.
+    [{ lat: '91', lng: '' }, bad(latRange, lngRequired)],
+    [{ lat: '91' }, bad(latRange, lngRequired)],
+    [{ lat: ' ', lng: 'abc' }, bad(latRequired, syntax('lng'))],
+    // Both bad.
+    [{ lat: '91', lng: 'abc' }, bad(latRange, syntax('lng'))],
+    [{ lat: 'x', lng: '181' }, bad(syntax('lat'), ['lng', t('validation.map.lngRange')])],
   ])('rejects %j', (value, error) => {
     expect(validateField(map(), value, t)).toEqual(error);
   });
@@ -73,11 +85,14 @@ describe('map validation', () => {
     const d = map(required);
     for (const value of [null, {}, { lat: '', lng: '' }, { lat: ' ', lng: null }])
       expect(validateField(d, value, t)).toEqual({ message: '必填' });
-    expect(validateField(d, { lat: '25' }, t)).toEqual({
-      message: t('validation.map.lngRequired'),
-      bound: 'lng',
-    });
+    expect(validateField(d, { lat: '25' }, t)).toEqual(bad(lngRequired));
     expect(validateField(d, { lat: '25', lng: '121' }, t)).toBeNull();
+  });
+
+  it('an empty string is a wrong-shape field error, null and undefined are empty', () => {
+    expect(validateField(map(), '', t)).toEqual({ message: `V${t('common.hasError')}` });
+    expect(validateField(map(), null, t)).toBeNull();
+    expect(validateField(map(), undefined, t)).toBeNull();
   });
 
   it('is exempt from non-required rules and skipped when read-only or disabled', () => {
@@ -128,6 +143,13 @@ describe('markdown validation', () => {
     expect(validateField(ruled, 'abcd', t)).toEqual({ message: '太長' });
   });
 
+  it('minLength counts through the same normalised code points', () => {
+    const d = m({ rules: [{ rule: 'minLength', value: 3, message: '太短' }] });
+    expect(validateField(d, 'a\r\nb', t)).toBeNull();
+    expect(validateField(d, 'a\r\n', t)).toEqual({ message: '太短' });
+    expect(validateField(d, '😀😀😀', t)).toBeNull();
+  });
+
   it('a non-string value is a field error', () => {
     expect(builtInError(m(), 5, t)).toEqual({ message: `V${t('common.hasError')}` });
     expect(builtInError(m(), ['a'], t)).toEqual({ message: `V${t('common.hasError')}` });
@@ -144,6 +166,16 @@ describe('markdown values', () => {
     expect(submitValues([field(d)], { v: '  # x  ' }).v).toBe('  # x  ');
     const values = { v: 'x' };
     expect(submitValues([field(d)], values)).toBe(values);
+  });
+  it('submits an all-blank map object as null and leaves a filled or malformed one', () => {
+    const d = map();
+    const send = (v: unknown) => submitValues([field(d)], { v }).v;
+    for (const blank of [{ lat: ' ', lng: '' }, {}, { lat: null }, { lng: '\t' }])
+      expect(send(blank)).toBeNull();
+    expect(send({ lat: '25', lng: '' })).toEqual({ lat: '25', lng: '' });
+    expect(send({ lat: '+25', lng: '25.0' })).toEqual({ lat: '+25', lng: '25.0' });
+    expect(send('')).toBe('');
+    expect(send(null)).toBeNull();
   });
   it('leaves inactive fields untouched', () => {
     expect(submitValues([{ ...field(markdown()), active: false }], { v: 'a\r\n' }).v).toBe('a\r\n');
@@ -192,7 +224,8 @@ describe('conditions on markdown and map', () => {
       expect(run(map(), empty, value)).toBe(true);
     for (const value of [{ lat: '1', lng: '2' }, { lat: '1' }])
       expect(run(map(), empty, value)).toBe(false);
-    for (const value of ['x', [], { lat: 5 }]) expect(run(map(), notEmpty, value)).toBe(true);
+    for (const value of ['x', [], { lat: 5 }, { lat: '1', lng: '2', extra: 'x' }])
+      expect(run(map(), notEmpty, value)).toBe(true);
   });
 
   const declaration = (op: 'eq' | 'ne' | 'in' | 'empty', target = map()) => {
@@ -275,8 +308,36 @@ describe('field values inside rows', () => {
     const found = collectValueFields(nodes, { rows: [row] });
     const place = found.find((f) => f.path === 'rows.0.place');
     const notes = found.find((f) => f.path === 'rows.0.notes');
-    expect(place?.validationBound).toBe('lat');
     expect(place?.validationError).toBe(t('validation.map.latRange'));
+    expect(place?.validationItems).toEqual([
+      { suffix: 'lat', message: t('validation.map.latRange') },
+    ]);
     expect(notes?.validationError).toBe(t('validation.markdown.maxLength', { max: 2 }));
+  });
+});
+
+describe('map errors per bound inside a repeater row', () => {
+  const nodes = [
+    node(def('repeater', { name: 'rows', mode: 'json', nodes: [node(map({ name: 'point' }))] })),
+  ];
+  it('reports both bounds at their own paths', async () => {
+    const { fieldClientErrors } = await import('./traversal');
+    const row = (point: unknown) => ({ _brume: { key: 'a' }, point });
+    const errors = (point: unknown) =>
+      collectValueFields(nodes, { rows: [row(point)] })
+        .filter((f) => f.path === 'rows.0.point')
+        .flatMap(fieldClientErrors);
+    expect(errors({ lat: '91', lng: '' })).toEqual([
+      ['rows.0.point.lat', [t('validation.map.latRange')]],
+      ['rows.0.point.lng', [t('validation.map.lngRequired')]],
+    ]);
+    expect(errors({ lat: '91', lng: 'abc' })).toEqual([
+      ['rows.0.point.lat', [t('validation.map.latRange')]],
+      ['rows.0.point.lng', [t('validation.map.syntax')]],
+    ]);
+    expect(errors({ lat: '25', lng: '' })).toEqual([
+      ['rows.0.point.lng', [t('validation.map.lngRequired')]],
+    ]);
+    expect(errors({ lat: '25', lng: '121' })).toEqual([]);
   });
 });

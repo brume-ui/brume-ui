@@ -65,20 +65,30 @@ properties only. Empty paths address the root. Prototype-related path segments
 - `markdown` is the raw Markdown text or null. Line endings are `\n` in the draft and the baseline
   (a loaded `\r\n` or lone `\r` is normalised on load, so loading is never an edit); submit sends
   the same normalised text, never trimmed, and `null` when only JS-trim whitespace is left
-  (`submitValues`, `form/markdown-value.ts`). `maxLength` counts code points after normalisation
-  (default and ceiling 65,535). Images are enabled only with `images` AND the page `uploadUrl`, and
-  upload through the shared `useImageUpload` (`fields/image-upload.ts`, also used by `richText`).
-  Read-only renders `MarkdownView`.
-- `map` is `{ lat?: string; lng?: string }`, or null when both are blank (the field turns an empty
-  point into null). Syntax is an optional sign, digits and at most 7 fraction digits (a leading `+`
-  is valid; no exponent, no spaces); `lat` within +-90, `lng` within +-180, inclusive. It uses the
-  two-bound machinery of `range` with bounds `lat` / `lng` (`isBoundsField`, `builtInError` returning
-  `{ message, bound }`, error paths `name.lat` / `name.lng`, jump target `-lat` / `-lng`): an
-  offending bound gets its own error, exactly one blank bound errors on the blank one, and `required`
-  with both blank is a single field-level error. A string or array is a wrong shape (field error).
-  Leaflet search is `GET search.url?q=` through `adapter.request` (a 429 becomes
-  `MapSearchError(429)`; any other failure or a malformed `GeocodeResponse` becomes
-  `MapSearchError(status or 0)`); for `google` only the presence of `search` is passed on.
+  (`submitValues`, `form/markdown-value.ts`). Whitespace-only counts as empty, so `minLength` and
+  `maxLength` (and the built-in ceiling) are skipped for it; only `required` fails. Length is counted
+  in code points after the newline normalisation (`markdownLength`) for `minLength`, `maxLength` and
+  the default and ceiling 65,535 alike. Images are enabled only with `images` AND the page
+  `uploadUrl`, and upload through the shared `useImageUpload` (`fields/image-upload.ts`, also used
+  by `richText`). Read-only renders `MarkdownView`.
+- `map` is `{ lat?: string; lng?: string }`. A bound is blank when it is null, missing or empty after
+  JS trim; a value is empty (null/undefined, or an object with both bounds blank) and submits as
+  `null` (an all-blank object, even one loaded or set programmatically, is sent as `null`). `''`
+  (empty string), an array or any other non-object is a wrong shape: a field-level error. Syntax is
+  an optional sign, digits and at most 7 fraction digits (a leading `+` is valid; no exponent, no
+  spaces); `lat` within +-90, `lng` within +-180, inclusive. Coordinates are sent as typed (`+25` and
+  `25.0` are not canonicalised; the server normalises). Errors are per bound and independent
+  (error paths `name.lat` / `name.lng`, returned as `items` of the field error, jump target
+  `-lat` / `-lng`): each non-blank bound is judged on its own (type, then syntax, then range, first
+  failure reported on that bound), and a blank bound beside a non-blank one gets the "required
+  together" message. So `{ lat: '91', lng: '' }` yields two errors (`name.lat` out of range,
+  `name.lng` required) and `{ lat: '91', lng: 'abc' }` yields two. `required` with both blank is a
+  single field-level error and no bound errors. As a condition target only `empty` is allowed; an
+  object with extra keys or a non-string member is a wrong shape for conditions (conservatively
+  active, the same rule as `range`). Leaflet search is `GET search.url?q=` through `adapter.request`
+  (a 429 becomes `MapSearchError(429)`; any other failure or a malformed `GeocodeResponse` becomes
+  `MapSearchError(status or 0)`); for `google` only the presence of `search` is passed on (Places
+  runs inside the canvas).
 - `embeds` is an object. Display fields render their supplied JSON value.
 
 ## Structural fields and layout nodes

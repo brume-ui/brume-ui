@@ -65,7 +65,8 @@ export function MapField(props: FieldProps) {
   );
   if (props.def.type !== 'map') return null;
   const def: MapDef = props.def;
-  // Google searches Places itself: only the presence of `search` matters.
+  // Google searches Places itself, inside the canvas. For `google`, `search` is only a presence
+  // flag that shows the search box: the placeholder below must never be called.
   const search =
     def.provider === 'google'
       ? def.search

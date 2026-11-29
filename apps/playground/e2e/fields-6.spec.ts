@@ -609,7 +609,7 @@ test.describe('map: picking a point (Review Focus 6)', () => {
   test('an out-of-range or malformed value is an error on its own input', async ({ page }) => {
     await open(page, 'map');
     const store = mapField(page, '門市位置');
-    // The form reports the first problem of the field: latitude, then longitude.
+    // Each coordinate is judged on its own: only the bad one is marked.
     await store.lat.fill('91');
     await store.lng.fill('25');
     await save(page);

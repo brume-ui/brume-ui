@@ -16,3 +16,12 @@ export function submitMarkdown(value: unknown): unknown {
   const text = normalizeMarkdownText(value);
   return text.trim() === '' ? null : text;
 }
+
+/** An object point with both coordinates blank (null, missing or empty after JS-trim) is `null`. */
+export function submitMap(value: unknown): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+  const { lat, lng } = value as Record<string, unknown>;
+  const blank = (bound: unknown) =>
+    bound == null || (typeof bound === 'string' && bound.trim() === '');
+  return blank(lat) && blank(lng) ? null : value;
+}

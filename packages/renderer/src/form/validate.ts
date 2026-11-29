@@ -37,7 +37,10 @@ function passes(rule: ClientRule, value: unknown, def: FieldDef): boolean {
         ? !isEmptyHtml(value)
         : !isEmpty(value);
     case 'minLength':
-      return typeof value === 'string' && [...value].length >= rule.value;
+      return (
+        typeof value === 'string' &&
+        (def.type === 'markdown' ? markdownLength(value) : [...value].length) >= rule.value
+      );
     case 'maxLength':
       return (
         typeof value === 'string' &&
@@ -90,7 +93,7 @@ export interface FieldValidationError {
   /** Set for two-bound fields (`range`, `timeRange`, `map`): the error belongs to that bound's input. */
   bound?: 'start' | 'end' | 'lat' | 'lng';
   /**
-   * Set for `keyValue` and `list`: every error with its path relative to the field ('' is the
+   * Set for `keyValue`, `list` and `map`: every error with its path relative to the field ('' is the
    * field itself, `2` an item, `1.key` a cell), in the submitted index space; `message` is the first.
    */
   items?: Array<{ suffix: string; message: string }>;
@@ -213,19 +216,26 @@ export function builtInError(
     case 'map': {
       const record = bounds(value);
       if (!record) return invalid();
+      // Each bound is judged on its own: type, syntax, range; a blank bound beside a filled one
+      // is "required together". Both blank never gets here (empty).
+      const items: Array<{ suffix: string; message: string }> = [];
       for (const bound of ['lat', 'lng'] as const) {
         const item = record[bound];
-        if (isEmpty(item)) continue;
-        if (typeof item !== 'string') return { ...invalid(), bound };
-        const number = parseCoordinate(item);
-        if (number === null) return { message: t('validation.map.syntax'), bound };
-        if (!(bound === 'lat' ? inLatRange(number) : inLngRange(number)))
-          return { message: t(`validation.map.${bound}Range`), bound };
+        const other = record[bound === 'lat' ? 'lng' : 'lat'];
+        let message: string | null = null;
+        if (isEmpty(item)) {
+          if (!isEmpty(other)) message = t(`validation.map.${bound}Required`);
+        } else if (typeof item !== 'string') message = `${def.label}${t('common.hasError')}`;
+        else {
+          const number = parseCoordinate(item);
+          if (number === null) message = t('validation.map.syntax');
+          else if (!(bound === 'lat' ? inLatRange(number) : inLngRange(number)))
+            message = t(`validation.map.${bound}Range`);
+        }
+        if (message !== null) items.push({ suffix: bound, message });
       }
-      // Exactly one bound is blank (both blank returned as empty above): the blank one is wrong.
-      for (const bound of ['lat', 'lng'] as const)
-        if (isEmpty(record[bound])) return { message: t(`validation.map.${bound}Required`), bound };
-      return null;
+      const [first] = items;
+      return first ? { message: first.message, items } : null;
     }
     case 'range':
     case 'timeRange': {

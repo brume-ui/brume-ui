@@ -54,7 +54,9 @@ export function canonicalizeFieldValue(
         value !== null &&
         typeof value === 'object' &&
         !Array.isArray(value) &&
-        Object.values(value).every((bound) => bound == null || typeof bound === 'string'),
+        Object.values(value).every((bound) => bound == null || typeof bound === 'string') &&
+        // A point carries only `lat` and `lng`; any other key is a wrong shape.
+        (def.type !== 'map' || Object.keys(value).every((key) => key === 'lat' || key === 'lng')),
       value,
     };
   if (def?.type === 'switch') return { valid: typeof value === 'boolean', value };

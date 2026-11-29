@@ -113,6 +113,11 @@ describe('map field', () => {
     expect(typeof map().search).toBe('function');
   });
 
+  it('passes both bound errors to the control', () => {
+    show(leaflet, { errors: { lat: ['a'], lng: ['b'] }, invalid: true });
+    expect(map().errors).toEqual({ lat: 'a', lng: 'b' });
+  });
+
   it('offers a truthy search for google only when the field declares search', () => {
     show(google);
     expect(map().search).toBeUndefined();

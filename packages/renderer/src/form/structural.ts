@@ -1,6 +1,6 @@
 import { canonicalTreeValue, type createTranslator } from '@brume-ui/brume-react';
 import type { FieldDef } from '@brume-ui/brume-schema';
-import { submitMarkdown } from './markdown-value';
+import { submitMap, submitMarkdown } from './markdown-value';
 import { getAt, setAt } from './paths';
 
 /**
@@ -129,13 +129,15 @@ export function submitValues(
 ): Record<string, unknown> {
   let next = values;
   for (const { path, def, active } of fields) {
-    if (!active || (def.type !== 'markdown' && !isStructural(def))) continue;
+    if (!active || (def.type !== 'markdown' && def.type !== 'map' && !isStructural(def))) continue;
     const raw = getAt(next, path);
-    // markdown: `\n` line endings, and a text of only whitespace is null.
+    // markdown: `\n` line endings, and a text of only whitespace is null. map: all-blank is null.
     const normalized =
       def.type === 'markdown'
         ? submitMarkdown(raw)
-        : normalizeStructural(def as StructuralDef, raw);
+        : def.type === 'map'
+          ? submitMap(raw)
+          : normalizeStructural(def as StructuralDef, raw);
     if (JSON.stringify(normalized) !== JSON.stringify(raw)) next = setAt(next, path, normalized);
   }
   return next;
