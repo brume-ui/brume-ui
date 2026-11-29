@@ -296,6 +296,8 @@ const UNDESCRIBED = new Set([
   'password',
   'upload',
   'richText',
+  'markdown',
+  'map',
   'relation',
   'repeater',
   'custom',

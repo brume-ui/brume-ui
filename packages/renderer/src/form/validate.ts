@@ -1,5 +1,13 @@
-import { createTranslator, isEmptyHtml, isIp } from '@brume-ui/brume-react';
+import {
+  createTranslator,
+  inLatRange,
+  inLngRange,
+  isEmptyHtml,
+  isIp,
+  parseCoordinate,
+} from '@brume-ui/brume-react';
 import type { ClientRule, FieldDef, FormNode } from '@brume-ui/brume-schema';
+import { MARKDOWN_MAX_LENGTH, markdownLength } from './markdown-value';
 import { assertSafePath, joinPath } from './paths';
 import { isStructural, normalizeStructural, structuralErrors } from './structural';
 
@@ -31,7 +39,10 @@ function passes(rule: ClientRule, value: unknown, def: FieldDef): boolean {
     case 'minLength':
       return typeof value === 'string' && [...value].length >= rule.value;
     case 'maxLength':
-      return typeof value === 'string' && [...value].length <= rule.value;
+      return (
+        typeof value === 'string' &&
+        (def.type === 'markdown' ? markdownLength(value) : [...value].length) <= rule.value
+      );
     case 'min': {
       const number = numeric(value);
       return number !== null && number >= rule.value;
@@ -76,8 +87,8 @@ const defaultTranslate = createTranslator('zh-TW');
 
 export interface FieldValidationError {
   message: string;
-  /** Set for two-bound fields (`range`, `timeRange`): the error belongs to that bound's input. */
-  bound?: 'start' | 'end';
+  /** Set for two-bound fields (`range`, `timeRange`, `map`): the error belongs to that bound's input. */
+  bound?: 'start' | 'end' | 'lat' | 'lng';
   /**
    * Set for `keyValue` and `list`: every error with its path relative to the field ('' is the
    * field itself, `2` an item, `1.key` a cell), in the submitted index space; `message` is the first.
@@ -85,18 +96,33 @@ export interface FieldValidationError {
   items?: Array<{ suffix: string; message: string }>;
 }
 
-const isBoundsField = (def: FieldDef) => def.type === 'range' || def.type === 'timeRange';
+const isBoundsField = (def: FieldDef) =>
+  def.type === 'range' || def.type === 'timeRange' || def.type === 'map';
 
-function bounds(value: unknown): { start?: unknown; end?: unknown } | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : null;
+/** The names of a two-bound field's bounds, which are also its error path suffixes. */
+const boundNames = (def: FieldDef) => (def.type === 'map' ? (['lat', 'lng'] as const) : BOUNDS);
+const BOUNDS = ['start', 'end'] as const;
+
+function bounds(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
-/** Like isEmpty, plus a range whose bounds are both absent (`{}` is what the inputs emit). */
+/**
+ * Like isEmpty, plus a two-bound value whose bounds are both blank (`{}` is what the inputs emit).
+ * A point that is a string or an array is a wrong shape, never "empty".
+ */
 function isEmptyFor(def: FieldDef, value: unknown): boolean {
+  if (def.type === 'map' && value !== null && value !== undefined) {
+    const record = bounds(value);
+    return record !== null && isEmpty(record.lat) && isEmpty(record.lng);
+  }
   if (isEmpty(value)) return true;
   if (!isBoundsField(def)) return false;
   const record = bounds(value);
-  return record !== null && isEmpty(record.start) && isEmpty(record.end);
+  const [first, second] = boundNames(def);
+  return record !== null && isEmpty(record[first]) && isEmpty(record[second]);
 }
 
 const TIME = /^(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?$/;
@@ -177,6 +203,30 @@ export function builtInError(
       return typeof value === 'string' && TIME.test(value)
         ? null
         : { message: t('validation.time') };
+    case 'markdown': {
+      if (typeof value !== 'string') return invalid();
+      const max = def.maxLength ?? MARKDOWN_MAX_LENGTH;
+      return markdownLength(value) > max
+        ? { message: t('validation.markdown.maxLength', { max }) }
+        : null;
+    }
+    case 'map': {
+      const record = bounds(value);
+      if (!record) return invalid();
+      for (const bound of ['lat', 'lng'] as const) {
+        const item = record[bound];
+        if (isEmpty(item)) continue;
+        if (typeof item !== 'string') return { ...invalid(), bound };
+        const number = parseCoordinate(item);
+        if (number === null) return { message: t('validation.map.syntax'), bound };
+        if (!(bound === 'lat' ? inLatRange(number) : inLngRange(number)))
+          return { message: t(`validation.map.${bound}Range`), bound };
+      }
+      // Exactly one bound is blank (both blank returned as empty above): the blank one is wrong.
+      for (const bound of ['lat', 'lng'] as const)
+        if (isEmpty(record[bound])) return { message: t(`validation.map.${bound}Required`), bound };
+      return null;
+    }
     case 'range':
     case 'timeRange': {
       const record = bounds(value);

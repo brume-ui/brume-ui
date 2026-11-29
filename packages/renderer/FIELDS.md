@@ -62,6 +62,23 @@ properties only. Empty paths address the root. Prototype-related path segments
   display/sort order. Preserve the schema upload value and any `extra` object.
 - `richText` is an HTML string or null (an empty document is null); the server sanitises it on
   save and on read. Images upload through `uploadUrl` like `upload`, but the field value stays HTML.
+- `markdown` is the raw Markdown text or null. Line endings are `\n` in the draft and the baseline
+  (a loaded `\r\n` or lone `\r` is normalised on load, so loading is never an edit); submit sends
+  the same normalised text, never trimmed, and `null` when only JS-trim whitespace is left
+  (`submitValues`, `form/markdown-value.ts`). `maxLength` counts code points after normalisation
+  (default and ceiling 65,535). Images are enabled only with `images` AND the page `uploadUrl`, and
+  upload through the shared `useImageUpload` (`fields/image-upload.ts`, also used by `richText`).
+  Read-only renders `MarkdownView`.
+- `map` is `{ lat?: string; lng?: string }`, or null when both are blank (the field turns an empty
+  point into null). Syntax is an optional sign, digits and at most 7 fraction digits (a leading `+`
+  is valid; no exponent, no spaces); `lat` within +-90, `lng` within +-180, inclusive. It uses the
+  two-bound machinery of `range` with bounds `lat` / `lng` (`isBoundsField`, `builtInError` returning
+  `{ message, bound }`, error paths `name.lat` / `name.lng`, jump target `-lat` / `-lng`): an
+  offending bound gets its own error, exactly one blank bound errors on the blank one, and `required`
+  with both blank is a single field-level error. A string or array is a wrong shape (field error).
+  Leaflet search is `GET search.url?q=` through `adapter.request` (a 429 becomes
+  `MapSearchError(429)`; any other failure or a malformed `GeocodeResponse` becomes
+  `MapSearchError(status or 0)`); for `google` only the presence of `search` is passed on.
 - `embeds` is an object. Display fields render their supplied JSON value.
 
 ## Structural fields and layout nodes
@@ -71,7 +88,7 @@ properties only. Empty paths address the root. Prototype-related path segments
   (`AutocompleteInput`; static `options`, or `remote` through the same `useRemoteOptions` loader and
   `dependsOn` scoping as a remote select; the suggestion text is the option `label`; blank is `null`);
   `multipleSelect` with `appearance: 'listbox'` renders `DualListbox` (static options only).
-  `keyValue`, `list`, `tree` and listbox are long (full width) fields.
+  `keyValue`, `list`, `tree`, `markdown`, `map` and listbox are long (full width) fields.
 - **Normalisation, shared by validation, conditions and submit** (`form/structural.ts`; the server
   mirrors it, see `packages/schema/docs/forms.md`). `keyValue`: keys are trimmed (JS `trim()`, the one
   whitespace definition of the project; PHP mirrors it as `Field::jsTrim`), and a row whose trimmed key AND value are both empty is dropped silently, so a
@@ -89,14 +106,16 @@ properties only. Empty paths address the root. Prototype-related path segments
   resets the baseline to what was sent.
 - A `tree` value is canonicalised when the form loads or resets, in both draft and baseline, so a
   legacy value never makes the form dirty by itself.
-- Conditions: a target of type `keyValue`/`list`/`tree` only supports `empty` (declaration error
+- Conditions: a target of type `keyValue`/`list`/`tree`/`map` only supports `empty` (declaration error
   otherwise, also inside `all`/`any`/`not`, for `showWhen`, `enableWhen` and `group` conditions).
+  A `map` is empty when both bounds are blank; a wrong shape is conservatively active. `markdown`
+  is a string like `textarea`.
   `autocomplete` is text. A `list` with `min > max` is a declaration error.
 - `repeater` with `layout: 'table'`: one column per direct field node (label, required); each cell
   is the ordinary field pipeline for that one node with its label visually hidden (`HideFieldLabels`;
   the input keeps its accessible name), errors inline, and a field hidden by `showWhen` leaves an
   empty cell so columns stay aligned. Every direct child must be a field that is not
-  `repeater`/`relation`/`upload`/`richText`/`keyValue`/`list`/`tree`/`custom` and not a listbox
+  `repeater`/`relation`/`upload`/`richText`/`markdown`/`map`/`keyValue`/`list`/`tree`/`custom` and not a listbox
   `multipleSelect`; otherwise declaration check throws a message naming the field.
 - `fieldset` is `FormCollapsible`: children stay mounted while collapsed (values and validation
   untouched). It reopens (re-trigger `openSignal`) on every `FormView` focus request whose target

@@ -280,7 +280,10 @@ const LIST_MAX_ITEMS = 500;
 
 const MARKDOWN_MAX_LENGTH = 65535;
 
-const mapGoogle = Type.Object({ key: Type.String(), mapId: Type.Optional(Type.String()) });
+const mapGoogle = Type.Object({
+  key: Type.String({ minLength: 1 }),
+  mapId: Type.Optional(Type.String()),
+});
 const mapOptions = {
   height: Type.Optional(Type.Integer({ minimum: 160, maximum: 800 })),
   zoom: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),

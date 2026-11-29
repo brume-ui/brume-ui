@@ -1,5 +1,6 @@
 import { canonicalTreeValue, type createTranslator } from '@brume-ui/brume-react';
 import type { FieldDef } from '@brume-ui/brume-schema';
+import { submitMarkdown } from './markdown-value';
 import { getAt, setAt } from './paths';
 
 /**
@@ -119,8 +120,8 @@ export function structuralErrors(
 }
 
 /**
- * The values to send: every active keyValue, list and tree field in its normalised form. Hidden,
- * disabled and read-only fields keep their draft untouched (the server ignores them).
+ * The values to send: every active keyValue, list, tree and markdown field in its normalised
+ * form. Hidden, disabled and read-only fields keep their draft untouched (the server ignores them).
  */
 export function submitValues(
   fields: ReadonlyArray<{ path: string; def: FieldDef; active: boolean }>,
@@ -128,9 +129,13 @@ export function submitValues(
 ): Record<string, unknown> {
   let next = values;
   for (const { path, def, active } of fields) {
-    if (!active || !isStructural(def)) continue;
+    if (!active || (def.type !== 'markdown' && !isStructural(def))) continue;
     const raw = getAt(next, path);
-    const normalized = normalizeStructural(def, raw);
+    // markdown: `\n` line endings, and a text of only whitespace is null.
+    const normalized =
+      def.type === 'markdown'
+        ? submitMarkdown(raw)
+        : normalizeStructural(def as StructuralDef, raw);
     if (JSON.stringify(normalized) !== JSON.stringify(raw)) next = setAt(next, path, normalized);
   }
   return next;

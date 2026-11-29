@@ -152,9 +152,18 @@ function checkTableLayout(entry: Declaration): void {
       throw new Error(`${where}: every direct child must be a field, found a ${node.type} node`);
     const { field } = node;
     if (
-      ['repeater', 'relation', 'upload', 'richText', 'keyValue', 'list', 'tree', 'custom'].includes(
-        field.type,
-      )
+      [
+        'repeater',
+        'relation',
+        'upload',
+        'richText',
+        'markdown',
+        'map',
+        'keyValue',
+        'list',
+        'tree',
+        'custom',
+      ].includes(field.type)
     )
       throw new Error(
         `${where}: field "${field.name}" (type ${field.type}) cannot be a table column`,
@@ -184,13 +193,13 @@ function checkDeclarations(entries: Declaration[], groups: GroupDeclaration[] = 
     return target;
   };
   // A group's condition is declared like a field's at that position: its paths must exist and
-  // keyValue/list/tree targets only take `empty`.
-  // keyValue, list and tree values have no scalar to compare: only `empty` is meaningful.
+  // keyValue/list/tree/map targets only take `empty`.
+  // keyValue, list, tree and map values have no scalar to compare: only `empty` is meaningful.
   const checkOperands = (condition: Condition, entry: Declaration) => {
     for (const leaf of conditionLeaves(condition)) {
       if (leaf.op === 'empty') continue;
       const target = resolve(leaf.field, entry);
-      if (isStructural(target.def))
+      if (isStructural(target.def) || target.def.type === 'map')
         throw new Error(
           `Condition on ${target.def.type} "${target.path}" only supports "empty", not "${leaf.op}" (from ${entry.path})`,
         );
@@ -267,7 +276,7 @@ export interface ValueField {
   active: boolean;
   validationError: string | null;
   /** For two-bound fields: the bound `validationError` belongs to (its error path is `path.bound`). */
-  validationBound?: 'start' | 'end';
+  validationBound?: 'start' | 'end' | 'lat' | 'lng';
   /** For keyValue/list: every error with its path relative to the field; see FieldValidationError. */
   validationItems?: Array<{ suffix: string; message: string }>;
   /** Effective controller value uses stored/default authority while inactive. */

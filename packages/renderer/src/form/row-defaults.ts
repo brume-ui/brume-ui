@@ -1,4 +1,5 @@
 import type { FormNode } from '@brume-ui/brume-schema';
+import { normalizeMarkdownText } from './markdown-value';
 import { getAt, setAt } from './paths';
 import { hasStructuralShape, normalizeStructural } from './structural';
 
@@ -48,6 +49,7 @@ const blank = (value: unknown) => value == null || value === '';
  * Values the form seeds into both its draft and its baseline, so showing them is never an edit:
  * - A required, editable slider has no empty state worth keeping: its thumb rests on `min`, and the
  *   browser cannot "move" onto it. It gets `min` when empty.
+ * - A `markdown` value has `\n` line endings (the server stores them that way).
  * - A `tree` value is canonicalised for its mode (a legacy parent id expands to its leaves, unknown
  *   ids drop), because the control always emits the canonical form.
  * Applies in the root, `embeds`, and existing repeater / relation rows. Returns the same object when
@@ -73,6 +75,12 @@ export function withRequiredSliderMinimums(
             if (JSON.stringify(canonical) !== JSON.stringify(stored))
               next = setAt(next, path, canonical);
           }
+        } else if (field.type === 'markdown') {
+          // Line endings are `\n` in the draft and the baseline alike: the length counted here is
+          // the server's, and loading a CRLF document is not an edit.
+          const stored = getAt(next, path);
+          if (typeof stored === 'string' && stored.includes('\r'))
+            next = setAt(next, path, normalizeMarkdownText(stored));
         } else if (field.type === 'repeater' || field.type === 'relation') {
           const rows = getAt(next, path);
           const children = field.type === 'repeater' ? field.nodes : (field.fields ?? []);

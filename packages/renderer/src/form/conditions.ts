@@ -48,7 +48,7 @@ export function canonicalizeFieldValue(
           Number.isFinite(Number(value));
     return { valid, value: valid ? Number(value) : value };
   }
-  if (def?.type === 'range' || def?.type === 'timeRange')
+  if (def?.type === 'range' || def?.type === 'timeRange' || def?.type === 'map')
     return {
       valid:
         value !== null &&
@@ -81,6 +81,7 @@ export function canonicalizeFieldValue(
       'text',
       'textarea',
       'richText',
+      'markdown',
       'email',
       'url',
       'mobile',
@@ -144,6 +145,13 @@ export function evaluateCondition(
         ? canonicalizeFieldValue(def, raw)
         : { valid: false, value: raw };
       const shown = seen.valid ? seen.value : raw;
+      // A map is empty when both coordinates are blank (a wrong shape never gets here).
+      if (def?.type === 'map' && raw !== null && typeof raw === 'object') {
+        const { lat, lng } = raw as Record<string, unknown>;
+        const blank = (bound: unknown) =>
+          bound == null || (typeof bound === 'string' && bound.trim() === '');
+        return blank(lat) && blank(lng);
+      }
       return shown == null || shown === '' || (Array.isArray(shown) && shown.length === 0);
     }
     const value = canonicalizeFieldValue(def, raw).value;

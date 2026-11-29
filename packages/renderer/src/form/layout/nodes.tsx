@@ -42,6 +42,8 @@ export function isLongField(def: FieldDef): boolean {
     [
       'textarea',
       'richText',
+      'markdown',
+      'map',
       'tags',
       'upload',
       'checkbox',

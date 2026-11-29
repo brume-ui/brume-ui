@@ -83,10 +83,12 @@ export const FormView = forwardRef<
         (field.def.type === 'dateRange' ||
           field.def.type === 'datetimeRange' ||
           field.def.type === 'range' ||
-          field.def.type === 'timeRange')
+          field.def.type === 'timeRange' ||
+          field.def.type === 'map')
       ) {
         const bound = path.slice(field.path.length + 1);
-        if (bound === 'start' || bound === 'end') target = `${base}-${bound}`;
+        if (bound === 'start' || bound === 'end' || bound === 'lat' || bound === 'lng')
+          target = `${base}-${bound}`;
       }
       return { path, messages, label: field?.def.label, target, field };
     });

@@ -105,9 +105,10 @@ type MarkdownInExtra = Omit<Extract<FieldDef, { type: 'upload' }>, 'extra'> & {
 };
 // @ts-expect-error markdown 與 map 不可放進 upload.extra
 const markdownInExtra = (x: MarkdownInExtra): FieldDefInferred => x;
-type GoogleMapWithoutGoogle =
-  | Exclude<FieldDef, { type: 'map' }>
-  | { type: 'map'; name: string; label: string; provider: 'google' };
+type GoogleMapWithoutGoogle = Omit<
+  Extract<FieldDef, { type: 'map'; provider: 'google' }>,
+  'google'
+>;
 // @ts-expect-error provider 為 google 時 google 必填
 const googleMapWithoutGoogle = (x: GoogleMapWithoutGoogle): FieldDefInferred => x;
 

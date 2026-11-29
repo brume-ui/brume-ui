@@ -219,6 +219,7 @@ describe('schema 0.4', () => {
       ['map google provider with key', { ...map, provider: 'google', google }, true],
       ['map google provider without google', { ...map, provider: 'google' }, false],
       ['map leaflet with unused google', { ...map, google }, true],
+      ['map google with empty key', { ...map, provider: 'google', google: { key: '' } }, false],
       ['map without provider', { type: 'map', name: 'p', label: 'P' }, false],
       ['map unknown provider', { ...map, provider: 'bing' }, false],
     ];

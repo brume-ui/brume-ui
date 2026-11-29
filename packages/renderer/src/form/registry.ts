@@ -5,6 +5,8 @@ import { ChoiceField } from './fields/choice';
 import { ColorField } from './fields/color';
 import { DateField } from './fields/date';
 import { IconField } from './fields/icon';
+import { MapField } from './fields/map';
+import { MarkdownField } from './fields/markdown';
 import { HiddenField, ReadOnlyField, SwitchField } from './fields/misc';
 import { RangeField, SliderField } from './fields/number-like';
 import { RelationField } from './fields/relation';
@@ -53,6 +55,8 @@ for (const type of ['select', 'multipleSelect', 'radio', 'checkbox', 'tags'] as 
 
 registerBuiltInField('upload', UploadField);
 registerBuiltInField('richText', RichTextField);
+registerBuiltInField('markdown', MarkdownField);
+registerBuiltInField('map', MapField);
 registerBuiltInField('color', ColorField);
 registerBuiltInField('slider', SliderField);
 registerBuiltInField('range', RangeField);
