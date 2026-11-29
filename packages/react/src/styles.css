@@ -195,6 +195,14 @@
 }
 
 /*
+ * MapInput (Leaflet): the attribution's links differ from their text by colour only (WCAG 1.4.1).
+ * The extra class outranks leaflet.css, which loads later with its own `text-decoration: none`.
+ */
+.leaflet-container .leaflet-control-attribution a {
+  text-decoration: underline;
+}
+
+/*
  * MarkdownView / MarkdownEditor preview: typography of the rendered Markdown, scoped under one
  * class. The renderer emits plain elements (no classes); everything here uses Brume tokens, so it
  * follows the colour scheme.

@@ -68,6 +68,14 @@ describe('dist/styles.css', () => {
     expect(pl).toBeGreaterThan(px);
   });
 
+  it("underlines Leaflet's attribution links (they are otherwise told apart by colour only)", () => {
+    const css = readFileSync(resolve(root, 'dist/styles.css'), 'utf8');
+    // Leaflet's own sheet (a lazy chunk) loads later with equal-specificity rules: this must outrank it.
+    expect(css).toMatch(
+      /\.leaflet-container \.leaflet-control-attribution a\s*\{[^}]*text-decoration:\s*underline/,
+    );
+  });
+
   it('renderer and inertia ship empty compatibility sheets', () => {
     for (const pkg of ['renderer', 'inertia']) {
       const css = readFileSync(resolve(packages, pkg, 'dist/styles.css'), 'utf8');
