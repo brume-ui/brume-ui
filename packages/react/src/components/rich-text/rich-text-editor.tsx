@@ -60,7 +60,8 @@ export const editorChunk = {
 
 const LANGUAGES: Record<Locale, JoditLanguage> = { 'zh-TW': 'zh_tw', 'zh-CN': 'zh_cn', en: 'en' };
 
-function accepts(accept: readonly string[], file: File): boolean {
+/** Whether a file matches an `accept` list (extensions, MIME types, `image/*`). */
+export function accepts(accept: readonly string[], file: File): boolean {
   return accept.some((raw) => {
     const value = raw.toLowerCase();
     const type = file.type.toLowerCase();
@@ -70,7 +71,8 @@ function accepts(accept: readonly string[], file: File): boolean {
   });
 }
 
-class ChunkBoundary extends Component<
+/** Shows `fallback` when a lazily loaded chunk below it fails (shared with the Markdown preview). */
+export class ChunkBoundary extends Component<
   { fallback: ReactNode; children: ReactNode },
   { failed: boolean }
 > {

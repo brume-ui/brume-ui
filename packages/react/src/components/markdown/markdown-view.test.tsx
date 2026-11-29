@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { createMemoryAdapter } from '../../memory-adapter';
+import { BrumeProvider } from '../../provider';
+import { MarkdownView } from './markdown-view';
+
+function view(value: string | null) {
+  return render(
+    <BrumeProvider adapter={createMemoryAdapter()}>
+      <MarkdownView value={value} />
+    </BrumeProvider>,
+  );
+}
+
+describe('MarkdownView', () => {
+  it('renders the Markdown', async () => {
+    view('# Title\n\n- [x] done\n\n| a |\n|---|\n| 1 |');
+    await waitFor(() =>
+      expect(document.querySelector('.br-markdown h1')?.textContent).toBe('Title'),
+    );
+    expect(document.querySelector('.br-markdown table')).not.toBeNull();
+    expect(document.querySelector('.br-markdown input[type="checkbox"]')).not.toBeNull();
+  });
+
+  it.each([null, '', '  \n\t'])('shows the standard empty dash for %j', (value) => {
+    view(value);
+    expect(screen.getByText('—')).toBeTruthy();
+    expect(screen.getByText('沒有內容')).toBeTruthy();
+    expect(document.querySelector('.br-markdown')).toBeNull();
+  });
+
+  it('shows hostile source as text: no script, no on* attribute, no unsafe URL', async () => {
+    view(
+      [
+        '<script>alert(1)</script>',
+        '<img src=x onerror=alert(1)>',
+        '[a](javascript:alert(1))',
+        '![b](data:text/html,<script>alert(1)</script>)',
+        '<vbscript:msgbox(1)>',
+        '[c](&#106;avascript&colon;alert(1))',
+      ].join('\n\n'),
+    );
+    await waitFor(() => expect(document.querySelector('.br-markdown')).not.toBeNull());
+    const root = document.querySelector('.br-markdown') as HTMLElement;
+    expect(root.querySelector('script, iframe, object, embed')).toBeNull();
+    for (const el of root.querySelectorAll('*'))
+      for (const name of el.getAttributeNames()) expect(name.startsWith('on')).toBe(false);
+    for (const a of root.querySelectorAll('a')) expect(a.hasAttribute('href')).toBe(false);
+    for (const img of root.querySelectorAll('img')) expect(img.hasAttribute('src')).toBe(false);
+    expect(root.textContent).toContain('<script>alert(1)</script>');
+  });
+
+  it('does not touch the source text it was given', () => {
+    const source = '<b>x</b>';
+    view(source);
+    expect(source).toBe('<b>x</b>');
+  });
+
+  it('forwards className', async () => {
+    render(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <MarkdownView value="x" className="extra" />
+      </BrumeProvider>,
+    );
+    await waitFor(() => expect(document.querySelector('.br-markdown.extra')).not.toBeNull());
+    vi.restoreAllMocks();
+  });
+});

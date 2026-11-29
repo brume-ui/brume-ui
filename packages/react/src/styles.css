@@ -193,3 +193,115 @@
   animation-duration: var(--br-duration-slow);
   animation-timing-function: ease;
 }
+
+/*
+ * MarkdownView / MarkdownEditor preview: typography of the rendered Markdown, scoped under one
+ * class. The renderer emits plain elements (no classes); everything here uses Brume tokens, so it
+ * follows the colour scheme.
+ */
+.br-markdown {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--br-text);
+  overflow-wrap: anywhere;
+}
+.br-markdown > :first-child {
+  margin-top: 0;
+}
+.br-markdown > :last-child {
+  margin-bottom: 0;
+}
+.br-markdown :is(p, ul, ol, blockquote, pre, table, hr) {
+  margin: 0 0 0.9em;
+}
+.br-markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.4em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.br-markdown h1 {
+  font-size: 1.6em;
+}
+.br-markdown h2 {
+  font-size: 1.35em;
+}
+.br-markdown h3 {
+  font-size: 1.15em;
+}
+.br-markdown :is(h4, h5, h6) {
+  font-size: 1em;
+}
+.br-markdown :is(ul, ol) {
+  padding-inline-start: 1.6em;
+}
+.br-markdown ul {
+  list-style: disc;
+}
+.br-markdown ol {
+  list-style: decimal;
+}
+.br-markdown li > :is(ul, ol) {
+  margin: 0.25em 0 0;
+}
+.br-markdown li.task-list-item {
+  list-style: none;
+}
+.br-markdown li.task-list-item > input[type="checkbox"] {
+  margin: 0 0.5em 0 -1.4em;
+  vertical-align: middle;
+}
+.br-markdown a[href] {
+  color: var(--br-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.br-markdown blockquote {
+  padding-inline-start: 1em;
+  border-inline-start: 3px solid var(--br-border-strong);
+  color: var(--br-text-muted);
+}
+.br-markdown :is(code, pre) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+.br-markdown code {
+  padding: 0.1em 0.35em;
+  border-radius: var(--br-radius-input);
+  background: var(--br-surface-canvas);
+}
+.br-markdown pre {
+  padding: 0.75em 1em;
+  overflow-x: auto;
+  border: 1px solid var(--br-border);
+  border-radius: var(--br-radius-input);
+  background: var(--br-surface-canvas);
+}
+.br-markdown pre code {
+  padding: 0;
+  background: none;
+}
+.br-markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.br-markdown :is(th, td) {
+  padding: 0.4em 0.8em;
+  border: 1px solid var(--br-border);
+}
+.br-markdown th {
+  background: var(--br-surface-canvas);
+  font-weight: 600;
+}
+.br-markdown hr {
+  border: 0;
+  border-top: 1px solid var(--br-border);
+}
+.br-markdown img {
+  max-width: 100%;
+  height: auto;
+}
+.br-markdown del {
+  color: var(--br-text-muted);
+}
