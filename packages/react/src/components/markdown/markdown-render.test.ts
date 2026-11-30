@@ -16,6 +16,7 @@ const HOSTILE: [string, string][] = [
   ['mixed case javascript link', '[x](JaVaScRiPt:alert(1))'],
   ['entity obfuscated javascript link', '[x](&#106;avascript&colon;alert(1))'],
   ['tab obfuscated link', '[x](java\tscript:alert(1))'],
+  ['tab obfuscated link in angle brackets', '[x](<java\tscript:alert(1)>)'],
   ['data image', '![x](data:text/html,<script>alert(1)</script>)'],
   ['vbscript autolink', '<vbscript:msgbox(1)>'],
   ['file link', '[x](file:///etc/passwd)'],
@@ -142,5 +143,51 @@ describe('renderMarkdown: protocol-relative URLs (ruling: allowed, same reach as
     expect(mount('![x](//example.com/a.png)').querySelector('img')?.getAttribute('src')).toBe(
       '//example.com/a.png',
     );
+  });
+});
+
+describe('renderMarkdown: tab-obfuscated scheme', () => {
+  it('parses the angle-bracket form as a link and drops its href', () => {
+    const a = mount('[x](<java\tscript:alert(1)>)').querySelector('a');
+    expect(a).not.toBeNull();
+    expect(a?.hasAttribute('href')).toBe(false);
+  });
+});
+
+describe('renderMarkdown: footnotes', () => {
+  const source = 'text[^a]\n\n[^a]: note';
+
+  it('keeps in-page anchors in the page (no target, no rel)', () => {
+    const root = mount(source);
+    const inPage = root.querySelectorAll('a[href^="#"]');
+    expect(inPage.length).toBe(2);
+    for (const a of inPage) {
+      expect(a.hasAttribute('target')).toBe(false);
+      expect(a.hasAttribute('rel')).toBe(false);
+    }
+  });
+
+  it('hides the heading with the prefixed utility and uses the given labels', () => {
+    const root = mount('x');
+    root.innerHTML = renderMarkdown(source, { footnotes: 'Notes', footnoteBack: 'Back up' });
+    const h = root.querySelector('section[data-footnotes] h2');
+    expect(h?.textContent).toBe('Notes');
+    expect(h?.getAttribute('class')).toBe('br:sr-only');
+    expect(root.querySelector('[data-footnote-backref]')?.getAttribute('aria-label')).toBe(
+      'Back up',
+    );
+  });
+
+  it('defaults to Traditional Chinese labels', () => {
+    const root = mount(source);
+    expect(root.querySelector('section h2')?.textContent).toBe('腳註');
+  });
+});
+
+describe('renderMarkdown: images', () => {
+  it('sends no referrer and loads lazily', () => {
+    const img = mount('![a](https://e.com/a.png)').querySelector('img');
+    expect(img?.getAttribute('referrerpolicy')).toBe('no-referrer');
+    expect(img?.getAttribute('loading')).toBe('lazy');
   });
 });

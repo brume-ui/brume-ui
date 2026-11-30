@@ -269,6 +269,8 @@ export const zhTW = {
   'markdown.counter': '{count} / {max} 字',
   'markdown.empty': '沒有內容',
   'markdown.task': '待辦項目',
+  'markdown.footnotes': '腳註',
+  'markdown.footnoteBack': '回到內文',
   'validation.ip': '請輸入有效的 IP 位址',
   'validation.ip4': '請輸入有效的 IPv4 位址',
   'validation.ip6': '請輸入有效的 IPv6 位址',

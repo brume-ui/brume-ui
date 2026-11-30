@@ -271,6 +271,8 @@ export const en: Record<MessageKey, string> = {
   'markdown.counter': '{count} / {max} characters',
   'markdown.empty': 'No content',
   'markdown.task': 'Task item',
+  'markdown.footnotes': 'Footnotes',
+  'markdown.footnoteBack': 'Back to the text',
   'validation.ip': 'Enter a valid IP address',
   'validation.ip4': 'Enter a valid IPv4 address',
   'validation.ip6': 'Enter a valid IPv6 address',

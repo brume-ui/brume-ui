@@ -26,18 +26,36 @@ function allowed(url: string, schemes: Set<string>): boolean {
   return !scheme || schemes.has((scheme[1] as string).toLowerCase());
 }
 
-export function renderMarkdown(source: string): string {
+export interface MarkdownLabels {
+  /** The footnotes section heading (visually hidden) and the back-reference link's accessible name. */
+  footnotes: string;
+  footnoteBack: string;
+}
+
+const DEFAULT_LABELS: MarkdownLabels = { footnotes: '腳註', footnoteBack: '回到內文' };
+
+export function renderMarkdown(source: string, labels: MarkdownLabels = DEFAULT_LABELS): string {
   const html = micromark(source, {
     extensions: [gfm()],
-    htmlExtensions: [gfmHtml()],
+    htmlExtensions: [
+      gfmHtml({
+        label: labels.footnotes,
+        backLabel: labels.footnoteBack,
+        // The project's Tailwind prefix is `br:`; the library's own `sr-only` would do nothing.
+        labelAttributes: 'class="br:sr-only"',
+      }),
+    ],
   });
   return html
     .replace(/<a href="([^"]*)"/g, (_m, href: string) =>
       allowed(href, LINK_SCHEMES) && href !== ''
-        ? `<a href="${href}" target="_blank" rel="noopener noreferrer"`
+        ? href.startsWith('#')
+          ? `<a href="${href}"` // in-page (footnotes): stay in the page
+          : `<a href="${href}" target="_blank" rel="noopener noreferrer"`
         : '<a',
     )
     .replace(/<img src="([^"]*)"/g, (_m, src: string) =>
-      allowed(src, IMAGE_SCHEMES) && src !== '' ? `<img src="${src}"` : '<img',
+      allowed(src, IMAGE_SCHEMES) && src !== '' ? `<img src="${src}" referrerpolicy="no-referrer" loading="lazy"`
+        : '<img',
     );
 }

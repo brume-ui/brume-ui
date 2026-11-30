@@ -70,7 +70,9 @@ properties only. Empty paths address the root. Prototype-related path segments
   in code points after the newline normalisation (`markdownLength`) for `minLength`, `maxLength` and
   the default and ceiling 65,535 alike. Images are enabled only with `images` AND the page
   `uploadUrl`, and upload through the shared `useImageUpload` (`fields/image-upload.ts`, also used
-  by `richText`). Read-only renders `MarkdownView`.
+  by `richText`). Read-only renders `MarkdownView`. Images written in the text (`![](url)`, http,
+  https or relative) are fetched by the browser whenever the preview or the view renders, sent
+  without a referrer.
 - `map` is `{ lat?: string; lng?: string }`. A bound is blank when it is null, missing or empty after
   JS trim; a value is empty (null/undefined, or an object with both bounds blank) and submits as
   `null` (an all-blank object, even one loaded or set programmatically, is sent as `null`). `''`

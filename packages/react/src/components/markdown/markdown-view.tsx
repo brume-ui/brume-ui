@@ -4,13 +4,16 @@ import { useBrume } from '../../provider';
 import { Button } from '../button';
 import { ChunkBoundary } from '../rich-text/rich-text-editor';
 import { Skeleton } from '../skeleton';
+import type { MarkdownLabels } from './markdown-render';
 
 /**
  * The micromark chunk, loaded on first use. An object so tests can replace `load`; the literal
  * `import()` is what makes the bundler emit micromark as a separate chunk.
  */
 export const markdownChunk = {
-  load: (): Promise<{ renderMarkdown(source: string): string }> => import('./markdown-render'),
+  load: (): Promise<{
+    renderMarkdown(source: string, labels?: MarkdownLabels): string;
+  }> => import('./markdown-render'),
 };
 
 interface RenderedProps {
@@ -37,12 +40,19 @@ function itemText(box: HTMLInputElement): string {
 }
 
 /** Set by the lazy load below, before `RenderedMarkdown` first renders. */
-let render: ((source: string) => string) | null = null;
+let render: ((source: string, labels?: MarkdownLabels) => string) | null = null;
 
 /** Memoised on the source: a parent re-render with the same text must not run the parser again. */
 const RenderedMarkdown = memo(function RenderedMarkdown({ value, className }: RenderedProps) {
   const { t } = useBrume();
-  const html = useMemo(() => render?.(value) ?? '', [value]);
+  const html = useMemo(
+    () =>
+      render?.(value, {
+        footnotes: t('markdown.footnotes'),
+        footnoteBack: t('markdown.footnoteBack'),
+      }) ?? '',
+    [value, t],
+  );
   const root = useRef<HTMLDivElement>(null);
   // The parser's task-list checkboxes carry no name: give each one its own item's text.
   // biome-ignore lint/correctness/useExhaustiveDependencies: html is the trigger, the DOM is what changes.

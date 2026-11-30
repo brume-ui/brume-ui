@@ -270,6 +270,8 @@ export const zhCN: Record<MessageKey, string> = {
   'markdown.counter': '{count} / {max} 字',
   'markdown.empty': '没有内容',
   'markdown.task': '待办项目',
+  'markdown.footnotes': '脚注',
+  'markdown.footnoteBack': '回到正文',
   'validation.ip': '请输入有效的 IP 地址',
   'validation.ip4': '请输入有效的 IPv4 地址',
   'validation.ip6': '请输入有效的 IPv6 地址',
