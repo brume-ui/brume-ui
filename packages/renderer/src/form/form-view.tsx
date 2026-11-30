@@ -139,6 +139,9 @@ export const FormView = forwardRef<
       : element?.querySelector<HTMLElement>(
           'input:not([type=hidden]):not(:disabled),textarea:not(:disabled),select:not(:disabled),button:not(:disabled),[tabindex="0"]',
         );
+    // A control in a hidden panel (the Markdown editor's preview tab, narrow) may reveal itself.
+    if (focusable instanceof HTMLElement && focusable.closest('[hidden]'))
+      focusable.dispatchEvent(new CustomEvent('brume:reveal', { bubbles: true }));
     if (
       focusable instanceof HTMLElement &&
       !focusable.closest('[hidden]') &&

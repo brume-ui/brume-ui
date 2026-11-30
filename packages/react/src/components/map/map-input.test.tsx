@@ -288,6 +288,14 @@ describe('MapInput search', () => {
     expect(screen.getByText('請輸入至少 2 個字再搜尋。')).toBeTruthy();
   });
 
+  it('counts code points: one astral character is too short, and sends nothing', async () => {
+    const search = vi.fn().mockResolvedValue(results);
+    const { user, box } = await setup(search);
+    await user.type(box, '𠮷{Enter}');
+    expect(search).not.toHaveBeenCalled();
+    expect(screen.getByText('請輸入至少 2 個字再搜尋。')).toBeTruthy();
+  });
+
   it('a plain rejection (no status) shows the generic message', async () => {
     const search = vi.fn().mockRejectedValue(new Error('boom'));
     const { user, box } = await setup(search);

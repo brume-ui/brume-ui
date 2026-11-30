@@ -50,6 +50,10 @@ export default function LeafletCanvas(props: MapCanvasProps) {
       worldCopyJump: true,
     });
     map.current = m;
+    // Leaflet's default prefix carries a flag icon: keep the credit, as plain text.
+    m.attributionControl.setPrefix(
+      '<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>',
+    );
     leafletHooks.created?.(m);
     const source = tiles ?? DEFAULT_TILES;
     let loaded = false;

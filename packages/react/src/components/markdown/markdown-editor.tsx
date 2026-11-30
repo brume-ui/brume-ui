@@ -24,6 +24,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { cn } from '../../cn';
 import { isSafeHref } from '../../http';
 import { useBrume } from '../../provider';
@@ -71,6 +72,8 @@ const TOOLS: { action: MarkdownAction; icon: LucideIcon; shortcut?: string }[] =
   { action: 'taskList', icon: ListChecks },
   { action: 'table', icon: Table },
 ];
+/** A form dispatches this on a control inside a hidden panel; the editor then shows its edit tab. */
+export const REVEAL_EVENT = 'brume:reveal';
 const SHORTCUTS: Record<string, MarkdownAction> = { b: 'bold', i: 'italic', k: 'link' };
 
 export function codePoints(text: string): number {
@@ -181,6 +184,7 @@ export function MarkdownEditor({
   const composing = useRef(false);
   const controllers = useRef(new Set<AbortController>());
   const uploadSeq = useRef(0);
+  const inFlight = useRef(new Set<string>());
   const editTabRef = useRef<HTMLButtonElement>(null);
   const previewTabRef = useRef<HTMLButtonElement>(null);
   const [modifier] = useState(() =>
@@ -215,6 +219,16 @@ export function MarkdownEditor({
     return () => clearTimeout(timer);
   }, [value]);
 
+  // A form focusing the textarea while the narrow layout shows the preview tab: show the edit tab
+  // first (a hidden panel cannot take focus).
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const show = () => flushSync(() => setTab('edit'));
+    root.addEventListener(REVEAL_EVENT, show);
+    return () => root.removeEventListener(REVEAL_EVENT, show);
+  }, []);
+
   // Uploads in flight stop with the editor.
   useEffect(() => {
     const all = controllers.current;
@@ -243,7 +257,9 @@ export function MarkdownEditor({
     // Never during an IME composition (keyCode 229 is the legacy signal), never on Tab.
     if (e.nativeEvent.isComposing || composing.current || e.keyCode === 229) return;
     if (locked) return;
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+    // Cmd on Apple platforms, Ctrl elsewhere: Ctrl+B/I/K on a Mac stay the textarea's own.
+    const mod = modifier === '⌘' ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+    if (mod && !e.altKey && !e.shiftKey) {
       const action = SHORTCUTS[e.key.toLowerCase()];
       if (action) {
         e.preventDefault();
@@ -274,7 +290,17 @@ export function MarkdownEditor({
     const el = textRef.current;
     if (!el) return;
     const at = el.value.indexOf(placeholderText);
-    if (at === -1) return;
+    if (at === -1) {
+      // The placeholder is gone (undo, or an edit): a stored image is still inserted at the caret.
+      if (replacement === '') return;
+      const caret = el.selectionEnd;
+      replaceText(el, {
+        text: el.value.slice(0, caret) + replacement + el.value.slice(caret),
+        selStart: caret + replacement.length,
+        selEnd: caret + replacement.length,
+      });
+      return;
+    }
     const next = el.value.slice(0, at) + replacement + el.value.slice(at + placeholderText.length);
     const delta = replacement.length - placeholderText.length;
     const shift = (pos: number) =>
@@ -284,6 +310,25 @@ export function MarkdownEditor({
       selStart: shift(el.selectionStart),
       selEnd: shift(el.selectionEnd),
     });
+  };
+
+  /**
+   * Undo can bring back a `![上傳中… n]()` whose upload has finished: drop every placeholder that
+   * is not in flight, through the same edit path as any other change so the form follows.
+   */
+  const stripStalePlaceholders = () => {
+    const el = textRef.current;
+    if (!el || el.readOnly) return;
+    const prefix = `![${t('upload.uploading')} `;
+    if (!el.value.includes(prefix)) return;
+    const pattern = new RegExp(
+      `${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\d+\\]\\(\\)`,
+      'g',
+    );
+    const text = el.value.replace(pattern, (m) => (inFlight.current.has(m) ? m : ''));
+    if (text === el.value) return;
+    const at = Math.min(el.selectionEnd, text.length);
+    replaceText(el, { text, selStart: at, selEnd: at });
   };
 
   const uploadImage = async (file: File) => {
@@ -310,6 +355,7 @@ export function MarkdownEditor({
       selStart: at + placeholderText.length,
       selEnd: at + placeholderText.length,
     });
+    inFlight.current.add(placeholderText);
     const controller = new AbortController();
     controllers.current.add(controller);
     setUploading((n) => n + 1);
@@ -320,6 +366,7 @@ export function MarkdownEditor({
       result = { ok: false, message: t('upload.failed') };
     }
     controllers.current.delete(controller);
+    inFlight.current.delete(placeholderText);
     if (controller.signal.aborted) return; // unmounted: nothing to update
     setUploading((n) => Math.max(0, n - 1));
     // The URL becomes an <img src>: relative, http: or https: only.
@@ -331,6 +378,7 @@ export function MarkdownEditor({
       settle(placeholderText, '');
       setImageError(result.message || t('upload.failed'));
     }
+    stripStalePlaceholders();
   };
 
   const addFiles = (files: File[]) => {
@@ -531,7 +579,10 @@ export function MarkdownEditor({
             style={{ height }}
             className="br:resize-y br:font-mono br:text-[13px]"
             onChange={(e) => onChange(e.target.value)}
-            onBlur={onBlur}
+            onBlur={() => {
+              stripStalePlaceholders();
+              onBlur?.();
+            }}
             onKeyDown={onKeyDown}
             onPaste={onPaste}
             onCompositionStart={() => {

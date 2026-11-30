@@ -197,14 +197,16 @@ export function MapInput({
   const runSearch = () => {
     const text = query.trim();
     if (!searchRef.current) return;
-    if (text.length < MIN_QUERY) {
+    // The server counts code points, not UTF-16 units.
+    const length = [...text].length;
+    if (length < MIN_QUERY) {
       controller.current?.abort();
       setHits([]);
       setListOpen(false);
       setStatus('short');
       return;
     }
-    if (text.length > MAX_QUERY) return;
+    if (length > MAX_QUERY) return;
     controller.current?.abort();
     const ctl = new AbortController();
     controller.current = ctl;

@@ -108,6 +108,29 @@ describe('FormView', () => {
     fireEvent.click(screen.getByRole('link', { name: /Wrong/ }));
     expect(document.activeElement).toBe(screen.getByLabelText('second'));
   });
+  it('focusing a Markdown field whose editor shows the preview tab switches to the edit tab first', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+      },
+    );
+    const result = setup({
+      layout: 'stacked',
+      nodes: [{ type: 'field', field: { type: 'markdown', name: 'notes', label: 'Notes' } }],
+    });
+    fireEvent.click(screen.getByRole('tab', { name: '預覽' }));
+    const area = document.querySelector('textarea') as HTMLTextAreaElement;
+    expect(area.closest('[hidden]')).not.toBeNull();
+    act(() => result.api().setServerErrors({ notes: ['Wrong'] }));
+    act(() => {
+      expect(result.ref.current?.focusFirstError()).toBe(true);
+    });
+    expect(document.activeElement).toBe(area);
+    vi.unstubAllGlobals();
+  });
   it('unclaimed server errors show in the summary and take focus', () => {
     const result = setup({ layout: 'stacked', nodes: [field('name')] });
     act(() => result.api().setServerErrors({ total: ['Server failure'] }));

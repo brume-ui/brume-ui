@@ -55,7 +55,8 @@ export function renderMarkdown(source: string, labels: MarkdownLabels = DEFAULT_
         : '<a',
     )
     .replace(/<img src="([^"]*)"/g, (_m, src: string) =>
-      allowed(src, IMAGE_SCHEMES) && src !== '' ? `<img src="${src}" referrerpolicy="no-referrer" loading="lazy"`
+      allowed(src, IMAGE_SCHEMES) && src !== ''
+        ? `<img src="${src}" referrerpolicy="no-referrer" loading="lazy"`
         : '<img',
     );
 }

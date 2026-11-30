@@ -4,7 +4,12 @@ import { useBrume } from '../../provider';
 import { Button } from '../button';
 import { ChunkBoundary } from '../rich-text/rich-text-editor';
 import { Skeleton } from '../skeleton';
-import type { MarkdownLabels } from './markdown-render';
+
+/** Mirrors `MarkdownLabels` in markdown-render.ts (the chunk is not imported statically). */
+interface MarkdownLabels {
+  footnotes: string;
+  footnoteBack: string;
+}
 
 /**
  * The micromark chunk, loaded on first use. An object so tests can replace `load`; the literal
@@ -45,13 +50,11 @@ let render: ((source: string, labels?: MarkdownLabels) => string) | null = null;
 /** Memoised on the source: a parent re-render with the same text must not run the parser again. */
 const RenderedMarkdown = memo(function RenderedMarkdown({ value, className }: RenderedProps) {
   const { t } = useBrume();
+  const footnotes = t('markdown.footnotes');
+  const footnoteBack = t('markdown.footnoteBack');
   const html = useMemo(
-    () =>
-      render?.(value, {
-        footnotes: t('markdown.footnotes'),
-        footnoteBack: t('markdown.footnoteBack'),
-      }) ?? '',
-    [value, t],
+    () => render?.(value, { footnotes, footnoteBack }) ?? '',
+    [value, footnotes, footnoteBack],
   );
   const root = useRef<HTMLDivElement>(null);
   // The parser's task-list checkboxes carry no name: give each one its own item's text.

@@ -44,6 +44,15 @@ describe('LeafletCanvas (jsdom smoke)', () => {
     expect(container.querySelector('.leaflet-marker-icon')).toBeNull();
   });
 
+  it('shows a plain Leaflet prefix without the flag icon, and keeps the tile attribution', () => {
+    const { container } = render(<LeafletCanvas {...props()} />);
+    const control = container.querySelector('.leaflet-control-attribution');
+    expect(control?.querySelector('svg')).toBeNull();
+    const link = control?.querySelector('a[href="https://leafletjs.com"]');
+    expect(link?.textContent).toBe('Leaflet');
+    expect(control?.textContent).toContain('OpenStreetMap');
+  });
+
   it('uses the given tiles attribution', () => {
     const { container } = render(
       <LeafletCanvas

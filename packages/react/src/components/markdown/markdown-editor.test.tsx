@@ -203,10 +203,23 @@ describe('keyboard', () => {
     expect(area().value).toBe(expected);
   });
 
-  it('Cmd+B works too, and the default is prevented', () => {
+  it('on Apple platforms Cmd+B works and the default is prevented; Ctrl+B is left to the browser', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
     renderEditor({ initial: 'x' });
     select(0, 1);
+    expect(press({ key: 'b', ctrlKey: true })).toBe(true);
+    expect(area().value).toBe('x');
     expect(press({ key: 'b', metaKey: true })).toBe(false);
+    expect(area().value).toBe('**x**');
+  });
+
+  it('elsewhere Ctrl+B works and Meta+B is left alone', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+    renderEditor({ initial: 'x' });
+    select(0, 1);
+    expect(press({ key: 'b', metaKey: true })).toBe(true);
+    expect(area().value).toBe('x');
+    expect(press({ key: 'b', ctrlKey: true })).toBe(false);
     expect(area().value).toBe('**x**');
   });
 
@@ -241,6 +254,19 @@ describe('keyboard', () => {
     expect(press({ key: 'Tab' })).toBe(true);
     expect(press({ key: 'Tab', shiftKey: true })).toBe(true);
     expect(area().value).toBe('- a');
+  });
+});
+
+describe('reveal (a form focusing the field)', () => {
+  it('a hidden textarea on the preview tab: the reveal event shows the edit tab', () => {
+    renderEditor({ initial: 'x' });
+    fireEvent.click(screen.getByRole('tab', { name: '預覽' }));
+    expect(area().closest('[hidden]')).not.toBeNull();
+    area().dispatchEvent(new CustomEvent('brume:reveal', { bubbles: true }));
+    expect(area().closest('[hidden]')).toBeNull();
+    expect(screen.getByRole('tab', { name: '編輯' }).getAttribute('aria-selected')).toBe('true');
+    area().focus();
+    expect(document.activeElement).toBe(area());
   });
 });
 
@@ -549,16 +575,72 @@ describe('images', () => {
     await waitFor(() => expect(area().value).toBe('![x 1 y](/a%281%29.png)'));
   });
 
-  it('an edit that removed the placeholder is not resurrected by the finished upload', async () => {
+  it('an edit that removed the placeholder: the finished upload is inserted at the caret', async () => {
     let resolve!: (v: { ok: true; url: string }) => void;
     const upload = vi.fn(() => new Promise<{ ok: true; url: string }>((r) => (resolve = r)));
+    const onValue = vi.fn();
+    renderEditor({ images, upload, onValue });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [png()] },
+    });
+    fireEvent.change(area(), { target: { value: 'rewritten' } });
+    select(3);
+    await act(async () => resolve({ ok: true, url: '/a.png' }));
+    expect(area().value).toBe('rew![cat](/a.png)ritten');
+    expect(onValue).toHaveBeenLastCalledWith('rew![cat](/a.png)ritten');
+  });
+
+  it('a failed upload whose placeholder is gone inserts nothing', async () => {
+    let resolve!: (v: { ok: false; message: string }) => void;
+    const upload = vi.fn(() => new Promise<{ ok: false; message: string }>((r) => (resolve = r)));
     renderEditor({ images, upload });
     fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
       target: { files: [png()] },
     });
     fireEvent.change(area(), { target: { value: 'rewritten' } });
-    await act(async () => resolve({ ok: true, url: '/a.png' }));
+    await act(async () => resolve({ ok: false, message: 'no' }));
     expect(area().value).toBe('rewritten');
+  });
+
+  it('a placeholder brought back by undo after its upload finished is stripped on blur and reported', async () => {
+    const upload = vi.fn(async () => ({ ok: true as const, url: '/a.png' }));
+    const onValue = vi.fn();
+    renderEditor({ images, upload, onValue });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [png()] },
+    });
+    await waitFor(() => expect(area().value).toBe('![cat](/a.png)'));
+    // What native undo does: the old text, placeholder included, returns.
+    fireEvent.change(area(), { target: { value: 'a ![上傳中… 1]() b' } });
+    expect(area().value).toContain('![上傳中… 1]()');
+    fireEvent.blur(area());
+    expect(area().value).toBe('a  b');
+    expect(onValue).toHaveBeenLastCalledWith('a  b');
+  });
+
+  it('a placeholder still in flight survives a blur', () => {
+    const upload = vi.fn(() => new Promise<never>(() => {}));
+    renderEditor({ images, upload });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [png()] },
+    });
+    fireEvent.blur(area());
+    expect(area().value).toBe('![上傳中… 1]()');
+  });
+
+  it('strips a stale placeholder when another upload settles, keeping the one in flight', async () => {
+    const resolvers: ((v: { ok: true; url: string }) => void)[] = [];
+    const upload = vi.fn(() => new Promise<{ ok: true; url: string }>((r) => resolvers.push(r)));
+    renderEditor({ images, upload });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [png('one.png')] } });
+    fireEvent.change(input, { target: { files: [png('two.png')] } });
+    expect(area().value).toContain('![上傳中… 2]()');
+    // A stale copy of a finished placeholder (3) appears, as after an undo.
+    fireEvent.change(area(), { target: { value: `${area().value}![上傳中… 9]()` } });
+    await act(async () => resolvers[0]?.({ ok: true, url: '/1.png' }));
+    expect(area().value).not.toContain('… 9]()');
+    expect(area().value).toContain('![上傳中… 2]()');
   });
 
   it('aborts uploads in flight on unmount and never reports back', async () => {
