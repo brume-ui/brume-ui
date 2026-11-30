@@ -2,7 +2,7 @@ import type { FieldDef, FormDef } from '@brume-ui/brume-schema';
 import { act, fireEvent, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import { createRef, type Ref } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../schema/fixtures/valid/form-full.json';
 import { createRegistry } from '../registry';
 import { renderWithBrume } from '../test-utils';
@@ -45,6 +45,7 @@ function setup(form: FormDef, initial = {}, options: Parameters<typeof renderWit
   return { ...result, ref, api: () => api };
 }
 describe('FormView', () => {
+  afterEach(() => vi.unstubAllGlobals());
   it('spans long fields, hides hidden fields without a slot, and allocates row widths', () => {
     const { container } = setup({
       layout: 'stacked',
@@ -129,7 +130,6 @@ describe('FormView', () => {
       expect(result.ref.current?.focusFirstError()).toBe(true);
     });
     expect(document.activeElement).toBe(area);
-    vi.unstubAllGlobals();
   });
   it('unclaimed server errors show in the summary and take focus', () => {
     const result = setup({ layout: 'stacked', nodes: [field('name')] });

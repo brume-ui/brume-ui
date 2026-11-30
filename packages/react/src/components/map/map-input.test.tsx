@@ -296,6 +296,19 @@ describe('MapInput search', () => {
     expect(screen.getByText('請輸入至少 2 個字再搜尋。')).toBeTruthy();
   });
 
+  it('accepts 200 astral characters and rejects 201 without a request', async () => {
+    const search = vi.fn().mockResolvedValue(results);
+    const { box } = await setup(search);
+    expect(box.hasAttribute('maxlength')).toBe(false);
+    fireEvent.change(box, { target: { value: '𠮷'.repeat(201) } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(search).not.toHaveBeenCalled();
+    expect(screen.getByText('請輸入 200 個字以內再搜尋。')).toBeTruthy();
+    fireEvent.change(box, { target: { value: '𠮷'.repeat(200) } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(search).toHaveBeenCalledTimes(1));
+  });
+
   it('a plain rejection (no status) shows the generic message', async () => {
     const search = vi.fn().mockRejectedValue(new Error('boom'));
     const { user, box } = await setup(search);

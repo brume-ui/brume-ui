@@ -575,19 +575,71 @@ describe('images', () => {
     await waitFor(() => expect(area().value).toBe('![x 1 y](/a%281%29.png)'));
   });
 
-  it('an edit that removed the placeholder: the finished upload is inserted at the caret', async () => {
+  function uploadWithResolver() {
     let resolve!: (v: { ok: true; url: string }) => void;
     const upload = vi.fn(() => new Promise<{ ok: true; url: string }>((r) => (resolve = r)));
-    const onValue = vi.fn();
-    renderEditor({ images, upload, onValue });
+    return { upload, resolve: (v: { ok: true; url: string }) => resolve(v) };
+  }
+  const choose = () =>
     fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
       target: { files: [png()] },
     });
-    fireEvent.change(area(), { target: { value: 'rewritten' } });
+  const typed = (value: string, inputType: string) =>
+    fireEvent.input(area(), { target: { value }, inputType });
+
+  it('placeholder lost through UNDO: the finished upload is inserted at the caret', async () => {
+    const { upload, resolve } = uploadWithResolver();
+    const onValue = vi.fn();
+    renderEditor({ images, upload, onValue });
+    choose();
+    typed('rewritten', 'historyUndo');
     select(3);
     await act(async () => resolve({ ok: true, url: '/a.png' }));
     expect(area().value).toBe('rew![cat](/a.png)ritten');
     expect(onValue).toHaveBeenLastCalledWith('rew![cat](/a.png)ritten');
+  });
+
+  it('a placeholder deleted by hand cancels the upload: nothing is inserted', async () => {
+    const { upload, resolve } = uploadWithResolver();
+    renderEditor({ images, upload });
+    choose();
+    typed('', 'deleteContentBackward');
+    await act(async () => resolve({ ok: true, url: '/a.png' }));
+    expect(area().value).toBe('');
+  });
+
+  it('select-all and paste over the placeholder cancels the upload', async () => {
+    const { upload, resolve } = uploadWithResolver();
+    renderEditor({ images, upload });
+    choose();
+    typed('pasted', 'insertFromPaste');
+    select(6);
+    await act(async () => resolve({ ok: true, url: '/a.png' }));
+    expect(area().value).toBe('pasted');
+  });
+
+  it('a value replaced from outside cancels the upload', async () => {
+    const { upload, resolve } = uploadWithResolver();
+    const onChange = vi.fn();
+    const view = (value: string) => (
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <MarkdownEditor
+          id="body"
+          value={value}
+          onChange={onChange}
+          images={images}
+          upload={upload}
+        />
+      </BrumeProvider>
+    );
+    const { rerender } = render(view(''));
+    choose();
+    rerender(view('![上傳中… 1]()'));
+    rerender(view('from the server'));
+    onChange.mockClear();
+    await act(async () => resolve({ ok: true, url: '/a.png' }));
+    expect(area().value).toBe('from the server');
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('a failed upload whose placeholder is gone inserts nothing', async () => {
@@ -618,6 +670,34 @@ describe('images', () => {
     expect(onValue).toHaveBeenLastCalledWith('a  b');
   });
 
+  it('keeps the caret in place when stale placeholders before it are stripped', async () => {
+    const upload = vi.fn(async () => ({ ok: true as const, url: '/a.png' }));
+    renderEditor({ images, upload });
+    choose();
+    await waitFor(() => expect(area().value).toBe('![cat](/a.png)'));
+    typed('![上傳中… 1]()abc', 'historyUndo');
+    select(12); // after "a"
+    fireEvent.blur(area());
+    expect(area().value).toBe('abc');
+    expect([area().selectionStart, area().selectionEnd]).toEqual([1, 1]);
+  });
+
+  it('never strips a look-alike placeholder this editor did not create', () => {
+    const onBlur = vi.fn();
+    const onValue = vi.fn();
+    renderEditor({
+      initial: 'saved ![上傳中… 3]() text',
+      images,
+      upload: vi.fn(),
+      onBlur,
+      onValue,
+    });
+    fireEvent.blur(area());
+    expect(area().value).toBe('saved ![上傳中… 3]() text');
+    expect(onValue).not.toHaveBeenCalled();
+    expect(onBlur).toHaveBeenCalled();
+  });
+
   it('a placeholder still in flight survives a blur', () => {
     const upload = vi.fn(() => new Promise<never>(() => {}));
     renderEditor({ images, upload });
@@ -635,12 +715,11 @@ describe('images', () => {
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [png('one.png')] } });
     fireEvent.change(input, { target: { files: [png('two.png')] } });
-    expect(area().value).toContain('![上傳中… 2]()');
-    // A stale copy of a finished placeholder (3) appears, as after an undo.
-    fireEvent.change(area(), { target: { value: `${area().value}![上傳中… 9]()` } });
     await act(async () => resolvers[0]?.({ ok: true, url: '/1.png' }));
-    expect(area().value).not.toContain('… 9]()');
-    expect(area().value).toContain('![上傳中… 2]()');
+    // A copy of the finished placeholder comes back, as after an undo.
+    typed(`${area().value}![上傳中… 1]()`, 'historyUndo');
+    await act(async () => resolvers[1]?.({ ok: true, url: '/2.png' }));
+    expect(area().value).toBe('![one](/1.png)![two](/2.png)');
   });
 
   it('aborts uploads in flight on unmount and never reports back', async () => {

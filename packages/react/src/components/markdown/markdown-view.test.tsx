@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../../memory-adapter';
 import { BrumeProvider } from '../../provider';
@@ -102,5 +102,52 @@ describe('MarkdownContent memoisation', () => {
     rerender(tree('b', 2));
     expect(renderMarkdown.mock.calls.length).toBe(calls + 1);
     vi.restoreAllMocks();
+  });
+});
+
+describe('in-view # links', () => {
+  const NOTE = 'text[^a]\n\n[^a]: note';
+  const two = () =>
+    render(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <div data-testid="one">
+          <MarkdownView value={NOTE} />
+        </div>
+        <div data-testid="two">
+          <MarkdownView value={NOTE} />
+        </div>
+      </BrumeProvider>,
+    );
+
+  it('a footnote link focuses the element in its own view and leaves location.hash alone', async () => {
+    window.location.hash = '#/route';
+    two();
+    await waitFor(() => expect(document.querySelectorAll('a[data-footnote-ref]').length).toBe(2));
+    const second = screen.getByTestId('two');
+    const link = second.querySelector('a[data-footnote-ref]') as HTMLAnchorElement;
+    const notPrevented = fireEvent.click(link);
+    expect(notPrevented).toBe(false);
+    expect(window.location.hash).toBe('#/route');
+    const target = second.querySelector('#user-content-fn-a') as HTMLElement;
+    expect(document.activeElement).toBe(target);
+    expect(target.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('the back-link returns to the reference in the same view', async () => {
+    two();
+    await waitFor(() =>
+      expect(document.querySelectorAll('a[data-footnote-backref]').length).toBe(2),
+    );
+    const first = screen.getByTestId('one');
+    fireEvent.click(first.querySelector('a[data-footnote-backref]') as HTMLAnchorElement);
+    expect(document.activeElement).toBe(first.querySelector('#user-content-fnref-a'));
+  });
+
+  it('leaves ordinary links alone', async () => {
+    view('[x](https://example.com)');
+    await waitFor(() => expect(document.querySelector('.br-markdown a')).not.toBeNull());
+    const link = document.querySelector('.br-markdown a') as HTMLAnchorElement;
+    link.addEventListener('click', (e) => e.preventDefault(), { once: true });
+    expect(fireEvent.click(link)).toBe(false); // only our own listener prevented it
   });
 });

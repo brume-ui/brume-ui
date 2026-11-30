@@ -317,4 +317,5 @@ export const en: Record<MessageKey, string> = {
   'map.tilesFailed': "Map tiles didn't load. You can still type the coordinates.",
   'map.scriptFailed': "Google Maps didn't load. You can still type the coordinates.",
   'map.queryShort': 'Enter at least 2 characters to search.',
+  'map.queryLong': 'Enter 200 characters or fewer to search.',
 };

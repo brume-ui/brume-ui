@@ -184,7 +184,13 @@ export function MarkdownEditor({
   const composing = useRef(false);
   const controllers = useRef(new Set<AbortController>());
   const uploadSeq = useRef(0);
-  const inFlight = useRef(new Set<string>());
+  /** Uploads in flight by placeholder: `undone` (placeholder lost to undo: insert at the caret) or `cancelled`. */
+  const inFlight = useRef(
+    new Map<string, { undone: boolean; cancelled: boolean; ctl: AbortController }>(),
+  );
+  /** Every placeholder this instance has written: only these are ever stripped. */
+  const made = useRef(new Set<string>());
+  const lastInputType = useRef<string | null>(null);
   const editTabRef = useRef<HTMLButtonElement>(null);
   const previewTabRef = useRef<HTMLButtonElement>(null);
   const [modifier] = useState(() =>
@@ -228,6 +234,21 @@ export function MarkdownEditor({
     root.addEventListener(REVEAL_EVENT, show);
     return () => root.removeEventListener(REVEAL_EVENT, show);
   }, []);
+
+  // An in-flight placeholder missing from the value: lost to undo (the image is still wanted) or
+  // deleted, replaced or reset from outside (the upload is cancelled).
+  useEffect(() => {
+    const type = lastInputType.current;
+    lastInputType.current = null;
+    for (const [placeholder, entry] of inFlight.current) {
+      if (entry.cancelled || entry.undone || value.includes(placeholder)) continue;
+      if (type === 'historyUndo') entry.undone = true;
+      else {
+        entry.cancelled = true;
+        entry.ctl.abort();
+      }
+    }
+  }, [value]);
 
   // Uploads in flight stop with the editor.
   useEffect(() => {
@@ -286,13 +307,13 @@ export function MarkdownEditor({
     return null;
   };
 
-  const settle = (placeholderText: string, replacement: string) => {
+  const settle = (placeholderText: string, replacement: string, undone = false) => {
     const el = textRef.current;
     if (!el) return;
     const at = el.value.indexOf(placeholderText);
     if (at === -1) {
-      // The placeholder is gone (undo, or an edit): a stored image is still inserted at the caret.
-      if (replacement === '') return;
+      // Lost through undo: the stored image is still inserted at the caret. Any other loss cancelled it.
+      if (!undone || replacement === '') return;
       const caret = el.selectionEnd;
       replaceText(el, {
         text: el.value.slice(0, caret) + replacement + el.value.slice(caret),
@@ -325,10 +346,17 @@ export function MarkdownEditor({
       `${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\d+\\]\\(\\)`,
       'g',
     );
-    const text = el.value.replace(pattern, (m) => (inFlight.current.has(m) ? m : ''));
+    const stripped: [number, number][] = [];
+    const text = el.value.replace(pattern, (m, offset: number) => {
+      if (!made.current.has(m) || inFlight.current.has(m)) return m;
+      stripped.push([offset, m.length]);
+      return '';
+    });
     if (text === el.value) return;
-    const at = Math.min(el.selectionEnd, text.length);
-    replaceText(el, { text, selStart: at, selEnd: at });
+    const move = (pos: number) =>
+      pos -
+      stripped.reduce((sum, [from, length]) => sum + Math.min(length, Math.max(0, pos - from)), 0);
+    replaceText(el, { text, selStart: move(el.selectionStart), selEnd: move(el.selectionEnd) });
   };
 
   const uploadImage = async (file: File) => {
@@ -355,10 +383,12 @@ export function MarkdownEditor({
       selStart: at + placeholderText.length,
       selEnd: at + placeholderText.length,
     });
-    inFlight.current.add(placeholderText);
     const controller = new AbortController();
+    made.current.add(placeholderText);
     controllers.current.add(controller);
     setUploading((n) => n + 1);
+    const entry = { undone: false, cancelled: false, ctl: controller };
+    inFlight.current.set(placeholderText, entry);
     let result: RichTextUploadResult;
     try {
       result = await upload(file, controller.signal);
@@ -367,13 +397,17 @@ export function MarkdownEditor({
     }
     controllers.current.delete(controller);
     inFlight.current.delete(placeholderText);
+    if (entry.cancelled) {
+      setUploading((n) => Math.max(0, n - 1));
+      return; // the user removed the placeholder: nothing to insert, nothing to report
+    }
     if (controller.signal.aborted) return; // unmounted: nothing to update
     setUploading((n) => Math.max(0, n - 1));
     // The URL becomes an <img src>: relative, http: or https: only.
     if (result.ok && (!result.url || !isSafeHref(result.url)))
       result = { ok: false, message: t('upload.failed') };
     if (result.ok) {
-      settle(placeholderText, imageMarkdown(result.name ?? file.name, result.url));
+      settle(placeholderText, imageMarkdown(result.name ?? file.name, result.url), entry.undone);
     } else {
       settle(placeholderText, '');
       setImageError(result.message || t('upload.failed'));
@@ -578,7 +612,10 @@ export function MarkdownEditor({
             spellCheck={false}
             style={{ height }}
             className="br:resize-y br:font-mono br:text-[13px]"
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+              lastInputType.current = (e.nativeEvent as InputEvent).inputType ?? null;
+              onChange(e.target.value);
+            }}
             onBlur={() => {
               stripStalePlaceholders();
               onBlur?.();

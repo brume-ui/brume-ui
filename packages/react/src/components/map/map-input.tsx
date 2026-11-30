@@ -88,7 +88,7 @@ const MIN_QUERY = 2;
 const MAX_QUERY = 200;
 
 type Hit = { label: string; resolve(): Promise<LatLng> };
-type Status = 'idle' | 'loading' | 'results' | 'empty' | 'throttled' | 'failed' | 'short';
+type Status = 'idle' | 'loading' | 'results' | 'empty' | 'throttled' | 'failed' | 'short' | 'long';
 
 function isAbort(err: unknown): boolean {
   return (
@@ -206,7 +206,13 @@ export function MapInput({
       setStatus('short');
       return;
     }
-    if (length > MAX_QUERY) return;
+    if (length > MAX_QUERY) {
+      controller.current?.abort();
+      setHits([]);
+      setListOpen(false);
+      setStatus('long');
+      return;
+    }
     controller.current?.abort();
     const ctl = new AbortController();
     controller.current = ctl;
@@ -319,7 +325,9 @@ export function MapInput({
             ? t('map.searchFailed')
             : status === 'short'
               ? t('map.queryShort')
-              : '';
+              : status === 'long'
+                ? t('map.queryLong')
+                : '';
 
   // ---- coordinate inputs ---------------------------------------------------------------------
   const coordinate = (bound: 'lat' | 'lng') => {
@@ -430,7 +438,6 @@ export function MapInput({
               aria-activedescendant={shownList && active >= 0 ? optionId(active) : undefined}
               aria-autocomplete="list"
               autoComplete="off"
-              maxLength={MAX_QUERY}
               placeholder={t('map.searchPlaceholder')}
               value={query}
               onChange={(e) => {

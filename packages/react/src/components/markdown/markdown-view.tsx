@@ -65,9 +65,24 @@ const RenderedMarkdown = memo(function RenderedMarkdown({ value, className }: Re
       box.setAttribute('aria-label', itemText(box) || t('markdown.task'));
   }, [html, t]);
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: delegation for the rendered anchors, which are natively focusable.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Enter on a focused anchor fires this click.
     <div
       ref={root}
       className={cn('br-markdown', className)}
+      onClick={(e) => {
+        // In-view `#` links (footnotes): never touch location.hash (a hash router would navigate)
+        // and never reach another view's element with the same id. Enter fires a click too.
+        const link = (e.target as Element).closest?.('a[href^="#"]');
+        if (!link || !root.current?.contains(link)) return;
+        e.preventDefault();
+        const id = decodeURIComponent((link.getAttribute('href') as string).slice(1));
+        const target = root.current.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
+        if (!target) return;
+        if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
+        target.scrollIntoView?.({ block: 'nearest' });
+      }}
       // biome-ignore lint/security/noDangerouslySetInnerHtml: micromark output with raw HTML escaped and URLs allow-listed (see markdown-render.ts).
       dangerouslySetInnerHTML={{ __html: html }}
     />

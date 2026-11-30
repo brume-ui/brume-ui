@@ -316,4 +316,5 @@ export const zhCN: Record<MessageKey, string> = {
   'map.tilesFailed': '地图图块加载失败，仍可直接输入坐标。',
   'map.scriptFailed': 'Google 地图加载失败，仍可直接输入坐标。',
   'map.queryShort': '请输入至少 2 个字再搜索。',
+  'map.queryLong': '请输入 200 个字以内再搜索。',
 };
