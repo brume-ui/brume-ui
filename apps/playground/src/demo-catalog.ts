@@ -294,6 +294,88 @@ export const DEMO_FEATURES: DemoFeature[] = [
       'brume-ui:packages/schema/src/page-node.ts; brume-ui:packages/renderer/src/page/custom-page.tsx',
     ],
   })),
+  ...(
+    [
+      {
+        id: 'list-tools.toolbar',
+        title: '列表工具：工具列的每一種工具',
+        summary:
+          '嵌在自訂頁面第二個分頁的列表；工具列依宣告順序放動作、下拉、連結按鈕、靜態與延遲視窗、表單視窗與表格視窗。',
+        href: '#/list-tools',
+        steps: [
+          '切到「訂單列表」分頁，從左到右依序操作工具列；「更多工具」用方向鍵移動。',
+          '在「更多工具」選「封存已退款訂單」確認，再選「通知客戶」填內容送出。',
+          '打開「本月摘要」「新增標籤」「發票清單」，用 Esc 關閉後確認焦點回到按鈕。',
+        ],
+        expected:
+          '動作確認與表單後出現成功通知，列表在同一頁重新載入，位址的查詢與分頁 hash 不變；視窗關閉後焦點回到觸發鈕。',
+      },
+      {
+        id: 'list-tools.row-tools',
+        title: '列表工具：列操作裡的連結與視窗',
+        summary:
+          '每一列的 ⋯ 選單與右鍵選單照 rowOrder 混排動作與工具；最多露出兩個按鈕；缺少網址的工具在那一列不出現。',
+        href: '#/list-tools?at=%2Fadmin%2Flist-tools%23tabs%3Dsecond',
+        steps: [
+          '比較待付款、已付款與已退款的列：電子收據與編輯訂單只在部分列出現。',
+          '從 ⋯ 選單打開「訂單紀錄」與「發票」，按 Esc 關閉，焦點回到 ⋯。',
+          '在 ⋯ 選單選「編輯訂單」把狀態改成待付款後儲存。',
+        ],
+        expected:
+          '視窗只在打開時才請求內容；關閉後焦點回到 ⋯ 或露出的按鈕；儲存後列表在原位重新載入，這一列仍帶著它的工具。',
+      },
+      {
+        id: 'list-tools.embedded',
+        title: '列表工具：篩選後第 3 頁的列表單',
+        summary:
+          '直接開在「已付款」篩選、依金額排序的第 3 頁；把唯一一列改成待付款後，列表留在有效的頁面。',
+        href: '#/list-tools?at=%2Fadmin%2Flist-tools%3Ffilter%5Bstatus%5D%3Dpaid%26sort%3D-amount%26page%3D3%23tabs%3Dsecond',
+        steps: [
+          '頁面開在第 3 頁，只有一列；從這列的 ⋯ 選「編輯訂單」。',
+          '把狀態改成「待付款」後儲存。',
+        ],
+        expected:
+          '列表重新載入後顯示最後一頁（第 2 頁），位址的篩選、排序與 hash 不變；那一列已離開列表，焦點落在表格上而不是頁面開頭。',
+      },
+      {
+        id: 'list-tools.layout',
+        title: '列表工具：固定欄與複合表頭',
+        summary:
+          '固定前兩欄與狀態欄、兩組複合表頭，同時有樹狀欄、拖曳排序、行內編輯、勾選、列操作與展開列。',
+        href: '#/list-layout',
+        steps: [
+          '把表格往右捲動，觀察單號、品名與狀態固定不動，邊緣出現細線與陰影。',
+          '從「顯示欄位」隱藏品名與總計，再顯示回來；展開第一列的明細。',
+          '修改第一列的小計，搜尋「無此單號」看沒有資料時的表頭；把視窗縮到 390 px。',
+        ],
+        expected:
+          '固定欄位置隨隱藏與顯示重算，群組跨欄數跟著變；固定欄不會蓋住操作欄；390 px 時不固定、頁面沒有橫向捲軸；沒有資料與載入中時兩列表頭仍正確。',
+      },
+      {
+        id: 'list-tools.unsafe',
+        title: '列表工具：不安全的字串與網址',
+        summary:
+          '手寫 schema 的標題、欄名、群組名與工具名含 <script> 與 <img onerror>；工具列與列工具含 javascript: 與 //host 網址。',
+        href: '#/list-unsafe',
+        steps: [
+          '查看標題、欄名與群組名，確認標記以文字顯示。',
+          '比較工具列與每一列露出的「開啟」按鈕：不安全網址的按鈕不出現。',
+          '打開「外站內容視窗」，確認顯示錯誤且沒有發出請求。',
+        ],
+        expected:
+          '所有標記都當文字顯示、沒有執行；不安全網址既不成為連結也不發請求；只有站內網址的工具可用。',
+      },
+    ] as const
+  ).map((item) => ({
+    ...item,
+    steps: [...item.steps],
+    category: 'grid' as const,
+    persistence: 'memory' as const,
+    sources: [
+      'brume-ui:apps/playground/src/pages/list-tools.tsx; brume-ui:apps/playground/src/pages/list-tools-data.ts; brume-ui:apps/playground/src/pages/list-tools-mock.ts',
+      'brume-ui:packages/renderer/src/grid/tools; brume-ui:packages/react/src/components/data-table.tsx',
+    ],
+  })),
   {
     id: 'component.button',
     category: 'controls',

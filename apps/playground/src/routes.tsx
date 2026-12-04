@@ -30,6 +30,7 @@ import { GridFeaturesPage } from './pages/grid-features';
 import { GridOrderingPage } from './pages/grid-ordering';
 import { InputsPage } from './pages/inputs';
 import { AppShellPage, CardPage, PageHeaderPage } from './pages/layout';
+import { ListLayoutPage, ListToolsPage, ListUnsafePage } from './pages/list-tools';
 import { MotionPage } from './pages/motion';
 import { ConfirmPage, DialogPage, MenusPage, ToastPage } from './pages/overlays';
 import { PageDemoPage } from './pages/page-demo';
@@ -101,6 +102,24 @@ export const ROUTES: Route[] = [
   { name: 'grid-features', title: 'Grid · 功能聚焦', Component: GridFeaturesPage, ownsGuide: true },
   { name: 'grid-ordering', title: 'Grid · 拖曳排序', Component: GridOrderingPage, ownsGuide: true },
   { name: 'page', title: '自訂頁面 · 元件總覽', Component: PageDemoPage, ownsGuide: true },
+  {
+    name: 'list-tools',
+    title: '列表工具 · 工具列與列操作',
+    Component: ListToolsPage,
+    ownsGuide: true,
+  },
+  {
+    name: 'list-layout',
+    title: '列表工具 · 固定欄與複合表頭',
+    Component: ListLayoutPage,
+    ownsGuide: true,
+  },
+  {
+    name: 'list-unsafe',
+    title: '列表工具 · 不安全字串',
+    Component: ListUnsafePage,
+    ownsGuide: true,
+  },
   { name: 'grid', title: 'Grid（訂單）', Component: GridPage, ownsGuide: true },
   { name: 'grid-empty', title: 'Grid（空）', Component: GridEmptyPage, ownsGuide: true },
   { name: 'error-page', title: '錯誤頁', Component: ErrorPagePage },
