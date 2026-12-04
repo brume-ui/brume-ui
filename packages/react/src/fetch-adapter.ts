@@ -107,6 +107,11 @@ export function createFetchAdapter(opts: FetchAdapterOptions = {}): FetchAdapter
         .finally(() => options.onFinish?.());
     },
     currentUrl,
+    replaceUrl(url) {
+      // No listener is told: this is an address change, not a page change.
+      if (opts.navigate) navigate(url, { replace: true });
+      else window.history.replaceState(window.history.state, '', url);
+    },
     guardNavigation(allow) {
       const guard = { allow };
       guards.push(guard);

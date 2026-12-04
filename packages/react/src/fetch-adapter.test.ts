@@ -28,6 +28,25 @@ describe('createFetchAdapter navigation', () => {
     expect(a.currentUrl()).toBe('/now');
   });
 
+  it('replaceUrl replaces the entry, keeps history length and tells no subscriber', () => {
+    window.history.replaceState({ k: 1 }, '', '/p?q=1');
+    const before = window.history.length;
+    const a = createFetchAdapter();
+    const changes: PageChange[] = [];
+    a.subscribe((change) => changes.push(change));
+    a.replaceUrl?.('/p?q=1#tabs=b');
+    expect(a.currentUrl()).toBe('/p?q=1#tabs=b');
+    expect(window.history.length).toBe(before);
+    expect(window.history.state).toEqual({ k: 1 });
+    expect(changes).toEqual([]);
+  });
+
+  it('replaceUrl goes through a custom navigate with replace', () => {
+    const navigate = vi.fn();
+    createFetchAdapter({ navigate }).replaceUrl?.('/p#a=b');
+    expect(navigate).toHaveBeenCalledWith('/p#a=b', { replace: true });
+  });
+
   it('reload keeps state and scroll and passes only through', () => {
     window.history.replaceState(null, '', '/list?page=3');
     const a = createFetchAdapter();

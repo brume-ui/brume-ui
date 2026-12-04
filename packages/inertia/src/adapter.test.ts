@@ -34,6 +34,18 @@ describe('createInertiaAdapter', () => {
     expect(onFinish).toHaveBeenCalledOnce();
   });
 
+  it('replaceUrl is a client-side replace visit: no request, no history entry', () => {
+    const replace = vi.spyOn(router, 'replace').mockImplementation(() => {});
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+    createInertiaAdapter().replaceUrl?.('/p?q=1#tabs=b');
+    expect(replace).toHaveBeenCalledWith({
+      url: '/p?q=1#tabs=b',
+      preserveScroll: true,
+      preserveState: true,
+    });
+    expect(visit).not.toHaveBeenCalled();
+  });
+
   it('currentUrl returns path + search + hash', () => {
     window.history.replaceState(null, '', '/admin/users?page=2#top');
     expect(createInertiaAdapter().currentUrl()).toBe('/admin/users?page=2#top');

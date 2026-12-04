@@ -1,5 +1,5 @@
 import { useBrume } from '@brume-ui/brume-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 
 /** The hash holds one `tabsKey=tabKey` entry per tab set, joined by `&`. */
 function entries(url: string): Array<[string, string]> {
@@ -38,30 +38,39 @@ export function writeTabEntry(url: string, tabsKey: string, tabKey: string): str
 /**
  * The selected content tab of one tab set, kept in the URL hash (`#<tabsKey>=<tabKey>`) so a
  * reload and a shared link open the same tab, and never in the query string, which the Grid owns.
- * An unknown or missing key selects the first tab. A change is a normal visit (so back and
- * forward move between tabs, the way a list's filters do) that keeps the query and the other tab
- * sets; `hashchange` / `popstate` bring a browser back-step into the component.
+ * An unknown or missing key selects the first tab. A change only replaces the address
+ * (`adapter.replaceUrl`: no request, no history entry), keeping the query and the other tab sets.
+ * The selection is read from the URL on every render, so it cannot outlive the page it belongs to;
+ * `hashchange` / `popstate` re-read it after a browser back-step.
  */
 export function useTabHash(tabsKey: string, keys: string[]): [string, (key: string) => void] {
   const { adapter } = useBrume();
-  const [raw, setRaw] = useState(() => readTabEntry(adapter.currentUrl(), tabsKey));
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  // A choice an adapter has not applied yet (Inertia applies a client visit asynchronously): it
+  // holds only while the URL is still the one it was made against.
+  const [pending, setPending] = useState<{ key: string; at: string } | null>(null);
   useEffect(() => {
-    const sync = () => setRaw(readTabEntry(adapter.currentUrl(), tabsKey));
+    // The browser's back/forward: the URL is the truth, so drop any pending choice and re-read.
+    const sync = () => {
+      setPending(null);
+      rerender();
+    };
     window.addEventListener('hashchange', sync);
     window.addEventListener('popstate', sync);
     return () => {
       window.removeEventListener('hashchange', sync);
       window.removeEventListener('popstate', sync);
     };
-  }, [adapter, tabsKey]);
+  }, []);
+  const url = adapter.currentUrl();
+  const raw = pending && pending.at === url ? pending.key : readTabEntry(url, tabsKey);
   const select = useCallback(
     (key: string) => {
-      setRaw(key);
-      adapter.visit(writeTabEntry(adapter.currentUrl(), tabsKey, key), {
-        preserveScroll: true,
-        preserveState: true,
-        only: ['envelope'],
-      });
+      const at = adapter.currentUrl();
+      const next = writeTabEntry(at, tabsKey, key);
+      setPending({ key, at });
+      if (adapter.replaceUrl) adapter.replaceUrl(next);
+      else window.history.replaceState(window.history.state, '', next);
     },
     [adapter, tabsKey],
   );

@@ -43,6 +43,10 @@ export function createMemoryAdapter(
         if (index >= 0) guards.splice(index, 1);
       };
     },
+    replaceUrl(next) {
+      calls.push({ fn: 'replaceUrl', args: [next] });
+      url = next;
+    },
     currentUrl: () => url,
     async request<T>(req: HttpRequest) {
       calls.push({ fn: 'request', args: [req] });

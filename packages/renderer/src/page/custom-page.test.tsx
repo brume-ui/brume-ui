@@ -1,5 +1,5 @@
 import type { CustomPage, EmbeddedList, PageNode } from '@brume-ui/brume-schema';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -353,12 +353,64 @@ describe('embedded Grid', () => {
     expect(adapter.currentUrl()).toBe('/p?page=3&q=ada#tabs=first');
     await userEvent.click(screen.getByRole('tab', { name: 'Second' }));
     expect(adapter.currentUrl()).toBe('/p?page=3&q=ada#tabs=second');
+    // Only the Grid's one page change was a visit; the tab switches were address changes.
+    expect(adapter.calls.filter((c) => c.fn === 'visit')).toHaveLength(1);
+    expect(adapter.calls.filter((c) => c.fn === 'replaceUrl')).toHaveLength(2);
+    // Filtering after a tab switch still carries the hash.
+    await userEvent.click(screen.getByRole('link', { name: '第 4 頁' }));
+    expect(adapter.currentUrl()).toBe('/p?page=4&q=ada#tabs=second');
     // Reload: a fresh render at the same URL selects the same tab.
     const reloaded = renderWithBrume(view(initial), { url: adapter.currentUrl() });
     expect(
       screen.getAllByRole('tab', { name: 'Second' }).at(-1)?.getAttribute('aria-selected'),
     ).toBe('true');
     reloaded.unmount();
+  });
+
+  it('another page with the same tabs key and no hash starts on its first tab', async () => {
+    probe.mounts = [];
+    const tabsOf = (label: string): PageNode => ({
+      type: 'tabs',
+      key: 'tabs',
+      tabs: [
+        { key: 'first', label: 'First', children: [probeNode(`${label}-first`)] },
+        { key: 'second', label: 'Second', children: [probeNode(`${label}-second`)] },
+      ],
+    });
+    const { adapter, rerender } = renderWithBrume(<CustomPageView page={page([tabsOf('a')])} />, {
+      url: '/a#tabs=second',
+      registry,
+    });
+    expect(probe.mounts).toEqual(['a-second']);
+    act(() => adapter.visit('/b'));
+    rerender(<CustomPageView page={page([tabsOf('b')])} />);
+    expect(screen.getByRole('tab', { name: 'First' }).getAttribute('aria-selected')).toBe('true');
+    expect(probe.mounts).toEqual(['a-second', 'b-first']);
+  });
+
+  it('a same-path refresh keeps the selected tab and does not remount its children', async () => {
+    probe.mounts = [];
+    probe.unmounts = [];
+    const body = [
+      {
+        type: 'tabs',
+        key: 'tabs',
+        tabs: [
+          { key: 'first', label: 'First', children: [probeNode('f')] },
+          { key: 'second', label: 'Second', children: [probeNode('s')] },
+        ],
+      } as PageNode,
+    ];
+    const { adapter, rerender } = renderWithBrume(<CustomPageView page={page(body)} />, {
+      url: '/p#tabs=second',
+      registry,
+    });
+    await userEvent.click(screen.getByRole('tab', { name: 'First' }));
+    act(() => adapter.visit('/p?q=2#tabs=first'));
+    rerender(<CustomPageView page={{ ...page(body), title: 'Dash 2' }} />);
+    expect(screen.getByRole('tab', { name: 'First' }).getAttribute('aria-selected')).toBe('true');
+    expect(probe.mounts).toEqual(['s', 'f']);
+    expect(probe.unmounts).toEqual([]);
   });
 
   it('sorting keeps the hash', async () => {

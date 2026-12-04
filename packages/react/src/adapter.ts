@@ -27,6 +27,11 @@ export interface BrumeAdapter {
   ): void;
   currentUrl(): string;
   /**
+   * Change the address (path, query and hash) without a request or a history entry. Optional: the
+   * renderer falls back to `history.replaceState` when an adapter does not provide it.
+   */
+  replaceUrl?(url: string): void;
+  /**
    * Registers a check called before the user leaves the page, with `{ url }` for a navigation (a
    * `visit`, including link clicks) and `{ unload: true }` when the tab is closing or reloading;
    * returning `false` cancels it (for an unload, the browser shows its own confirm). Only real page

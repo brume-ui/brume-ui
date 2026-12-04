@@ -125,6 +125,8 @@ const adapter = useMemo(
 );
 ```
 
+`adapter.replaceUrl(url)`（選用）：只改網址、不發請求、不新增歷史紀錄。自訂頁面的分頁切換（`#分頁組=分頁`）用它；沒有提供時 renderer 退回 `history.replaceState`。內建三種 adapter 都已實作；`createFetchAdapter` 有給 `navigate` 時以 `replace: true` 呼叫它。
+
 ### 已知限制
 
 - 上一頁／下一頁無法取消，所以表單「有未儲存的變更」的確認不會在這時出現；站內連結和關閉分頁仍會確認。

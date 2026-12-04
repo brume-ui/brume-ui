@@ -10,6 +10,13 @@ describe('createMemoryAdapter', () => {
     expect(a.calls).toEqual([{ fn: 'visit', args: ['/users?page=2', { replace: true }] }]);
   });
 
+  it('replaceUrl changes the url without a visit', () => {
+    const a = createMemoryAdapter('/p?q=1');
+    a.replaceUrl?.('/p?q=1#tabs=b');
+    expect(a.currentUrl()).toBe('/p?q=1#tabs=b');
+    expect(a.calls.map((c) => c.fn)).toEqual(['replaceUrl']);
+  });
+
   it('records reload and submit', () => {
     const a = createMemoryAdapter();
     a.reload({ only: ['rows'] });

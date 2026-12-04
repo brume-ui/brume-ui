@@ -61,13 +61,27 @@ describe('useTabHash', () => {
     act(() => result.current[1]('second'));
     expect(adapter.currentUrl()).toBe('/p?q=1#other=o&tabs=second');
     expect(result.current[0]).toBe('second');
-    const visit = adapter.calls.find((c) => c.fn === 'visit');
-    expect(visit?.args[1]).toMatchObject({ preserveScroll: true, preserveState: true });
+    // An address change only: no visit (no request), one replaceUrl.
+    expect(adapter.calls.map((c) => c.fn)).toEqual(['replaceUrl']);
     // Back / forward: the URL changes elsewhere, then the browser says so.
-    act(() => adapter.visit('/p?q=1#other=o&tabs=first'));
+    act(() => adapter.replaceUrl?.('/p?q=1#other=o&tabs=first'));
     act(() => {
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
     expect(result.current[0]).toBe('first');
+  });
+
+  it('falls back to history.replaceState when the adapter has no replaceUrl', () => {
+    window.history.replaceState({ k: 1 }, '', '/p?q=1');
+    const memory = createMemoryAdapter('/p?q=1');
+    const adapter = { ...memory, replaceUrl: undefined };
+    const wrapper = wrapperFor(adapter);
+    const before = window.history.length;
+    const { result } = renderHook(() => useTabHash('tabs', ['a', 'b']), { wrapper });
+    act(() => result.current[1]('b'));
+    expect(window.location.search + window.location.hash).toBe('?q=1#tabs=b');
+    expect(window.history.length).toBe(before);
+    expect(window.history.state).toEqual({ k: 1 });
+    window.history.replaceState(null, '', '/');
   });
 });

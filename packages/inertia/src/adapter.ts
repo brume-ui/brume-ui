@@ -51,6 +51,8 @@ export function createInertiaAdapter(): BrumeAdapter {
       };
     },
     request: (req) => fetchJson(req),
+    // A client-side visit: Inertia keeps its own page.url in step, sends no request, and replaces.
+    replaceUrl: (url) => router.replace({ url, preserveScroll: true, preserveState: true }),
     currentUrl,
   };
 }
