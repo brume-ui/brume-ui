@@ -4,6 +4,7 @@ import {
   type ComponentType,
   Fragment,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEventHandler,
   type ReactElement,
   type ReactNode,
@@ -11,9 +12,12 @@ import {
   useRef,
 } from 'react';
 import { cn } from '../cn';
+import { isSafeHref } from '../http';
+import { isPlainClick } from '../layout/menu-utils';
 import { MENU_CONTENT, MENU_ITEM } from '../layout/navbar-menus';
 import { HighlightIndicator, useHighlightIndicator } from '../motion/highlight';
 import { IconButton } from './icon-button';
+import { isCrossOrigin } from './link';
 
 export interface MenuAction {
   key: string;
@@ -25,6 +29,14 @@ export interface MenuAction {
   disabled?: boolean;
   /** A hairline above this item (a divider between groups), unless it is first. */
   separatorBefore?: boolean;
+  /**
+   * Makes the item a real link (open in a new tab works). A plain click on a same-origin link calls
+   * `onSelect` (the caller visits it in-app); `newTab`, another origin or a modified click is left to
+   * the browser and does not call it. An unsafe URL (`isSafeHref`) leaves a disabled, non-link item.
+   */
+  href?: string;
+  /** With `href`: opens in a new tab (`target="_blank"`, noopener). */
+  newTab?: boolean;
   onSelect(): void;
 }
 
@@ -106,6 +118,7 @@ type ContentPart = ComponentType<{
 export interface MenuParts {
   Content: ContentPart;
   Item: ComponentType<{
+    asChild?: boolean;
     disabled?: boolean;
     onSelect?(event: Event): void;
     className?: string;
@@ -121,18 +134,11 @@ export interface MenuParts {
 function MenuItem({ item, parts }: { item: MenuAction; parts: MenuParts }) {
   const { Item } = parts;
   const Icon = item.icon;
-  return (
-    <Item
-      data-menu-key={item.key}
-      disabled={item.disabled}
-      aria-keyshortcuts={keyShortcuts(item.shortcut)}
-      onSelect={() => item.onSelect()}
-      className={cn(
-        MENU_ITEM,
-        'br:pl-3 br:data-[disabled]:opacity-50',
-        item.tone === 'danger' && 'br:text-danger',
-      )}
-    >
+  // The click being handled on a link item. Radix skips its select when the click is already
+  // prevented, so the in-app case prevents it only once Radix has reported the select.
+  const click = useRef<MouseEvent<HTMLAnchorElement> | null>(null);
+  const content = (
+    <>
       {Icon ? <Icon aria-hidden="true" className="br:size-4 br:shrink-0" /> : null}
       <span className="br:min-w-0 br:flex-1 br:truncate">{item.label}</span>
       {item.shortcut ? (
@@ -141,6 +147,51 @@ function MenuItem({ item, parts }: { item: MenuAction; parts: MenuParts }) {
           <kbd className="br:font-sans">{formatShortcut(item.shortcut)}</kbd>
         </span>
       ) : null}
+    </>
+  );
+  const className = cn(
+    MENU_ITEM,
+    'br:pl-3 br:data-[disabled]:opacity-50',
+    item.tone === 'danger' && 'br:text-danger',
+  );
+  const unsafe = item.href !== undefined && !isSafeHref(item.href);
+  if (item.href !== undefined && !unsafe && !item.disabled) {
+    const href = item.href;
+    return (
+      <Item
+        asChild
+        data-menu-key={item.key}
+        aria-keyshortcuts={keyShortcuts(item.shortcut)}
+        onSelect={() => {
+          const event = click.current;
+          click.current = null;
+          if (!event || item.newTab === true || isCrossOrigin(href) || !isPlainClick(event)) return;
+          event.preventDefault();
+          item.onSelect();
+        }}
+        className={className}
+      >
+        <a
+          href={href}
+          {...(item.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+          onClick={(event) => {
+            click.current = event;
+          }}
+        >
+          {content}
+        </a>
+      </Item>
+    );
+  }
+  return (
+    <Item
+      data-menu-key={item.key}
+      disabled={item.disabled || unsafe}
+      aria-keyshortcuts={keyShortcuts(item.shortcut)}
+      onSelect={() => item.onSelect()}
+      className={className}
+    >
+      {content}
     </Item>
   );
 }

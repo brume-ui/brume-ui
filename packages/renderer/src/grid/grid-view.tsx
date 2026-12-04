@@ -26,6 +26,7 @@ import { ReorderDialogButton } from './ordering/reorder-dialog-button';
 import { TreeToolbarButtons, TreeView, useTreeCollapse } from './ordering/tree-view';
 import { useReorder } from './ordering/use-reorder';
 import { ExportMenu, GridToolbar, ToolActions } from './toolbar';
+import { useRowToolHost } from './tools/dialog-host';
 import { ToolbarTools } from './tools/toolbar-tools';
 import { GRID_VISIT, hrefForPage, useGridNavigation, withLiveHash } from './use-grid-navigation';
 
@@ -138,6 +139,10 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
     setRunningActions(new Set(running.current));
   }, []);
 
+  // The Grid's root, where the row-tool host finds the table to focus when a row is gone.
+  const root = useRef<HTMLDivElement>(null);
+  const { openRowTool, registerRowActions, dialog: toolDialog } = useRowToolHost(page.rows, root);
+
   const grid = useMemo<GridContextValue>(
     () => ({
       page,
@@ -156,6 +161,8 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
       runningActions,
       startAction,
       endAction,
+      openRowTool,
+      registerRowActions,
     }),
     [
       page,
@@ -173,6 +180,8 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
       runningActions,
       startAction,
       endAction,
+      openRowTool,
+      registerRowActions,
     ],
   );
 
@@ -183,7 +192,7 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
 
   return (
     <GridContext.Provider value={grid}>
-      <div className="br:flex br:flex-col br:gap-4">
+      <div ref={root} className="br:flex br:flex-col br:gap-4">
         {embedded ? null : <PageHeader title={page.title} description={page.description} />}
         <BatchBar />
         <GridToolbar
@@ -231,6 +240,7 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
             onDone={finishActionForm}
           />
         ) : null}
+        {toolDialog}
       </div>
     </GridContext.Provider>
   );

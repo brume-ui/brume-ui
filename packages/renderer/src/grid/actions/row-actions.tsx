@@ -7,13 +7,15 @@ import {
   type MenuAction,
   RowContextMenu,
   resolveIcon,
+  Tooltip,
   useBrume,
 } from '@brume-ui/brume-react';
-import type { ActionDef, GridRow, ListColumn, ListPage } from '@brume-ui/brume-schema';
+import type { ActionDef, GridRow, ListColumn, ListPage, RowToolDef } from '@brume-ui/brume-schema';
 import { Pencil } from 'lucide-react';
-import type { MouseEvent, ReactElement, ReactNode } from 'react';
+import { Fragment, type MouseEvent, type ReactElement, type ReactNode, useCallback } from 'react';
 import { formatCell, GridCell } from '../displays';
 import { useGrid } from '../grid-context';
+import { allowedRowActions, hasRowTools, rowEntries } from '../tools/row-tools';
 import { useActionRunner } from './run-action';
 
 /** At most this many exposed actions show as buttons on the row (row-actions mockup B). */
@@ -26,17 +28,18 @@ export interface RowMenuHandlers {
   run?(def: ActionDef): void;
   /** Whether that action is already running on this row (its item is disabled meanwhile). */
   isRunning?(def: ActionDef): boolean;
+  /** Follows a link tool in-app (a plain click on its menu link). */
+  visit?(url: string): void;
+  /** Opens a dialog tool with this row's URL; without it dialog tools are left out. */
+  openTool?(def: RowToolDef, url: string): void;
 }
 
-/** The row actions this row allows (`_meta.actions` narrows them; omitted means all). */
-export function allowedRowActions(page: ListPage, row: GridRow): ActionDef[] {
-  const allowed = row._meta?.actions;
-  return allowed ? page.actions.row.filter((a) => allowed.includes(a.key)) : page.actions.row;
-}
+export { allowedRowActions };
 
 /**
  * The row's full menu, shared by the ⋯ button and the right-click menu: 「編輯」 (E) first, then
- * the allowed row actions. ActionMenu puts danger items last.
+ * the allowed row actions and the row's tools (in `rowOrder`, else actions then tools). Link tools
+ * are real links. ActionMenu puts danger items last.
  */
 export function rowMenuItems(
   page: ListPage,
@@ -45,7 +48,7 @@ export function rowMenuItems(
   t: (key: 'grid.edit') => string,
 ): MenuAction[] {
   const items: MenuAction[] = [];
-  const { edit, run, isRunning } = handlers;
+  const { edit, run, isRunning, visit, openTool } = handlers;
   if (edit) {
     items.push({
       key: '__edit',
@@ -55,17 +58,32 @@ export function rowMenuItems(
       onSelect: edit,
     });
   }
-  if (run) {
-    for (const def of allowedRowActions(page, row)) {
+  for (const entry of rowEntries(page, row, Boolean(run))) {
+    const icon = entry.def.icon ? resolveIcon(entry.def.icon) : undefined;
+    if (entry.type === 'action') {
+      const action = entry.def;
+      items.push({
+        key: action.key,
+        label: action.label,
+        icon,
+        shortcut: action.shortcut,
+        tone: action.tone,
+        disabled: isRunning?.(action) || undefined,
+        onSelect: () => run?.(action),
+      });
+    } else if (entry.def.kind === 'link') {
+      const { def, url } = entry;
       items.push({
         key: def.key,
         label: def.label,
-        icon: def.icon ? resolveIcon(def.icon) : undefined,
-        shortcut: def.shortcut,
-        tone: def.tone,
-        disabled: isRunning?.(def) || undefined,
-        onSelect: () => run(def),
+        icon,
+        href: url,
+        newTab: def.newTab,
+        onSelect: () => visit?.(url),
       });
+    } else if (openTool) {
+      const { def, url } = entry;
+      items.push({ key: def.key, label: def.label, icon, onSelect: () => openTool(def, url) });
     }
   }
   return items;
@@ -90,12 +108,14 @@ export function rowLabel(page: ListPage, row: GridRow): string {
 
 /** Whether the grid needs a row-actions column at all. */
 export function hasRowActions(page: ListPage, canEdit: boolean): boolean {
-  return canEdit || (page.actions.row.length > 0 && Boolean(page.endpoints?.action));
+  return (
+    canEdit || (page.actions.row.length > 0 && Boolean(page.endpoints?.action)) || hasRowTools(page)
+  );
 }
 
 function useRowMenu(row: GridRow) {
-  const { page } = useGrid();
-  const { t } = useBrume();
+  const { page, openRowTool } = useGrid();
+  const { adapter, t } = useBrume();
   const edit = useEditHandler(row);
   const runner = useActionRunner();
   const { run, isRunning } = runner;
@@ -106,37 +126,72 @@ function useRowMenu(row: GridRow) {
       edit,
       run: run ? (def) => void run(def, 'row', [row.id]) : undefined,
       isRunning: (def) => isRunning(def, 'row', [row.id]),
+      visit: (url) => adapter.visit(url),
+      openTool: openRowTool ? (def, url) => openRowTool(def, row, url) : undefined,
     },
     t,
   );
   return { items, runner };
 }
 
-/** The last cell of a row: up to two exposed actions as pill buttons, then the ⋯ menu. */
+/** The last cell of a row: up to two exposed actions or tools as pill buttons, then the ⋯ menu. */
 export function RowActions({ row }: { row: GridRow }) {
-  const { page } = useGrid();
+  const { page, openRowTool, registerRowActions } = useGrid();
   const { t } = useBrume();
   const { items, runner } = useRowMenu(row);
   const { run, isRunning } = runner;
+  const rowId = String(row.id);
+  const cellRef = useCallback(
+    (element: HTMLDivElement | null) =>
+      element && registerRowActions ? registerRowActions(rowId, element) : undefined,
+    [registerRowActions, rowId],
+  );
   if (items.length === 0) return null;
-  const exposed = run
-    ? allowedRowActions(page, row)
-        .filter((a) => a.exposed)
-        .slice(0, MAX_EXPOSED)
-    : [];
+  const exposed = rowEntries(page, row, Boolean(run))
+    .filter((entry) => entry.def.exposed)
+    .slice(0, MAX_EXPOSED);
   return (
-    <div className="br:inline-flex br:items-center br:justify-end br:gap-1.5">
-      {exposed.map((def) => (
-        <Button
-          key={def.key}
-          variant="outline"
-          size="sm"
-          loading={isRunning(def, 'row', [row.id])}
-          onClick={() => void run?.(def, 'row', [row.id])}
-        >
-          {def.label}
-        </Button>
-      ))}
+    <div ref={cellRef} className="br:inline-flex br:items-center br:justify-end br:gap-1.5">
+      {exposed.map((entry) => {
+        if (entry.type === 'action') {
+          const def = entry.def;
+          return (
+            <Button
+              key={def.key}
+              variant="outline"
+              size="sm"
+              loading={isRunning(def, 'row', [row.id])}
+              onClick={() => void run?.(def, 'row', [row.id])}
+            >
+              {def.label}
+            </Button>
+          );
+        }
+        const { def, url } = entry;
+        const icon = def.icon ? resolveIcon(def.icon) : undefined;
+        const button =
+          def.kind === 'link' ? (
+            <Link href={url} variant="button" size="sm" external={def.newTab} iconStart={icon}>
+              {def.label}
+            </Link>
+          ) : openRowTool ? (
+            <Button
+              variant="outline"
+              size="sm"
+              iconStart={icon}
+              aria-haspopup="dialog"
+              onClick={(event) => openRowTool(def, row, url, event.currentTarget)}
+            >
+              {def.label}
+            </Button>
+          ) : null;
+        if (!button) return null;
+        return (
+          <Fragment key={def.key}>
+            {def.tooltip ? <Tooltip text={def.tooltip}>{button}</Tooltip> : button}
+          </Fragment>
+        );
+      })}
       <ActionMenu items={items} label={t('menu.moreActions', { name: rowLabel(page, row) })} />
     </div>
   );

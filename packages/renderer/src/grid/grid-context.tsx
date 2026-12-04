@@ -1,4 +1,10 @@
-import type { ActionDef, ActionRequest, GridRow, ListPage } from '@brume-ui/brume-schema';
+import type {
+  ActionDef,
+  ActionRequest,
+  GridRow,
+  ListPage,
+  RowToolDef,
+} from '@brume-ui/brume-schema';
 import { createContext, useContext } from 'react';
 import type { RowSaveResult, RowSaveTicket } from './editing/row-saves';
 
@@ -39,6 +45,13 @@ export interface GridContextValue {
   /** Marks `key` as running; false when it already is (the caller must not send it again). */
   startAction(key: string): boolean;
   endAction(key: string): void;
+  /**
+   * Opens a row tool's dialog (lazy modal, dialog form, dialog table) in the grid's one dialog
+   * host; `opener` (an exposed button) gets focus back on close, else the row's ⋯ button.
+   */
+  openRowTool?(def: RowToolDef, row: GridRow, url: string, opener?: HTMLElement | null): void;
+  /** Records a row's actions cell, so the host can find that row's ⋯ button; returns its removal. */
+  registerRowActions?(rowId: string, element: HTMLElement): () => void;
 }
 
 export const GridContext = createContext<GridContextValue | null>(null);

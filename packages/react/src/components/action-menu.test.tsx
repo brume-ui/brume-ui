@@ -248,3 +248,77 @@ it('does not select on Escape or outside dismissal, and consumes selection once 
   await screen.findByText('Action completed');
   expect(selected).toHaveBeenCalledTimes(1);
 });
+
+describe('ActionMenu link items', () => {
+  const linkItems = (onSelect: () => void): MenuAction[] => [
+    { key: 'view', label: '查看訂單', href: '/admin/orders/1', onSelect },
+    {
+      key: 'ship',
+      label: '物流追蹤',
+      href: 'https://track.example.com/1',
+      newTab: true,
+      onSelect,
+    },
+    { key: 'bad', label: '壞連結', href: 'javascript:alert(1)', onSelect },
+  ];
+
+  it('renders a real link; newTab opens natively with noopener', async () => {
+    const user = userEvent.setup();
+    render(<ActionMenu label="更多操作" items={linkItems(vi.fn())} />);
+    await user.click(screen.getByRole('button', { name: '更多操作' }));
+    const view = await screen.findByRole('menuitem', { name: '查看訂單' });
+    expect(view.tagName).toBe('A');
+    expect(view.getAttribute('href')).toBe('/admin/orders/1');
+    expect(view.getAttribute('target')).toBeNull();
+    const ship = screen.getByRole('menuitem', { name: '物流追蹤' });
+    expect(ship.getAttribute('target')).toBe('_blank');
+    expect(ship.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('an unsafe href is a disabled item, never a link', async () => {
+    const user = userEvent.setup();
+    render(<ActionMenu label="更多操作" items={linkItems(vi.fn())} />);
+    await user.click(screen.getByRole('button', { name: '更多操作' }));
+    const bad = await screen.findByRole('menuitem', { name: '壞連結' });
+    expect(bad.tagName).not.toBe('A');
+    expect(bad.getAttribute('aria-disabled')).toBe('true');
+    expect(document.querySelector('a[href^="javascript"]')).toBeNull();
+  });
+
+  it('a plain click is handed to onSelect (in-app visit) instead of loading the page', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<ActionMenu label="更多操作" items={linkItems(onSelect).slice(0, 1)} />);
+    await user.click(screen.getByRole('button', { name: '更多操作' }));
+    const view = await screen.findByRole('menuitem', { name: '查看訂單' });
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    fireEvent(view, click);
+    expect(click.defaultPrevented).toBe(true);
+    await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+  });
+
+  it('a newTab or modified click is left to the browser and does not call onSelect', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<ActionMenu label="更多操作" items={linkItems(onSelect)} />);
+    await user.click(screen.getByRole('button', { name: '更多操作' }));
+    const ship = await screen.findByRole('menuitem', { name: '物流追蹤' });
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    fireEvent(ship, click);
+    expect(click.defaultPrevented).toBe(false);
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: '更多操作' }));
+    const view = await screen.findByRole('menuitem', { name: '查看訂單' });
+    const ctrl = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      ctrlKey: true,
+    });
+    fireEvent(view, ctrl);
+    expect(ctrl.defaultPrevented).toBe(false);
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+});
