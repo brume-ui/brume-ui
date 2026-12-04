@@ -370,6 +370,78 @@ describe('DataTable', () => {
   });
 });
 
+/** innerHTML with React's generated ids (their counter depends on test order) blanked out. */
+const stableHtml = (el: Element) =>
+  el.innerHTML.replace(
+    /_r_[0-9a-z]+_|«[^»]*»|:r[0-9a-z]+:|DndDescribedBy-\d+|DndLiveRegion-\d+/g,
+    'ID',
+  );
+
+describe('DataTable without fixed columns or column groups', () => {
+  // Recorded before fixed columns and column groups existed: a table that uses neither must keep
+  // exactly this DOM (classes, attributes and structure).
+  const rows: Row[] = [
+    { id: 'a', name: '甲', count: 1 },
+    { id: 'b', name: '乙', count: 2 },
+  ];
+  const richColumns: DataColumn<Row>[] = [
+    {
+      key: 'name',
+      header: '名稱',
+      width: '12rem',
+      sort: { direction: 'asc', onToggle: () => {} },
+      headerAccessory: <button type="button">篩選</button>,
+    },
+    { key: 'count', header: '數量', numeric: true },
+    { key: 'note', header: '備註', hidden: true },
+  ];
+  const ui = (extra: Partial<DataTableProps<Row>> = {}) => (
+    <DataTable<Row>
+      columns={richColumns}
+      rows={rows}
+      getRowId={(r) => r.id}
+      empty={empty}
+      caption="項目清單"
+      selection={{ selected: new Set(['b']), onChange: () => {}, rowLabel: (r) => r.name }}
+      rowActions={(r) => <button type="button">操作{r.name}</button>}
+      rowExpansion={(r) => (r.id === 'a' ? <p>甲的明細</p> : null)}
+      {...extra}
+    />
+  );
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps its DOM when loaded', () => {
+    const { container } = render(ui());
+    expect(stableHtml(container)).toMatchSnapshot();
+  });
+
+  it('keeps its DOM when loading', () => {
+    const { container } = render(ui({ loading: true }));
+    expect(stableHtml(container)).toMatchSnapshot();
+  });
+
+  it('keeps its DOM with drag reorder', () => {
+    const { container } = render(ui({ reorder: { enabled: true, onMove: () => {} } }));
+    expect(stableHtml(container.querySelector('table') as Element)).toMatchSnapshot();
+  });
+
+  it('keeps its DOM when it scrolls horizontally', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(600);
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    const { container } = render(ui());
+    expect(stableHtml(container)).toMatchSnapshot();
+    scrollWidth.mockRestore();
+    clientWidth.mockRestore();
+  });
+});
+
 describe('DataTable reorder', () => {
   const rows: Row[] = [
     { id: '1', name: '甲', count: 1 },
@@ -586,5 +658,460 @@ describe('DataTable reorder', () => {
     expect(names()).toEqual(['乙', '甲', '丙']);
     rerender(ui([rows[2] as Row, rows[0] as Row, rows[1] as Row]));
     expect(names()).toEqual(['丙', '甲', '乙']);
+  });
+});
+
+describe('DataTable fixed columns', () => {
+  interface Wide {
+    id: string;
+    a: string;
+    b: string;
+    c: string;
+    d: string;
+    e: string;
+  }
+  const wideRows: Wide[] = [
+    { id: '1', a: 'A1', b: 'B1', c: 'C1', d: 'D1', e: 'E1' },
+    { id: '2', a: 'A2', b: 'B2', c: 'C2', d: 'D2', e: 'E2' },
+  ];
+  // Header widths by label; the handle, checkbox and actions columns by their hidden label.
+  const WIDTHS: Record<string, number> = {
+    排序: 44,
+    全選這一頁: 44,
+    操作: 160,
+    甲: 100,
+    乙: 120,
+    丙: 150,
+    丁: 90,
+    戊: 80,
+  };
+  const wideColumns = (over: Partial<Record<string, Partial<DataColumn<Wide>>>> = {}) =>
+    (
+      [
+        { key: 'a', header: '甲', fixed: 'left' },
+        { key: 'b', header: '乙', fixed: 'left' },
+        { key: 'c', header: '丙' },
+        { key: 'd', header: '丁', fixed: 'right' },
+        { key: 'e', header: '戊', fixed: 'right' },
+      ] as DataColumn<Wide>[]
+    ).map((c) => ({ ...c, ...over[c.key] }));
+
+  let containerWidth = 1000;
+  let scrollWidth = 1000;
+  let scrollLeft = 0;
+  let wide = true;
+  const mediaListeners = new Set<() => void>();
+  const observers: Array<() => void> = [];
+  const originalRect = Element.prototype.getBoundingClientRect;
+
+  beforeEach(() => {
+    containerWidth = 1000;
+    scrollWidth = 1000;
+    scrollLeft = 0;
+    wide = true;
+    mediaListeners.clear();
+    observers.length = 0;
+    Element.prototype.getBoundingClientRect = function rect(this: Element) {
+      // A detached cell has no box.
+      const width = this.isConnected ? (WIDTHS[(this.textContent ?? '').trim()] ?? 0) : 0;
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        bottom: 40,
+        right: width,
+        width,
+        height: 40,
+      } as DOMRect;
+    };
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => containerWidth);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => scrollWidth);
+    vi.spyOn(HTMLElement.prototype, 'scrollLeft', 'get').mockImplementation(() => scrollLeft);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private cb: () => void) {
+          observers.push(() => this.cb());
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() {
+        return query === '(min-width: 640px)' ? wide : false;
+      },
+      media: query,
+      addEventListener: (_: string, fn: () => void) => mediaListeners.add(fn),
+      removeEventListener: (_: string, fn: () => void) => mediaListeners.delete(fn),
+    }));
+  });
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = originalRect;
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  const resize = () =>
+    act(() => {
+      for (const fn of observers) fn();
+    });
+
+  const mount = (props: Partial<DataTableProps<Wide>> = {}) =>
+    render(
+      <DataTable<Wide>
+        columns={wideColumns()}
+        rows={wideRows}
+        getRowId={(r) => r.id}
+        empty={empty}
+        rowActions={() => <button type="button">更多</button>}
+        {...props}
+      />,
+    );
+  const th = (name: string) => screen.getByRole('columnheader', { name }) as HTMLElement;
+  const td = (text: string) => screen.getByRole('cell', { name: text }) as HTMLElement;
+  const isSticky = (el: HTMLElement) => el.className.split(/\s+/).includes('br:sticky');
+
+  it('sticks left-fixed columns after the handle and checkbox, with cumulative offsets', () => {
+    const { container } = mount({
+      reorder: { enabled: true, onMove: () => {} },
+      selection: { selected: new Set(), onChange: () => {}, rowLabel: (r) => r.a },
+    });
+    const [handleTh, selectTh] = Array.from(
+      container.querySelectorAll('thead th'),
+    ) as HTMLElement[];
+    expect(isSticky(handleTh as HTMLElement)).toBe(true);
+    expect(handleTh?.style.left).toBe('0px');
+    expect(selectTh?.style.left).toBe('44px');
+    expect(isSticky(th('甲'))).toBe(true);
+    expect(th('甲').style.left).toBe('88px');
+    expect(th('乙').style.left).toBe('188px');
+    expect(td('A1').style.left).toBe('88px');
+    expect(td('B2').style.left).toBe('188px');
+    const firstRow = container.querySelectorAll('tbody tr')[0] as HTMLElement;
+    const [handleTd, selectTd] = Array.from(firstRow.querySelectorAll('td')) as HTMLElement[];
+    expect(handleTd?.style.left).toBe('0px');
+    expect(selectTd?.style.left).toBe('44px');
+    expect(isSticky(th('丙'))).toBe(false);
+    expect(td('C1').style.left).toBe('');
+  });
+
+  it('sticks right-fixed columns before the actions column, with cumulative offsets', () => {
+    mount();
+    expect(th('戊').style.right).toBe('160px');
+    expect(th('丁').style.right).toBe('240px');
+    expect(td('E1').style.right).toBe('160px');
+    expect(td('D2').style.right).toBe('240px');
+    expect(isSticky(td('D1'))).toBe(true);
+  });
+
+  it('starts right offsets at 0 without an actions column', () => {
+    mount({ rowActions: undefined });
+    expect(td('E1').style.right).toBe('0px');
+    expect(td('D1').style.right).toBe('80px');
+  });
+
+  it('gives sticky cells an opaque surface in every row state', () => {
+    mount({ selection: { selected: new Set(['1']), onChange: () => {}, rowLabel: (r) => r.a } });
+    for (const cell of [td('A1'), td('E1')]) {
+      expect(cell.className).toContain('br:bg-surface');
+      expect(cell.className).toContain('br:group-hover/row:bg-(--br-row-hover)');
+      expect(cell.className).toContain('br:group-aria-selected/row:bg-surface-selected');
+    }
+    // The header cells take the surface behind the table, like the actions header.
+    expect(th('甲').className).toContain(
+      'br:bg-[var(--br-table-header-bg,var(--br-surface-canvas))]',
+    );
+  });
+
+  it('recomputes offsets when a fixed column is hidden; its neighbour does not become fixed', () => {
+    const { rerender } = mount();
+    const hiddenA = (
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <DataTable<Wide>
+          columns={wideColumns({ a: { hidden: true }, e: { hidden: true } })}
+          rows={wideRows}
+          getRowId={(r) => r.id}
+          empty={empty}
+          rowActions={() => null}
+        />
+      </BrumeProvider>
+    );
+    rerender(hiddenA);
+    expect(th('乙').style.left).toBe('0px');
+    expect(td('B1').style.left).toBe('0px');
+    expect(th('丁').style.right).toBe('160px');
+    expect(isSticky(th('丙'))).toBe(false);
+    expect(td('C1').style.left).toBe('');
+    expect(td('C1').style.right).toBe('');
+  });
+
+  it('re-measures when the header switches to two rows and remounts its cells', () => {
+    const groupOf = [{ label: '中組', keys: ['c'] }];
+    const ui = (hidden: boolean) => (
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <DataTable<Wide>
+          columns={wideColumns({ c: { hidden } })}
+          columnGroups={groupOf}
+          rows={wideRows}
+          getRowId={(r) => r.id}
+          empty={empty}
+        />
+      </BrumeProvider>
+    );
+    const { rerender, container } = rtlRender(ui(true));
+    expect(th('乙').style.left).toBe('100px');
+    rerender(ui(false));
+    expect(container.querySelectorAll('thead tr')).toHaveLength(2);
+    // A later resize reads the new cells, not the detached ones.
+    resize();
+    expect(th('乙').style.left).toBe('100px');
+    expect(td('E1').style.right).toBe('0px');
+    expect(td('D1').style.right).toBe('80px');
+  });
+
+  it('turns sticky data columns off below 640px and back on when widened', () => {
+    wide = false;
+    mount();
+    expect(isSticky(th('甲'))).toBe(false);
+    expect(td('A1').style.left).toBe('');
+    expect(isSticky(td('E1'))).toBe(false);
+    // The actions column keeps today's behaviour.
+    expect(isSticky(th('操作'))).toBe(true);
+    wide = true;
+    act(() => {
+      for (const fn of mediaListeners) fn();
+    });
+    expect(isSticky(th('甲'))).toBe(true);
+    expect(td('E1').style.right).toBe('160px');
+  });
+
+  it('turns sticky data columns off while they are wider than half the visible width', () => {
+    // 甲 100 + 乙 120 + 丁 90 + 戊 80 = 390 > 700 / 2
+    containerWidth = 700;
+    mount();
+    expect(isSticky(th('甲'))).toBe(false);
+    expect(isSticky(td('D1'))).toBe(false);
+    containerWidth = 800;
+    resize();
+    expect(isSticky(th('甲'))).toBe(true);
+    expect(td('D1').style.right).toBe('240px');
+  });
+
+  it('shows no hairline or fade on fixed edges when nothing overflows', () => {
+    mount();
+    expect(td('B1').className).not.toContain('12px_0_4px_-6px');
+    expect(td('D1').className).not.toContain('-12px_0_4px_-6px');
+    expect(td('B1').hasAttribute('data-more-before')).toBe(false);
+    expect(td('D1').hasAttribute('data-more-columns')).toBe(false);
+  });
+
+  it('sticks a fixed group header where its columns stick', () => {
+    scrollWidth = 1400;
+    mount({
+      columnGroups: [
+        { label: '左組', keys: ['a', 'b'] },
+        { label: '右組', keys: ['d', 'e'] },
+      ],
+    });
+    resize();
+    const leftGroup = screen.getByRole('columnheader', { name: '左組' });
+    expect(isSticky(leftGroup)).toBe(true);
+    expect(leftGroup.style.left).toBe('0px');
+    // Its far edge is the left-fixed edge: it fades like the column under it.
+    expect(leftGroup.className).toContain('br:shadow-[12px_0_4px_-6px');
+    const rightGroup = screen.getByRole('columnheader', { name: '右組' });
+    expect(rightGroup.style.right).toBe('160px');
+    expect(rightGroup.className).toContain('br:shadow-[-12px_0_4px_-6px');
+    expect(th('甲').style.left).toBe('0px');
+    expect(th('乙').style.left).toBe('100px');
+    expect(isSticky(th('丙'))).toBe(false);
+  });
+
+  it('puts the hairline and fade on the innermost fixed edges when the table overflows', () => {
+    scrollWidth = 1400;
+    scrollLeft = 100;
+    const { container } = mount();
+    resize();
+    // Left: the last left-fixed column fades and draws its hairline on the right edge.
+    expect(td('B1').className).toContain('12px_0_4px_-6px_var(--br-surface)');
+    expect(td('B1').hasAttribute('data-more-before')).toBe(true);
+    expect(td('A1').className).not.toContain('12px_0_4px_-6px');
+    // Right: the hairline moves from the actions column to the leftmost right-fixed column.
+    expect(td('D1').className).toContain('-12px_0_4px_-6px_var(--br-surface)');
+    expect(td('D1').hasAttribute('data-more-columns')).toBe(true);
+    expect(td('E1').className).not.toContain('-12px_0_4px_-6px');
+    const actions = container.querySelector('tbody tr td:last-child') as HTMLElement;
+    expect(actions.className).not.toContain('-12px_0_4px_-6px');
+    expect(actions.hasAttribute('data-more-columns')).toBe(false);
+    expect(th('丁').className).toContain('-12px_0_4px_-6px');
+    expect(th('乙').className).toContain('12px_0_4px_-6px');
+    // Scrolled back to the start: nothing waits on the left.
+    scrollLeft = 0;
+    fireEvent.scroll(screen.getByRole('region'));
+    expect(td('B1').hasAttribute('data-more-before')).toBe(false);
+  });
+});
+
+describe('DataTable column groups', () => {
+  interface Order {
+    id: string;
+    no: string;
+    subtotal: number;
+    discount: number;
+    total: number;
+    name: string;
+    phone: string;
+  }
+  const orders: Order[] = [
+    { id: '1', no: 'A-1', subtotal: 100, discount: 10, total: 90, name: '王小明', phone: '0912' },
+  ];
+  const orderColumns = (hidden: string[] = []): DataColumn<Order>[] =>
+    [
+      { key: 'no', header: '編號' },
+      {
+        key: 'subtotal',
+        header: '小計',
+        numeric: true,
+        sort: { direction: null, onToggle: () => {} },
+        headerAccessory: <button type="button">篩選小計</button>,
+      },
+      { key: 'discount', header: '折扣', numeric: true },
+      { key: 'total', header: '總計', numeric: true },
+      { key: 'name', header: '姓名' },
+      { key: 'phone', header: '電話' },
+    ].map((c) => ({ ...c, hidden: hidden.includes(c.key) }));
+  const groups = [
+    { label: '金額', keys: ['subtotal', 'discount', 'total'] },
+    { label: '收件人', keys: ['name', 'phone'] },
+  ];
+  const ui = (props: Partial<DataTableProps<Order>> = {}) => (
+    <DataTable<Order>
+      columns={orderColumns()}
+      rows={orders}
+      getRowId={(r) => r.id}
+      empty={empty}
+      columnGroups={groups}
+      {...props}
+    />
+  );
+  const headRows = (c: HTMLElement) => Array.from(c.querySelectorAll('thead tr')) as HTMLElement[];
+
+  it('renders two header rows: group headers span their visible members', () => {
+    const { container } = render(ui({ rowActions: () => null }));
+    const [top, bottom] = headRows(container);
+    expect(headRows(container)).toHaveLength(2);
+    const money = screen.getByRole('columnheader', { name: '金額' });
+    expect(money.getAttribute('scope')).toBe('colgroup');
+    expect(money.getAttribute('colspan')).toBe('3');
+    expect(screen.getByRole('columnheader', { name: '收件人' }).getAttribute('colspan')).toBe('2');
+    // Ungrouped headers (and the actions header) take both rows.
+    const no = screen.getByRole('columnheader', { name: '編號' });
+    expect(no.parentElement).toBe(top);
+    expect(no.getAttribute('rowspan')).toBe('2');
+    expect((top as HTMLElement).lastElementChild?.getAttribute('rowspan')).toBe('2');
+    expect(
+      within(bottom as HTMLElement)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['小計篩選小計', '折扣', '總計', '姓名', '電話']);
+  });
+
+  it('keeps the sort button and header accessory on the leaf header', () => {
+    render(ui());
+    const leaf = screen.getByRole('columnheader', { name: /小計/ });
+    expect(leaf.getAttribute('aria-sort')).toBe('none');
+    expect(within(leaf).getByRole('button', { name: '小計' })).toBeTruthy();
+    expect(within(leaf).getByRole('button', { name: '篩選小計' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: '金額' }).querySelector('button')).toBeNull();
+  });
+
+  it('shrinks a group as its members are hidden and drops it when all are hidden', () => {
+    const { container, rerender } = render(ui({ columns: orderColumns(['discount']) }));
+    expect(screen.getByRole('columnheader', { name: '金額' }).getAttribute('colspan')).toBe('2');
+    rerender(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        {ui({ columns: orderColumns(['name', 'phone']) })}
+      </BrumeProvider>,
+    );
+    expect(screen.queryByRole('columnheader', { name: '收件人' })).toBeNull();
+    expect(headRows(container)).toHaveLength(2);
+    rerender(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        {ui({ columns: orderColumns(['subtotal', 'discount', 'total', 'name', 'phone']) })}
+      </BrumeProvider>,
+    );
+    // No group left to show: back to a single header row.
+    expect(headRows(container)).toHaveLength(1);
+    expect(screen.getByRole('columnheader', { name: '編號' }).hasAttribute('rowspan')).toBe(false);
+  });
+
+  it('associates each grouped data cell with its group and column headers', () => {
+    render(ui());
+    const cell = screen.getByRole('cell', { name: '90' });
+    const ids = (cell.getAttribute('headers') ?? '').split(' ');
+    expect(ids.map((id) => document.getElementById(id)?.textContent)).toEqual(['金額', '總計']);
+    expect(screen.getByRole('cell', { name: '0912' }).getAttribute('headers')).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'A-1' }).hasAttribute('headers')).toBe(false);
+  });
+
+  it('keeps a full-width expanded row', () => {
+    render(
+      ui({
+        columns: orderColumns(['phone']),
+        selection: { selected: new Set(), onChange: () => {}, rowLabel: (r) => r.no },
+        rowActions: () => null,
+        rowExpansion: () => <p>明細</p>,
+      }),
+    );
+    // select + 5 visible columns + actions
+    expect(screen.getByRole('cell', { name: '明細' }).getAttribute('colspan')).toBe('7');
+  });
+
+  describe('with fixed columns, when empty or loading (Review Focus 6)', () => {
+    const fixedColumns = () =>
+      orderColumns(['discount']).map((c) => ({
+        ...c,
+        fixed:
+          c.key === 'no' ? ('left' as const) : c.key === 'phone' ? ('right' as const) : undefined,
+      }));
+
+    it('keeps both header rows and shows the empty state under them when there are no rows', () => {
+      const { container } = render(
+        ui({
+          columns: fixedColumns(),
+          columnGroups: [{ label: '金額', keys: ['subtotal', 'discount', 'total'] }],
+          rows: [],
+          selection: { selected: new Set(), onChange: () => {}, rowLabel: (r) => r.no },
+          rowActions: () => null,
+        }),
+      );
+      expect(headRows(container)).toHaveLength(2);
+      expect(screen.getByRole('columnheader', { name: '金額' }).getAttribute('colspan')).toBe('2');
+      expect(screen.getByText('還沒有資料')).toBeTruthy();
+      expect(container.querySelectorAll('tbody tr')).toHaveLength(0);
+    });
+
+    it('fills every visible column of the skeleton rows while loading', () => {
+      const { container } = render(
+        ui({
+          columns: fixedColumns(),
+          loading: true,
+          selection: { selected: new Set(), onChange: () => {}, rowLabel: (r) => r.no },
+          rowActions: () => null,
+        }),
+      );
+      expect(headRows(container)).toHaveLength(2);
+      const leafCount = container.querySelectorAll('thead th').length - groups.length; // minus the group cells
+      for (const tr of Array.from(container.querySelectorAll('tbody tr'))) {
+        const span = Array.from(tr.querySelectorAll('td')).reduce(
+          (n, cell) => n + (cell as HTMLTableCellElement).colSpan,
+          0,
+        );
+        // select + 5 visible columns + actions
+        expect(span).toBe(7);
+        expect(span).toBe(leafCount);
+      }
+    });
   });
 });

@@ -7,6 +7,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
+import type { ClassValue } from 'clsx';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import {
   type CSSProperties,
@@ -15,6 +16,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -27,6 +29,7 @@ import { DragHandle } from './drag-handle';
 import { EmptyState, type EmptyStateProps } from './empty-state';
 import { FOCUS_RING } from './focus';
 import { Skeleton } from './skeleton';
+import { useFixedColumns } from './use-fixed-columns';
 import { useSortableSetup } from './use-sortable-setup';
 
 export interface DataColumn<T> {
@@ -43,10 +46,28 @@ export interface DataColumn<T> {
   headerAccessory?: ReactNode;
   /** Hidden columns are not rendered at all. */
   hidden?: boolean;
+  /**
+   * Sticks the column to that edge while the table scrolls sideways. Left-fixed columns must lead
+   * the list and right-fixed ones end it (the handle and checkbox columns stick with the left
+   * ones; the actions column stays outermost on the right). Off below 640px, and while the fixed
+   * columns together are wider than half the visible width.
+   */
+  fixed?: 'left' | 'right';
+}
+
+export interface DataColumnGroup {
+  label: string;
+  /** Adjacent column keys, each in at most one group, never mixing fixed and unfixed columns. */
+  keys: string[];
 }
 
 export interface DataTableProps<T> {
   columns: DataColumn<T>[];
+  /**
+   * One level of group headers above the column headers: the header becomes two rows, a group
+   * spans its visible columns and disappears when all of them are hidden.
+   */
+  columnGroups?: DataColumnGroup[];
   rows: T[];
   getRowId(row: T): string;
   loading?: boolean;
@@ -108,6 +129,15 @@ const DRAG_STATES = [
   'br:data-[drop=after]:*:shadow-[inset_0_-2px_0_var(--br-accent),var(--br-shadow-row)]',
 ].join(' ');
 const ACTIONS_COLUMN_WIDTH = '10rem';
+/** Ids of the non-data columns among the sticky cells (data columns use their keys). */
+const HANDLE_ID = '\u0000handle';
+const SELECT_ID = '\u0000select';
+const ACTIONS_ID = '\u0000actions';
+/**
+ * Sticky header cells take the surface behind the header (the canvas, or the Card or Dialog the
+ * table sits in, through --br-table-header-bg), so scrolled columns pass under them.
+ */
+const HEADER_BG = 'br:bg-[var(--br-table-header-bg,var(--br-surface-canvas))]';
 
 function minTableWidth(columns: Array<{ width?: string }>, extra: string[]): string {
   const parts = [
@@ -130,18 +160,22 @@ const HIDDEN_LABEL_CHECKBOX = 'br:gap-0';
 function useHorizontalOverflow(ref: RefObject<HTMLElement | null>): {
   overflows: boolean;
   moreAtEnd: boolean;
+  moreAtStart: boolean;
 } {
-  const [state, setState] = useState({ overflows: false, moreAtEnd: false });
+  const [state, setState] = useState({ overflows: false, moreAtEnd: false, moreAtStart: false });
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const check = () => {
       const overflows = el.scrollWidth > el.clientWidth;
       const moreAtEnd = overflows && el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      const moreAtStart = overflows && el.scrollLeft > 0;
       setState((prev) =>
-        prev.overflows === overflows && prev.moreAtEnd === moreAtEnd
+        prev.overflows === overflows &&
+        prev.moreAtEnd === moreAtEnd &&
+        prev.moreAtStart === moreAtStart
           ? prev
-          : { overflows, moreAtEnd },
+          : { overflows, moreAtEnd, moreAtStart },
       );
     };
     const observer = new ResizeObserver(check);
@@ -227,6 +261,36 @@ function rowName<T>(row: T, id: string, labelOf: ((row: T) => string) | undefine
   return id;
 }
 
+interface VisibleGroups {
+  /** Group index of each visible grouped column. */
+  byKey: Map<string, number>;
+  /** Visible member keys of each group, in column order. */
+  visible: string[][];
+}
+
+/** The groups as they show: null when no group has a visible column (one header row). */
+function useColumnGroups(
+  columnGroups: DataColumnGroup[] | undefined,
+  columns: Array<{ key: string }>,
+): VisibleGroups | null {
+  return useMemo(() => {
+    if (!columnGroups || columnGroups.length === 0) return null;
+    const groupOf = new Map<string, number>();
+    columnGroups.forEach((g, i) => {
+      for (const key of g.keys) groupOf.set(key, i);
+    });
+    const byKey = new Map<string, number>();
+    const visible: string[][] = columnGroups.map(() => []);
+    for (const col of columns) {
+      const index = groupOf.get(col.key);
+      if (index === undefined) continue;
+      byKey.set(col.key, index);
+      visible[index]?.push(col.key);
+    }
+    return byKey.size > 0 ? { byKey, visible } : null;
+  }, [columnGroups, columns]);
+}
+
 export function DataTable<T>({
   rows: rowsProp,
   getRowId,
@@ -239,6 +303,7 @@ export function DataTable<T>({
   rowExpansion,
   reorder,
   columns: allColumns,
+  columnGroups,
 }: DataTableProps<T>) {
   // The optimistic order lives only as long as the `rows` array it was made from.
   const [optimistic, setOptimistic] = useState<{ base: T[]; list: T[] } | null>(null);
@@ -295,7 +360,25 @@ export function DataTable<T>({
   };
   const scrollRef = useRef<HTMLDivElement>(null);
   // A scroll container must be reachable by keyboard when it actually scrolls (WCAG 2.1.1).
-  const { overflows: scrolls, moreAtEnd } = useHorizontalOverflow(scrollRef);
+  const { overflows: scrolls, moreAtEnd, moreAtStart } = useHorizontalOverflow(scrollRef);
+  // The handle and checkbox columns stick with the left-fixed ones (even when those are hidden:
+  // what is fixed is declared, not counted from what shows).
+  const fixed = useFixedColumns({
+    scrollRef,
+    left: allColumns.some((c) => c.fixed === 'left')
+      ? [
+          ...(reorder ? [HANDLE_ID] : []),
+          ...(selection ? [SELECT_ID] : []),
+          ...columns.filter((c) => c.fixed === 'left').map((c) => c.key),
+        ]
+      : [],
+    right: columns.filter((c) => c.fixed === 'right').map((c) => c.key),
+    actions: rowActions ? ACTIONS_ID : undefined,
+  });
+  const groups = useColumnGroups(columnGroups, columns);
+  const idBase = useId();
+  const headerId = (key: string) => `${idBase}-h-${columns.findIndex((c) => c.key === key)}`;
+  const groupId = (index: number) => `${idBase}-g-${index}`;
   const meta = new Map(columns.map((c) => [c.key, c]));
   const showEmpty = !loading && rows.length === 0;
 
@@ -306,6 +389,10 @@ export function DataTable<T>({
   // Selected rows take the selected surface (also while hovered); the accent stays on the checkbox.
   const rowSelected = 'br:group-aria-selected/row:bg-surface-selected';
   const stickyActions = 'br:sticky br:right-0';
+  // A fixed column's cells, in every row state, keep the opaque surfaces of cellBase, rowHover and
+  // rowSelected (and the accent tint of a lifted row). z-1 keeps positioned content of the cells
+  // scrolling under a left-fixed column (which come later in the DOM) from painting over it.
+  const stickyFixed = 'br:sticky br:z-1';
   // While more columns wait on the right, a hairline on the sticky column's left edge says the
   // row goes on under it (the fade alone reads as the row's end).
   const moreColumns =
@@ -317,6 +404,49 @@ export function DataTable<T>({
   const stickyFade =
     scrolls &&
     'br:shadow-[var(--br-shadow-row),-12px_0_4px_-6px_var(--br-surface)] br:group-hover/row:shadow-[var(--br-shadow-row),-12px_0_4px_-6px_var(--br-row-hover)] br:group-aria-selected/row:shadow-[var(--br-shadow-row),-12px_0_4px_-6px_var(--br-surface-selected)]';
+  // The left-fixed edge mirrors the right one: a fade while the table scrolls, and a hairline on
+  // its right edge while columns wait to the left.
+  const leftFade =
+    scrolls &&
+    'br:shadow-[var(--br-shadow-row),12px_0_4px_-6px_var(--br-surface)] br:group-hover/row:shadow-[var(--br-shadow-row),12px_0_4px_-6px_var(--br-row-hover)] br:group-aria-selected/row:shadow-[var(--br-shadow-row),12px_0_4px_-6px_var(--br-surface-selected)]';
+  const moreBefore =
+    'br:data-more-before:after:absolute br:data-more-before:after:inset-y-3 br:data-more-before:after:right-0 br:data-more-before:after:w-px br:data-more-before:after:bg-border';
+  // With right-fixed columns the actions column is no longer the scrolling edge.
+  const actionsEdge = fixed.innerRight === undefined;
+  const headSticky = (leftEdge: boolean, rightEdge: boolean) =>
+    cn(
+      stickyFixed,
+      HEADER_BG,
+      scrolls &&
+        leftEdge &&
+        'br:shadow-[12px_0_4px_-6px_var(--br-table-header-bg,var(--br-surface-canvas))]',
+      scrolls &&
+        rightEdge &&
+        'br:shadow-[-12px_0_4px_-6px_var(--br-table-header-bg,var(--br-surface-canvas))]',
+    );
+  /** Sticky placement of a fixed column's cell (header or body), or nothing when it does not stick. */
+  const stick = (id: string, part: 'head' | 'body') => {
+    const style = fixed.offset(id);
+    if (!style) return {};
+    const left = fixed.innerLeft === id;
+    const right = fixed.innerRight === id;
+    if (part === 'head') return { style, className: headSticky(left, right) };
+    return {
+      style,
+      className: cn(
+        stickyFixed,
+        left && [leftFade, moreBefore],
+        right && [stickyFade, moreColumns],
+      ),
+      'data-more-before': (left && moreAtStart) || undefined,
+      'data-more-columns': (right && moreAtEnd) || undefined,
+    };
+  };
+  /** Props of a body cell of column `id`: its own classes plus, when it sticks, its placement. */
+  const bodyCell = (id: string, ...classes: ClassValue[]) => {
+    const { className, ...rest } = stick(id, 'body');
+    return { ...rest, className: cn(...classes, className) };
+  };
   // The checkbox is 20px in a 44px column: px-3 leaves 12px on each side.
   const selectCell = 'br:px-3';
 
@@ -389,99 +519,197 @@ export function DataTable<T>({
           {rowActions ? <col style={{ width: ACTIONS_COLUMN_WIDTH }} /> : null}
         </colgroup>
         <thead>
-          {table.getHeaderGroups().map((group) => (
-            <tr key={group.id}>
-              {reorder ? (
-                <th scope="col" className="br:px-3 br:pb-1">
-                  <span className="br:sr-only">{t('dataTable.dragColumn')}</span>
-                </th>
-              ) : null}
-              {selection ? (
-                <th scope="col" className={cn(selectCell, 'br:pb-1')}>
-                  <Checkbox
-                    checked={headerChecked}
-                    onCheckedChange={toggleAll}
-                    disabled={loading || pageIds.length === 0}
-                    label={<span className="br:sr-only">{t('dataTable.selectAll')}</span>}
-                    className={HIDDEN_LABEL_CHECKBOX}
-                  />
-                </th>
-              ) : null}
-              {group.headers.map((header) => {
-                const col = meta.get(header.column.id);
-                const sort = col?.sort;
-                const label = flexRender(header.column.columnDef.header, header.getContext());
-                return (
-                  <th
-                    key={header.id}
-                    scope="col"
-                    aria-sort={
-                      sort
-                        ? sort.direction === 'asc'
-                          ? 'ascending'
-                          : sort.direction === 'desc'
-                            ? 'descending'
-                            : 'none'
-                        : undefined
-                    }
-                    className={cn(
-                      'br:truncate br:px-4 br:pb-1 br:text-xs br:font-semibold br:text-text-muted',
-                      alignClass(col ?? {}),
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'br:inline-flex br:max-w-full br:items-center br:gap-1',
-                        col?.align === 'end' || col?.numeric ? 'br:flex-row-reverse' : null,
-                      )}
-                    >
-                      {sort ? (
-                        <button
-                          type="button"
-                          onClick={sort.onToggle}
-                          className={cn(
-                            'br:inline-flex br:items-center br:gap-1 br:rounded-[6px] br:font-semibold br:transition-colors br:duration-fast br:hover:text-text',
-                            FOCUS_RING,
-                          )}
-                        >
-                          {label}
-                          <SortIcons direction={sort.direction} />
-                        </button>
-                      ) : (
-                        label
-                      )}
-                      {col?.headerAccessory}
-                    </span>
-                  </th>
-                );
-              })}
-              {rowActions ? (
-                // Same colour as the surface behind the header (the canvas, or the Card or Dialog the
-                // table sits in, through --br-table-header-bg), so scrolled columns pass under it.
+          {table.getHeaderGroups().map((group) => {
+            const span = groups ? 2 : undefined;
+            const handleHead = stick(HANDLE_ID, 'head');
+            const selectHead = stick(SELECT_ID, 'head');
+            const handleTh = reorder ? (
+              <th
+                key={HANDLE_ID}
+                ref={fixed.measure(HANDLE_ID)}
+                scope="col"
+                rowSpan={span}
+                style={handleHead.style}
+                className={cn('br:px-3 br:pb-1', span && 'br:align-bottom', handleHead.className)}
+              >
+                <span className="br:sr-only">{t('dataTable.dragColumn')}</span>
+              </th>
+            ) : null;
+            const selectTh = selection ? (
+              <th
+                key={SELECT_ID}
+                ref={fixed.measure(SELECT_ID)}
+                scope="col"
+                rowSpan={span}
+                style={selectHead.style}
+                className={cn(
+                  selectCell,
+                  'br:pb-1',
+                  span && 'br:align-bottom',
+                  selectHead.className,
+                )}
+              >
+                <Checkbox
+                  checked={headerChecked}
+                  onCheckedChange={toggleAll}
+                  disabled={loading || pageIds.length === 0}
+                  label={<span className="br:sr-only">{t('dataTable.selectAll')}</span>}
+                  className={HIDDEN_LABEL_CHECKBOX}
+                />
+              </th>
+            ) : null;
+            const leafTh = (header: (typeof group.headers)[number]) => {
+              const col = meta.get(header.column.id);
+              const sort = col?.sort;
+              const label = flexRender(header.column.columnDef.header, header.getContext());
+              const grouped = groups?.byKey.has(header.column.id) ?? false;
+              const sticky = stick(header.column.id, 'head');
+              return (
                 <th
+                  key={header.id}
+                  ref={fixed.measure(header.column.id)}
+                  id={grouped ? headerId(header.column.id) : undefined}
                   scope="col"
+                  rowSpan={span && !grouped ? span : undefined}
+                  aria-sort={
+                    sort
+                      ? sort.direction === 'asc'
+                        ? 'ascending'
+                        : sort.direction === 'desc'
+                          ? 'descending'
+                          : 'none'
+                      : undefined
+                  }
+                  style={sticky.style}
                   className={cn(
-                    stickyActions,
-                    'br:bg-[var(--br-table-header-bg,var(--br-surface-canvas))] br:px-4 br:pb-1',
-                    scrolls &&
-                      'br:shadow-[-12px_0_4px_-6px_var(--br-table-header-bg,var(--br-surface-canvas))]',
+                    'br:truncate br:px-4 br:pb-1 br:text-xs br:font-semibold br:text-text-muted',
+                    alignClass(col ?? {}),
+                    span && !grouped && 'br:align-bottom',
+                    sticky.className,
                   )}
                 >
-                  <span className="br:sr-only">{t('dataTable.actions')}</span>
+                  <span
+                    className={cn(
+                      'br:inline-flex br:max-w-full br:items-center br:gap-1',
+                      col?.align === 'end' || col?.numeric ? 'br:flex-row-reverse' : null,
+                    )}
+                  >
+                    {sort ? (
+                      <button
+                        type="button"
+                        onClick={sort.onToggle}
+                        className={cn(
+                          'br:inline-flex br:items-center br:gap-1 br:rounded-[6px] br:font-semibold br:transition-colors br:duration-fast br:hover:text-text',
+                          FOCUS_RING,
+                        )}
+                      >
+                        {label}
+                        <SortIcons direction={sort.direction} />
+                      </button>
+                    ) : (
+                      label
+                    )}
+                    {col?.headerAccessory}
+                  </span>
                 </th>
-              ) : null}
-            </tr>
-          ))}
+              );
+            };
+            const actionsTh = rowActions ? (
+              <th
+                key={ACTIONS_ID}
+                ref={fixed.measure(ACTIONS_ID)}
+                scope="col"
+                rowSpan={span}
+                className={cn(
+                  stickyActions,
+                  HEADER_BG,
+                  'br:px-4 br:pb-1',
+                  scrolls &&
+                    actionsEdge &&
+                    'br:shadow-[-12px_0_4px_-6px_var(--br-table-header-bg,var(--br-surface-canvas))]',
+                  span && 'br:align-bottom',
+                )}
+              >
+                <span className="br:sr-only">{t('dataTable.actions')}</span>
+              </th>
+            ) : null;
+            if (!groups) {
+              return (
+                <tr key={group.id}>
+                  {handleTh}
+                  {selectTh}
+                  {group.headers.map(leafTh)}
+                  {actionsTh}
+                </tr>
+              );
+            }
+            // Two rows: group headers (spanning their visible columns) and ungrouped headers
+            // (spanning both rows) on top, the grouped columns' own headers below.
+            const top: ReactElement[] = [];
+            const bottom: ReactElement[] = [];
+            const seen = new Set<number>();
+            for (const header of group.headers) {
+              const index = groups.byKey.get(header.column.id);
+              if (index === undefined) {
+                top.push(leafTh(header));
+                continue;
+              }
+              bottom.push(leafTh(header));
+              if (seen.has(index)) continue;
+              seen.add(index);
+              const members = groups.visible[index] ?? [];
+              const first = members[0] as string;
+              const last = members[members.length - 1] as string;
+              // A left-fixed group sticks where its first column does, a right-fixed one where
+              // its last column does; its scrolling edge is that of its innermost column.
+              const leftAt = fixed.offset(first)?.left;
+              const rightAt = fixed.offset(last)?.right;
+              const style =
+                leftAt !== undefined
+                  ? { left: leftAt }
+                  : rightAt !== undefined
+                    ? { right: rightAt }
+                    : undefined;
+              top.push(
+                <th
+                  key={`group-${index}`}
+                  id={groupId(index)}
+                  scope="colgroup"
+                  colSpan={members.length}
+                  style={style}
+                  className={cn(
+                    'br:px-4 br:pb-1 br:text-center br:text-xs br:font-semibold br:text-text-muted',
+                    style && headSticky(fixed.innerLeft === last, fixed.innerRight === first),
+                  )}
+                >
+                  <span className="br:block br:truncate br:border-b br:border-border br:pb-1">
+                    {columnGroups?.[index]?.label}
+                  </span>
+                </th>,
+              );
+            }
+            return (
+              <Fragment key={group.id}>
+                <tr>
+                  {handleTh}
+                  {selectTh}
+                  {top}
+                  {actionsTh}
+                </tr>
+                <tr>{bottom}</tr>
+              </Fragment>
+            );
+          })}
         </thead>
         <tbody>
           {loading
             ? Array.from({ length: SKELETON_ROWS }, (_, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
                 <tr key={i}>
-                  {reorder ? <td className={cn(cellBase, selectCell)} /> : null}
-                  {selection ? <td className={cn(cellBase, selectCell)} /> : null}
+                  {reorder ? <td {...bodyCell(HANDLE_ID, cellBase, selectCell)} /> : null}
+                  {selection ? <td {...bodyCell(SELECT_ID, cellBase, selectCell)} /> : null}
                   {columns.map((col) => (
-                    <td key={col.key} className={cn(cellBase, alignClass(col))}>
+                    <td key={col.key} {...bodyCell(col.key, cellBase, alignClass(col))}>
                       <Skeleton className={cn('br:w-3/4', col.numeric && 'br:ml-auto')} />
                     </td>
                   ))}
@@ -503,7 +731,16 @@ export function DataTable<T>({
                     className={cn(ROW, state && DRAG_STATES)}
                   >
                     {reorder && state ? (
-                      <td className={cn(cellBase, selectCell, rowHover, rowSelected, HANDLE_CELL)}>
+                      <td
+                        {...bodyCell(
+                          HANDLE_ID,
+                          cellBase,
+                          selectCell,
+                          rowHover,
+                          rowSelected,
+                          HANDLE_CELL,
+                        )}
+                      >
                         <DragHandle
                           ref={state.setHandleRef}
                           label={t('dataTable.dragHandle', {
@@ -516,7 +753,7 @@ export function DataTable<T>({
                       </td>
                     ) : null}
                     {selection ? (
-                      <td className={cn(cellBase, selectCell, rowHover, rowSelected)}>
+                      <td {...bodyCell(SELECT_ID, cellBase, selectCell, rowHover, rowSelected)}>
                         <Checkbox
                           checked={selection.selected.has(row.id)}
                           onCheckedChange={(on) => toggleRow(row.id, on)}
@@ -533,10 +770,18 @@ export function DataTable<T>({
                     ) : null}
                     {row.getVisibleCells().map((cell) => {
                       const col = meta.get(cell.column.id);
+                      const group = groups?.byKey.get(cell.column.id);
                       return (
                         <td
                           key={cell.id}
-                          className={cn(
+                          // A grouped cell is announced with its group and its column.
+                          headers={
+                            group === undefined
+                              ? undefined
+                              : `${groupId(group)} ${headerId(cell.column.id)}`
+                          }
+                          {...bodyCell(
+                            cell.column.id,
                             cellBase,
                             rowHover,
                             rowSelected,
@@ -555,11 +800,11 @@ export function DataTable<T>({
                           rowHover,
                           rowSelected,
                           stickyActions,
-                          stickyFade,
-                          moreColumns,
+                          actionsEdge && stickyFade,
+                          actionsEdge && moreColumns,
                           'br:text-right',
                         )}
-                        data-more-columns={moreAtEnd || undefined}
+                        data-more-columns={(actionsEdge && moreAtEnd) || undefined}
                       >
                         {rowActions(row.original)}
                       </td>
