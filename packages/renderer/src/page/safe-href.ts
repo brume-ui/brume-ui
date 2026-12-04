@@ -16,3 +16,16 @@ export const INERT_HREF = 'about:invalid';
 
 /** `href` when it passes the button-link rule, otherwise a URL no component follows. */
 export const checkedHref = (href: string): string => (isButtonHref(href) ? href : INERT_HREF);
+
+/**
+ * Whether `url` (already a button link) stays on this origin. Lazy content and dialog forms are
+ * fetched with the session's CSRF header, which must never be sent to another site.
+ */
+export function isSameOrigin(url: string): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return new URL(url, window.location.href).origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}

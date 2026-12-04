@@ -1,4 +1,4 @@
-import type { HttpRequest, HttpResponse } from '@brume-ui/brume-react';
+import { type HttpRequest, type HttpResponse, REQUEST_TIMEOUT_MS } from '@brume-ui/brume-react';
 import {
   type CustomPage,
   FRAGMENT_HEADER,
@@ -7,7 +7,7 @@ import {
 } from '@brume-ui/brume-schema';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithBrume } from '../test-utils';
 import { CustomPageView } from './custom-page';
 import { withPageParam } from './use-fragment';
@@ -231,6 +231,127 @@ describe('lazy modal', () => {
     renderWithBrume(<CustomPageView page={pageOf([lazy()])} />, { respond: () => fragment([]) });
     await user.click(screen.getByRole('button', { name: 'Open' }));
     await screen.findByText('這裡沒有內容可以顯示。');
+  });
+});
+
+describe('a fragment request that never answers', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('turns into the timeout error with retry after REQUEST_TIMEOUT_MS, and aborts the request', async () => {
+    vi.useFakeTimers();
+    const signals: AbortSignal[] = [];
+    const { adapter } = renderWithBrume(<CustomPageView page={pageOf([lazy()])} />, {
+      respond: (req) => {
+        if (req.signal) signals.push(req.signal);
+        return new Promise<HttpResponse>(() => {});
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(screen.getByRole('status')).toBeTruthy();
+    await act(async () => vi.advanceTimersByTime(REQUEST_TIMEOUT_MS - 1));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(signals[0]?.aborted).toBe(false);
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(screen.getByRole('alert').textContent).toBe('伺服器太久沒有回應，請再試一次。');
+    expect(signals[0]?.aborted).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '重試' }));
+    expect(fragRequests(adapter.calls)).toHaveLength(2);
+    expect(screen.getByRole('status')).toBeTruthy();
+  });
+
+  it('closing the dialog before the timeout leaves no timer behind', async () => {
+    vi.useFakeTimers();
+    renderWithBrume(<CustomPageView page={pageOf([lazy()])} />, {
+      respond: () => new Promise<HttpResponse>(() => {}),
+    });
+    const before = vi.getTimerCount();
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(vi.getTimerCount()).toBeGreaterThan(before);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await act(async () => vi.advanceTimersByTime(1000));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(vi.getTimerCount()).toBe(before);
+  });
+
+  it('the provider can shorten the timeout', async () => {
+    const user = userEvent.setup();
+    renderWithBrume(<CustomPageView page={pageOf([lazy()])} />, {
+      requestTimeoutMs: 30,
+      respond: () => new Promise<HttpResponse>(() => {}),
+    });
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('伺服器太久沒有回應，請再試一次。');
+  });
+});
+
+describe('fragment validation', () => {
+  it('an unknown node type gets its own notice; the rest of the fragment renders', async () => {
+    const user = userEvent.setup();
+    renderWithBrume(<CustomPageView page={pageOf([lazy()])} />, {
+      respond: () =>
+        fragment([
+          { type: 'sparkle', glitter: 3 } as unknown as PageNode,
+          {
+            type: 'card',
+            title: 'Box',
+            children: [
+              { type: 'text', text: 'inside' },
+              { type: 'sparkle' } as unknown as PageNode,
+            ],
+          },
+          { type: 'text', text: 'after' },
+        ]),
+    });
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await screen.findByText('after');
+    expect(screen.getByText('inside')).toBeTruthy();
+    expect(screen.getAllByText(/Unknown page node: sparkle/)).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: '重試' })).toBeNull();
+  });
+
+  it.each([
+    ['a malformed known node', fragment([{ type: 'text' } as unknown as PageNode])],
+    ['a node that is not an object', fragment(['text' as unknown as PageNode])],
+    [
+      'nodes that are not an array',
+      { status: 200, data: { schemaVersion: SCHEMA_VERSION, nodes: {} } },
+    ],
+    ['a string page', fragment([], { page: '2' })],
+    [
+      'a lazy modal in a card tool',
+      fragment([{ type: 'card', tools: [lazy('/x') as never], children: [] }]),
+    ],
+  ] as [string, HttpResponse][])('still rejects %s', async (_n, res) => {
+    const user = userEvent.setup();
+    renderWithBrume(<CustomPageView page={pageOf([lazy()])} />, { respond: () => res });
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('無法載入這個內容。');
+  });
+});
+
+describe('a cross-origin fragment URL', () => {
+  it('is refused with an error and never requested, so no CSRF header leaves the origin', async () => {
+    const user = userEvent.setup();
+    const respond = vi.fn(() => fragment([{ type: 'text', text: 'same origin' }]));
+    renderWithBrume(
+      <CustomPageView
+        page={pageOf([
+          lazy('https://evil.example/frag'),
+          { ...lazy(`${window.location.origin}/frag/a`), trigger: { label: 'Mine' } } as PageNode,
+        ])}
+      />,
+      { respond },
+    );
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      '這個內容位於其他網站，無法在此載入。',
+    );
+    expect(respond).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Mine' }));
+    await screen.findByText('same origin');
+    expect(respond).toHaveBeenCalledOnce();
   });
 });
 

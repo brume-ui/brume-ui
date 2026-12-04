@@ -17,6 +17,8 @@ export function renderWithBrume(
     registry?: ComponentRegistry;
     locale?: Locale;
     url?: string;
+    /** `BrumeProvider`'s `requestTimeoutMs` (default: its own default). */
+    requestTimeoutMs?: number;
     /** Answers `adapter.request` (default: 200 with `{}`). */
     respond?(req: HttpRequest): HttpResponse | Promise<HttpResponse>;
   } = {},
@@ -25,7 +27,11 @@ export function renderWithBrume(
   const registry = opts.registry ?? createRegistry({ mode: 'precompiled' });
   const result = render(ui, {
     wrapper: ({ children }) => (
-      <BrumeProvider adapter={adapter} locale={opts.locale}>
+      <BrumeProvider
+        adapter={adapter}
+        locale={opts.locale}
+        requestTimeoutMs={opts.requestTimeoutMs}
+      >
         <RegistryProvider registry={registry}>{children}</RegistryProvider>
       </BrumeProvider>
     ),
