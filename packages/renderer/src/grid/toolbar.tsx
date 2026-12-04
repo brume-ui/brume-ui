@@ -10,7 +10,7 @@ import {
   SearchInput,
   useBrume,
 } from '@brume-ui/brume-react';
-import type { ListPage } from '@brume-ui/brume-schema';
+import type { ActionDef, ListPage } from '@brume-ui/brume-schema';
 import { Columns3, Download, RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { triggerDownload } from './actions/feedback';
@@ -155,11 +155,17 @@ function ColumnToggle({ hidden, onHiddenChange }: Omit<GridToolbarProps, 'start'
 /** Tool actions (no rows): one button each, before the export menu. */
 export function ToolActions() {
   const { page } = useGrid();
-  const { run, isRunning } = useActionRunner();
+  const { run } = useActionRunner();
   if (!run || page.actions.tools.length === 0) return null;
-  return page.actions.tools.map((def) => (
+  return page.actions.tools.map((def) => <ToolActionButton key={def.key} def={def} />);
+}
+
+/** One tool action's button (with a spinner while it runs); nothing without an action endpoint. */
+export function ToolActionButton({ def }: { def: ActionDef }) {
+  const { run, isRunning } = useActionRunner();
+  if (!run) return null;
+  return (
     <Button
-      key={def.key}
       variant={def.tone === 'danger' ? 'danger' : 'secondary'}
       iconStart={def.icon ? resolveIcon(def.icon) : undefined}
       loading={isRunning(def, 'tool', [])}
@@ -167,7 +173,7 @@ export function ToolActions() {
     >
       {def.label}
     </Button>
-  ));
+  );
 }
 
 export type ExportScope = 'all' | 'page' | 'selected';

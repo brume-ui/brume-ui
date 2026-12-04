@@ -17,6 +17,15 @@ export type DropdownButtonItem =
       icon?: LucideIcon;
       disabled?: boolean;
     }
+  | {
+      /** A back-end action (or anything else) run by `onSelect`; a danger one goes last. */
+      type: 'action';
+      label: string;
+      icon?: LucideIcon;
+      tone?: 'default' | 'danger';
+      disabled?: boolean;
+      onSelect(): void;
+    }
   | { type: 'divider' };
 
 export interface DropdownButtonProps {
@@ -40,7 +49,7 @@ function Trigger({
 }
 
 /**
- * A button that opens a menu of links (no back-end actions). Arrow keys move, Esc and an outside
+ * A button that opens a menu of links and actions (each action item brings its own `onSelect`). Arrow keys move, Esc and an outside
  * click close it. Links to another origin, and `newTab` links, open natively (noopener).
  */
 export function DropdownButton({
@@ -65,14 +74,26 @@ export function DropdownButton({
       divide = actions.length > 0;
       return;
     }
-    actions.push({
-      key: `item-${i}`,
-      label: item.label,
-      icon: item.icon,
-      disabled: item.disabled || !isSafeHref(item.href),
-      separatorBefore: divide,
-      onSelect: () => follow(item.href, item.newTab),
-    });
+    actions.push(
+      item.type === 'action'
+        ? {
+            key: `item-${i}`,
+            label: item.label,
+            icon: item.icon,
+            tone: item.tone,
+            disabled: item.disabled,
+            separatorBefore: divide,
+            onSelect: item.onSelect,
+          }
+        : {
+            key: `item-${i}`,
+            label: item.label,
+            icon: item.icon,
+            disabled: item.disabled || !isSafeHref(item.href),
+            separatorBefore: divide,
+            onSelect: () => follow(item.href, item.newTab),
+          },
+    );
     divide = false;
   });
 

@@ -12,7 +12,13 @@ import {
   Tooltip,
   useBrume,
 } from '@brume-ui/brume-react';
-import type { EmbeddedList, PageNode, TabDef, ToolNode } from '@brume-ui/brume-schema';
+import type {
+  DropdownItem,
+  EmbeddedList,
+  PageNode,
+  TabDef,
+  ToolNode,
+} from '@brume-ui/brume-schema';
 import { createContext, type ReactNode, useContext, useState } from 'react';
 import { ComponentSlot } from '../component-slot';
 import { ListBody } from '../list-page';
@@ -50,6 +56,18 @@ function holdsGrid(nodes: PageNode[]): boolean {
         return false;
     }
   });
+}
+
+/** A dropdown's link item for `DropdownButton`; an unsafe URL leaves a dead, disabled item. */
+export function dropdownLinkItem(
+  item: Exclude<DropdownItem, { type: 'divider' }>,
+): DropdownButtonItem {
+  return {
+    ...item,
+    href: checkedHref(item.href),
+    disabled: item.disabled === true || !isButtonHref(item.href),
+    icon: item.icon ? resolveIcon(item.icon) : undefined,
+  };
 }
 
 function withTooltip(text: string | undefined, element: ReactNode) {
@@ -167,15 +185,7 @@ export function PageNodeView({ node, context }: { node: PageNode; context: PageN
       );
     case 'dropdown': {
       const items: DropdownButtonItem[] = node.items.map((item) =>
-        item.type === 'divider'
-          ? item
-          : {
-              ...item,
-              href: checkedHref(item.href),
-              // An unsafe URL leaves a dead, disabled item rather than a link.
-              disabled: item.disabled === true || !isButtonHref(item.href),
-              icon: item.icon ? resolveIcon(item.icon) : undefined,
-            },
+        item.type === 'divider' ? item : dropdownLinkItem(item),
       );
       return (
         <DropdownButton
@@ -213,6 +223,7 @@ export function PageNodeView({ node, context }: { node: PageNode; context: PageN
               size="md"
               buttonVariant={node.variant ?? 'primary'}
               external={node.newTab}
+              iconStart={node.icon ? resolveIcon(node.icon) : undefined}
             >
               {node.label}
             </Link>,

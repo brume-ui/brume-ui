@@ -120,4 +120,43 @@ describe('DropdownButton', () => {
     await act(async () => screen.getByRole('button', { name: '更多' }).focus());
     expect((await screen.findByRole('tooltip')).textContent).toBe('其他操作');
   });
+
+  it('an action item runs its onSelect; a danger one goes last and a disabled one does nothing', async () => {
+    const run = vi.fn();
+    const wipe = vi.fn();
+    const off = vi.fn();
+    const adapter = createMemoryAdapter();
+    const visit = vi.spyOn(adapter, 'visit');
+    render(
+      <BrumeProvider adapter={adapter}>
+        <DropdownButton
+          label="更多"
+          items={[
+            { type: 'action', label: '清空', tone: 'danger', onSelect: wipe },
+            { type: 'link', label: '內部頁', href: '/orders' },
+            { type: 'divider' },
+            { type: 'action', label: '匯入預設值', onSelect: run },
+            { type: 'action', label: '執行中', disabled: true, onSelect: off },
+          ]}
+        />
+      </BrumeProvider>,
+    );
+    await open();
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
+      '內部頁',
+      '匯入預設值',
+      '執行中',
+      '清空',
+    ]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('menuitem', { name: '執行中' }));
+    });
+    expect(off).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('menuitem', { name: '匯入預設值' }));
+    });
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    expect(wipe).not.toHaveBeenCalled();
+    expect(visit).not.toHaveBeenCalled();
+  });
 });

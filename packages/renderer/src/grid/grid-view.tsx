@@ -26,6 +26,7 @@ import { ReorderDialogButton } from './ordering/reorder-dialog-button';
 import { TreeToolbarButtons, TreeView, useTreeCollapse } from './ordering/tree-view';
 import { useReorder } from './ordering/use-reorder';
 import { ExportMenu, GridToolbar, ToolActions } from './toolbar';
+import { ToolbarTools } from './tools/toolbar-tools';
 import { GRID_VISIT, hrefForPage, useGridNavigation, withLiveHash } from './use-grid-navigation';
 
 export interface GridViewProps {
@@ -202,8 +203,11 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
           end={
             <>
               {treeMode ? <TreeToolbarButtons collapse={collapse} /> : null}
+              {/* A declared toolbar comes before 「調整順序」 and export; without one the tool
+                  actions keep their place after 「調整順序」. */}
+              {page.toolbar ? <ToolbarTools tools={page.toolbar} /> : null}
               <ReorderDialogButton />
-              <ToolActions />
+              {page.toolbar ? null : <ToolActions />}
               <ExportMenu />
             </>
           }
