@@ -14,6 +14,20 @@ const COLUMNS = [
 ];
 
 describe('StaticTable', () => {
+  it('scrolls in a named, focusable group, not a landmark, so several tables stay distinguishable', () => {
+    wrap(
+      <>
+        <StaticTable columns={COLUMNS} rows={[]} />
+        <StaticTable columns={COLUMNS} rows={[]} caption="訂單" />
+        <StaticTable columns={COLUMNS} rows={[]} />
+      </>,
+    );
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
+    expect(screen.getAllByRole('group', { name: '表格' })).toHaveLength(2);
+    const named = screen.getByRole('group', { name: '訂單' });
+    expect(named.tabIndex).toBe(0);
+  });
+
   it('renders text, badge and link cells; alignment applies', () => {
     wrap(
       <StaticTable

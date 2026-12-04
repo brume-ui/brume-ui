@@ -80,10 +80,10 @@ export function CodeBlock({ code, language, lineNumbers = false }: CodeBlockProp
             {gutter}
           </pre>
         ) : null}
-        {/* biome-ignore lint/a11y/useSemanticElements: a named, focusable scroll box */}
+        {/* biome-ignore lint/a11y/useSemanticElements: a named, focusable scroll box (a group, not a landmark: pages hold many) */}
         <pre
           // A scroll box must be reachable by keyboard.
-          role="region"
+          role="group"
           // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region
           tabIndex={0}
           aria-label={t('code.label')}

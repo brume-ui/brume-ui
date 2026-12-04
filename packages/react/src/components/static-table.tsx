@@ -55,9 +55,9 @@ function Cell({ cell }: { cell: TableCell | undefined }) {
 export function StaticTable({ columns, rows, empty, striped = false, caption }: StaticTableProps) {
   const { t } = useBrume();
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a named, focusable scroll box
+    // biome-ignore lint/a11y/useSemanticElements: a named, focusable scroll box (a group, not a landmark: pages hold many)
     <div
-      role="region"
+      role="group"
       aria-label={caption ?? t('table.scrollRegion')}
       // A scroll box must be reachable by keyboard.
       // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region

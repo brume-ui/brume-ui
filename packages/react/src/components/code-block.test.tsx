@@ -20,6 +20,17 @@ describe('CodeBlock', () => {
     expect(gutter?.textContent).toBe('1\n2');
   });
 
+  it('is a named group, not a landmark, so several blocks on a page stay distinguishable', () => {
+    wrap(
+      <>
+        <CodeBlock code="a" />
+        <CodeBlock code="b" />
+      </>,
+    );
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
+    expect(screen.getAllByRole('group', { name: '程式碼' })).toHaveLength(2);
+  });
+
   it('has no gutter without lineNumbers, and the scroll box is focusable', () => {
     const { container } = wrap(<CodeBlock code="x" />);
     expect(container.querySelector('[data-gutter]')).toBeNull();
