@@ -195,7 +195,11 @@ export function PageNodeView({ node, context }: { node: PageNode; context: PageN
       return <DialogTableNode node={node} />;
     case 'form':
       // A form belongs to the page body, never to a modal or a fragment.
-      return context.inModal ? <NotAvailable /> : <EmbeddedForm form={node.form} />;
+      return context.inModal ? (
+        <NotAvailable />
+      ) : (
+        <EmbeddedForm form={node.form} followAfter={node.followAfter === true} />
+      );
     case 'html':
       return <FormHtml html={node.html} />;
     case 'button':

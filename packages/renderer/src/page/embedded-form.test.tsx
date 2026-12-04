@@ -1,6 +1,6 @@
 import type { HttpRequest, HttpResponse } from '@brume-ui/brume-react';
 import type { CustomPage, FieldDef, FormPage, PageNode } from '@brume-ui/brume-schema';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithBrume } from '../test-utils';
@@ -89,7 +89,7 @@ describe('embedded forms', () => {
     expect(unload.defaultPrevented).toBe(false);
   });
 
-  it('follows the server redirect instead of reloading, and never an unsafe one', async () => {
+  it('follows the server redirect instead of reloading; an unsafe one reloads instead', async () => {
     const user = userEvent.setup();
     let redirect = '/admin/done';
     const { adapter } = renderWithBrume(<CustomPageView page={pageOf([node(form('a'))])} />, {
@@ -102,9 +102,146 @@ describe('embedded forms', () => {
     redirect = 'javascript:alert(1)';
     await user.click(screen.getByRole('button', { name: 'Save a' }));
     await waitFor(() => expect(requests(adapter.calls)).toHaveLength(2));
-    await act(async () => {});
+    // The save succeeded: the page shows the new data rather than nothing happening.
+    await waitFor(() => expect(adapter.calls.some((c) => c.fn === 'reload')).toBe(true));
     expect(adapter.calls.filter((c) => c.fn === 'visit')).toHaveLength(1);
-    expect(adapter.calls.some((c) => c.fn === 'reload')).toBe(false);
+  });
+
+  describe('followAfter', () => {
+    const follow = (f: FormPage): PageNode => ({ type: 'form', form: f, followAfter: true });
+    const saveTo = (value: FormPage['after']['default'], extra: Partial<FormPage> = {}) =>
+      form('a', [text('name')], { after: { options: [value], default: value }, ...extra });
+    const saveWith = async (
+      body: PageNode,
+      response: HttpResponse,
+      url = '/admin/categories?sort=name#tabs=b',
+    ) => {
+      const user = userEvent.setup();
+      const rendered = renderWithBrume(<CustomPageView page={pageOf([body])} />, {
+        url,
+        respond: () => response,
+      });
+      await user.click(screen.getByRole('button', { name: 'Save a' }));
+      await waitFor(() =>
+        expect(rendered.adapter.calls.some((c) => c.fn === 'visit' || c.fn === 'reload')).toBe(
+          true,
+        ),
+      );
+      await act(async () => {});
+      return rendered.adapter.calls
+        .filter((c) => c.fn === 'visit' || c.fn === 'reload')
+        .map((c) => (c.fn === 'visit' ? `visit ${c.args[0]}` : 'reload'));
+    };
+
+    it('visits urls[after.default] instead of reloading', async () => {
+      expect(await saveWith(follow(saveTo('edit')), ok({ urls: { edit: '/e/1' } }))).toEqual([
+        'visit /e/1',
+      ]);
+    });
+
+    it('after list uses urls.list, then the form’s listUrl', async () => {
+      expect(
+        await saveWith(follow(saveTo('list')), ok({ urls: { edit: '/e', list: '/l' } })),
+      ).toEqual(['visit /l']);
+      cleanup();
+      expect(
+        await saveWith(follow(saveTo('list', { listUrl: '/list' })), ok({ urls: { edit: '/e' } })),
+      ).toEqual(['visit /list']);
+    });
+
+    it('a server redirect still wins', async () => {
+      expect(
+        await saveWith(
+          follow(saveTo('edit')),
+          ok({ urls: { edit: '/e' }, feedback: { redirect: '/r' } }),
+        ),
+      ).toEqual(['visit /r']);
+    });
+
+    it('without the flag the page reloads', async () => {
+      expect(await saveWith(node(saveTo('edit')), ok({ urls: { edit: '/e/1' } }))).toEqual([
+        'reload',
+      ]);
+    });
+
+    it('an unsafe or missing target reloads', async () => {
+      expect(
+        await saveWith(follow(saveTo('edit')), ok({ urls: { edit: 'javascript:alert(1)' } })),
+      ).toEqual(['reload']);
+      cleanup();
+      expect(await saveWith(follow(saveTo('view')), ok({ urls: { edit: '/e' } }))).toEqual([
+        'reload',
+      ]);
+    });
+
+    it('a target that is the current page (path and query) reloads', async () => {
+      expect(
+        await saveWith(
+          follow(saveTo('list')),
+          ok({ urls: { edit: '/e', list: '/admin/categories?sort=name' } }),
+        ),
+      ).toEqual(['reload']);
+    });
+  });
+
+  describe('while the reload is awaited', () => {
+    it('the fields are disabled, and focus lands on the first field of the new form', async () => {
+      const user = userEvent.setup();
+      const { adapter, rerender } = renderWithBrume(
+        <CustomPageView page={pageOf([node(form('a', [text('name'), text('code', 'Code')]))])} />,
+        { respond: () => ok() },
+      );
+      await user.type(screen.getByLabelText('Code'), 'x{Enter}');
+      await waitFor(() => expect(adapter.calls.some((c) => c.fn === 'reload')).toBe(true));
+      expect(screen.getByLabelText('Name').matches(':disabled')).toBe(true);
+      expect(screen.getByLabelText('Code').matches(':disabled')).toBe(true);
+      rerender(
+        <CustomPageView page={pageOf([node(form('a', [text('name'), text('code', 'Code')]))])} />,
+      );
+      const name = screen.getByLabelText('Name') as HTMLInputElement;
+      expect(name.matches(':disabled')).toBe(false);
+      expect(document.activeElement).toBe(name);
+    });
+
+    it('focus that moved elsewhere meanwhile is left alone', async () => {
+      const user = userEvent.setup();
+      const { adapter, rerender } = renderWithBrume(
+        <>
+          <button type="button">elsewhere</button>
+          <CustomPageView page={pageOf([node(form('a'))])} />
+        </>,
+        { respond: () => ok() },
+      );
+      await user.type(screen.getByLabelText('Name'), 'x{Enter}');
+      await waitFor(() => expect(adapter.calls.some((c) => c.fn === 'reload')).toBe(true));
+      screen.getByRole('button', { name: 'elsewhere' }).focus();
+      rerender(
+        <>
+          <button type="button">elsewhere</button>
+          <CustomPageView page={pageOf([node(form('a'))])} />
+        </>,
+      );
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'elsewhere' }));
+    });
+
+    it('a reload that never lands stops being awaited: later refreshes keep what was typed', async () => {
+      const user = userEvent.setup();
+      const { adapter, rerender } = renderWithBrume(
+        <CustomPageView page={pageOf([node(form('a'))])} />,
+        { respond: () => ok(), requestTimeoutMs: 40 },
+      );
+      const input = () => screen.getByLabelText('Name') as HTMLInputElement;
+      await user.type(input(), 'first{Enter}');
+      await waitFor(() => expect(adapter.calls.some((c) => c.fn === 'reload')).toBe(true));
+      expect(input().matches(':disabled')).toBe(true);
+      await waitFor(() => expect(input().matches(':disabled')).toBe(false));
+      expect(document.activeElement).toBe(input());
+      await user.clear(input());
+      await user.type(input(), 'second');
+      // An unrelated envelope refresh (a Grid sort) brings the same form again.
+      rerender(<CustomPageView page={pageOf([node(form('a'))])} />);
+      expect(input().value).toBe('second');
+    });
   });
 
   it('draws no sticky save bar and asks before closing the tab only while dirty', async () => {
