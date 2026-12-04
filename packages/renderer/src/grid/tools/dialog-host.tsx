@@ -66,6 +66,31 @@ export function useRowToolHost(
   const opener = useRef<HTMLElement | null>(null);
   const openRow = useRef<string | null>(null);
   const savedRow = useRef<string | null>(null);
+  const stopWaiting = useRef<(() => void) | null>(null);
+
+  // The saved row's claim on focus lasts until the reload answers (the rows change). The adapter
+  // does not say when a reload failed, so the user's next press (pointer or key) ends it too: a
+  // much later change of the rows must not move focus the user has taken elsewhere.
+  const forgetSaved = useCallback(() => {
+    savedRow.current = null;
+    stopWaiting.current?.();
+    stopWaiting.current = null;
+  }, []);
+  const rememberSaved = useCallback(
+    (rowId: string) => {
+      forgetSaved();
+      savedRow.current = rowId;
+      const onPress = () => forgetSaved();
+      document.addEventListener('pointerdown', onPress, true);
+      document.addEventListener('keydown', onPress, true);
+      stopWaiting.current = () => {
+        document.removeEventListener('pointerdown', onPress, true);
+        document.removeEventListener('keydown', onPress, true);
+      };
+    },
+    [forgetSaved],
+  );
+  useEffect(() => forgetSaved, [forgetSaved]);
 
   const returnTarget = useCallback((): HTMLElement | null => {
     if (opener.current?.isConnected) return opener.current;
@@ -89,10 +114,10 @@ export function useRowToolHost(
       const rowId = String(row.id);
       opener.current = from ?? menuButton(cells.current.get(rowId));
       openRow.current = rowId;
-      savedRow.current = null;
+      forgetSaved();
       setState((prev) => ({ def, rowId, url, open: true, n: (prev?.n ?? 0) + 1 }));
     },
-    [],
+    [forgetSaved],
   );
   const registerRowActions = useCallback((rowId: string, element: HTMLElement) => {
     cells.current.set(rowId, element);
@@ -106,12 +131,12 @@ export function useRowToolHost(
   useEffect(() => {
     const id = savedRow.current;
     if (id === null) return;
-    savedRow.current = null;
+    forgetSaved();
     if (rows.some((row) => String(row.id) === id)) return;
     const active = document.activeElement;
     if (!active || active === document.body || !active.isConnected)
       tableTarget(root.current)?.focus();
-  }, [rows, root]);
+  }, [rows, root, forgetSaved]);
 
   const onOpenChange = useCallback((open: boolean) => {
     if (!open) setState((prev) => (prev ? { ...prev, open: false } : prev));
@@ -155,9 +180,7 @@ export function useRowToolHost(
           title={def.label}
           size={def.size}
           returnFocusRef={restoreFocusRef}
-          onSaved={() => {
-            savedRow.current = state.rowId;
-          }}
+          onSaved={() => rememberSaved(state.rowId)}
         />
       );
   }

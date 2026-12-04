@@ -345,4 +345,21 @@ describe('row dialogs', () => {
     );
     expect(document.activeElement).not.toBe(document.body);
   });
+
+  it('a reload that never changed the rows leaves no claim on focus once the user moved on', async () => {
+    const { user, rerenderPage } = setup();
+    await openMenu(user, 'ORD-1');
+    await user.click(screen.getByRole('menuitem', { name: '調整庫存' }));
+    await user.type(await screen.findByLabelText('數量'), '5');
+    await user.click(screen.getByRole('button', { name: '儲存' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(more('ORD-1')));
+    // The reload never answers with new rows; the user clicks elsewhere and goes on.
+    await user.click(document.body);
+    expect(document.activeElement).toBe(document.body);
+    // Much later the rows change for another reason (the row is gone): focus is left alone.
+    rerenderPage({ ...orders, rows: rows.slice(1) });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.activeElement).toBe(document.body);
+  });
 });
