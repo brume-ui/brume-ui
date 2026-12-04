@@ -573,9 +573,11 @@ test.describe('Review Focus 6: a table of 500 rows stays out of the way until it
     await open(page);
     await expect(page.getByText('示範品項 500', { exact: true })).toHaveCount(0);
     expect(await page.locator('tr').count()).toBeLessThan(60);
-    await tab(page, /大量資料/).focus();
+    // Arrow keys move focus on a timer, so wait for each step before pressing again.
+    await tab(page, /嵌入表單/).focus();
     const started = Date.now();
     await page.keyboard.press('ArrowRight');
+    await expect(tab(page, /訂單列表/)).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(tab(page, /大量資料/)).toBeFocused();
     await page.keyboard.press('Enter');
