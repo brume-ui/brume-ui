@@ -751,14 +751,14 @@ test.describe('fixed columns and column groups (Review Focus 1)', () => {
     const plain = await shadow(cellIn(row, 'SH-2601'));
     expect(await shadow(name)).not.toBe(plain);
     expect(await shadow(status)).not.toBe(plain);
-    expect(await shadow(actionsCell(page))).not.toBe(await shadow(status));
+    expect(await shadow(actionsCell(page))).toBe(plain);
     await scrollTo(page, 'end');
     await expect(status).not.toHaveAttribute('data-more-columns');
     await scrollTo(page, 'start');
     await expect(name).not.toHaveAttribute('data-more-before');
   });
 
-  test('hiding a fixed and a grouped column, then showing them again, keeps offsets, spans and the expanded row right', async ({
+  test('hiding a fixed and a grouped column, then showing them again, keeps offsets, spans, edges and the expanded row right', async ({
     page,
   }) => {
     await openRoute(page, 'list-layout');
@@ -766,13 +766,21 @@ test.describe('fixed columns and column groups (Review Focus 1)', () => {
     await row.getByRole('button', { name: '展開「明細」' }).click();
     const expansion = grid(page).locator('tr[data-expansion] td');
     await expect(expansion).toContainText('冬季禮盒：林雅婷');
-    const check = async (state: { name: boolean; spans: Record<string, string> }) => {
-      const no = await box(th(page, '單號'));
-      expect(await sticky(th(page, '單號'))).toBe(true);
-      if (state.name) {
-        expect(await sticky(th(page, '品名'))).toBe(true);
-        expect(Math.abs((await box(th(page, '品名'))).left - no.right)).toBeLessThan(1);
-      } else {
+    const check = async (state: {
+      name: boolean;
+      status: boolean;
+      spans: Record<string, string>;
+    }) => {
+      // Offsets are recomputed by a ResizeObserver after the header changes: poll until they settle.
+      await expect(async () => {
+        const no = await box(th(page, '單號'));
+        expect(await sticky(th(page, '單號'))).toBe(true);
+        if (state.name) {
+          expect(await sticky(th(page, '品名'))).toBe(true);
+          expect(Math.abs((await box(th(page, '品名'))).left - no.right)).toBeLessThan(1);
+        }
+      }).toPass();
+      if (!state.name) {
         await expect(th(page, '品名')).toHaveCount(0);
         // The hidden fixed column is not replaced by its neighbour.
         expect(await sticky(th(page, '小計'))).toBe(false);
@@ -781,27 +789,51 @@ test.describe('fixed columns and column groups (Review Focus 1)', () => {
         await expect(th(page, group)).toHaveAttribute('colspan', span);
       await expect(th(page, '金額')).toHaveAttribute('scope', 'colgroup');
       await expect(expansion).toHaveAttribute('colspan', String(await leafCount(page)));
+      // Scrolled into the middle, the hairlines sit on the innermost fixed cell of each side: the
+      // left one on 品名 (單號 while 品名 is hidden), the right one on 狀態 (the actions cell while
+      // 狀態 is hidden).
+      const innerLeft = state.name ? cellIn(row, '冬季禮盒') : cellIn(row, 'SH-2601');
+      const outerLeft = state.name ? cellIn(row, 'SH-2601') : null;
+      const status = cellIn(row, '待出貨');
+      await scrollTo(page, 'middle');
+      await expect(innerLeft).toHaveAttribute('data-more-before');
+      if (outerLeft) await expect(outerLeft).not.toHaveAttribute('data-more-before');
+      if (state.status) {
+        await expect(status).toHaveAttribute('data-more-columns');
+        await expect(actionsCell(page)).not.toHaveAttribute('data-more-columns');
+      } else {
+        await expect(status).toHaveCount(0);
+        await expect(actionsCell(page)).toHaveAttribute('data-more-columns');
+      }
       // Scrolled to the end, the right side still lines up with the actions column.
       await scrollTo(page, 'end');
-      const status = await box(cellIn(row, '待出貨'));
-      const actions = await box(actionsCell(page));
-      expect(Math.abs(status.right - actions.left)).toBeLessThan(1);
-      const left = await box(state.name ? cellIn(row, '冬季禮盒') : cellIn(row, 'SH-2601'));
-      expect(left.right).toBeLessThanOrEqual(status.left);
+      await expect(async () => {
+        const actions = await box(actionsCell(page));
+        const right = state.status ? await box(status) : actions;
+        if (state.status) expect(Math.abs(right.right - actions.left)).toBeLessThan(1);
+        const left = await box(innerLeft);
+        expect(left.right).toBeLessThanOrEqual(right.left + 0.5);
+      }).toPass();
+      if (state.status) await expect(status).not.toHaveAttribute('data-more-columns');
+      else await expect(actionsCell(page)).not.toHaveAttribute('data-more-columns');
       await scrollTo(page, 'start');
     };
-    await check({ name: true, spans: { 金額: '3', 收件人: '3' } });
     const toggle = grid(page).getByRole('button', { name: '顯示欄位', exact: true });
-    await toggle.click();
-    await page.getByRole('checkbox', { name: '品名' }).click();
-    await page.getByRole('checkbox', { name: '總計' }).click();
-    await page.keyboard.press('Escape');
-    await check({ name: false, spans: { 金額: '2', 收件人: '3' } });
-    await toggle.click();
-    await page.getByRole('checkbox', { name: '品名' }).click();
-    await page.getByRole('checkbox', { name: '總計' }).click();
-    await page.keyboard.press('Escape');
-    await check({ name: true, spans: { 金額: '3', 收件人: '3' } });
+    const flip = async (...names: string[]) => {
+      await toggle.click();
+      for (const name of names) await page.getByRole('checkbox', { name, exact: true }).click();
+      await page.keyboard.press('Escape');
+    };
+    await check({ name: true, status: true, spans: { 金額: '3', 收件人: '3' } });
+    await flip('品名', '總計');
+    await check({ name: false, status: true, spans: { 金額: '2', 收件人: '3' } });
+    await flip('品名', '總計');
+    await check({ name: true, status: true, spans: { 金額: '3', 收件人: '3' } });
+    // The right-fixed column: hidden, the edge moves to the actions column; shown, it re-anchors.
+    await flip('狀態');
+    await check({ name: true, status: false, spans: { 金額: '3', 收件人: '3' } });
+    await flip('狀態');
+    await check({ name: true, status: true, spans: { 金額: '3', 收件人: '3' } });
   });
 
   for (const scheme of SCHEMES) {
@@ -885,8 +917,23 @@ test.describe('fixed columns and column groups (Review Focus 1)', () => {
     await search.fill('無此單號');
     await search.press('Enter');
     // With a search in place the Grid says nothing matched (its own copy, not page.empty).
-    await expect(grid(page).getByText('沒有符合條件的資料')).toBeVisible();
+    const nothing = grid(page).getByText('沒有符合條件的資料');
+    await expect(nothing).toBeVisible();
     await expect(grid(page).locator('tbody tr')).toHaveCount(0);
+    // The empty state is a block under the table (not a colSpan row), as wide as the visible part
+    // of the table's scroll box.
+    const widths = await nothing.evaluate((el) => {
+      let block: HTMLElement | null = el as HTMLElement;
+      while (block?.parentElement && !block.parentElement.querySelector(':scope > table'))
+        block = block.parentElement;
+      const scroller = block?.parentElement as HTMLElement;
+      return {
+        block: block?.getBoundingClientRect().width ?? 0,
+        visible: scroller.clientWidth,
+      };
+    });
+    expect(widths.visible).toBeGreaterThan(0);
+    expect(Math.abs(widths.block - widths.visible)).toBeLessThan(1);
     await expect(grid(page).locator('thead tr')).toHaveCount(2);
     await expect(th(page, '金額')).toHaveAttribute('colspan', '3');
     expect(await sticky(th(page, '單號'))).toBe(true);
@@ -962,8 +1009,16 @@ test.describe('fixed columns and column groups (Review Focus 1)', () => {
         el.style.width = `${w}px`;
       }, width);
       await animationsIdle(page);
+      // In a box this narrow the table always scrolls; if it did not, say so instead of skipping.
+      const scrolls = await grid(page)
+        .locator('table')
+        .evaluate((table) => {
+          const scroller = table.parentElement as HTMLElement;
+          return scroller.scrollWidth > scroller.clientWidth;
+        });
+      expect(scrolls, `${width}px: the table scrolls sideways`).toBe(true);
       for (const where of ['start', 'middle', 'end'] as const) {
-        await scrollTo(page, where).catch(() => undefined);
+        await scrollTo(page, where);
         const result = await firstRow(page).evaluate((tr: HTMLTableRowElement) => {
           const cells = [...tr.cells];
           const actions = cells.at(-1)?.getBoundingClientRect();
