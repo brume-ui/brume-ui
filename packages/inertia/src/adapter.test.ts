@@ -52,6 +52,83 @@ describe('createInertiaAdapter', () => {
   });
 });
 
+/*
+ * The server answers with its own canonical URL (Laravel: keys sorted, brackets and spaces
+ * percent-encoded), and Inertia copies the request's hash onto it only when the two match byte for
+ * byte. The adapter keeps the hash itself.
+ */
+describe('createInertiaAdapter keeps the URL hash', () => {
+  type Page = { url: string };
+  type Hook = (page: Page) => void;
+
+  function visitHook(url: string): Hook {
+    let hook: Hook | undefined;
+    vi.spyOn(router, 'visit').mockImplementation(((
+      _url: string,
+      options: { onBeforeUpdate?: Hook },
+    ) => {
+      hook = options.onBeforeUpdate;
+    }) as never);
+    createInertiaAdapter().visit(url, { only: ['envelope'] });
+    if (!hook) throw new Error('visit passed no onBeforeUpdate');
+    return hook;
+  }
+
+  function land(hook: Hook, responseUrl: string): string {
+    const page = { url: responseUrl };
+    hook(page);
+    return page.url;
+  }
+
+  it.each([
+    ['reordered query', '/p?sort=amount&q=BR#tabs=second', '/p?q=BR&sort=amount'],
+    ['encoded brackets', '/p?filter[status]=paid#tabs=second', '/p?filter%5Bstatus%5D=paid'],
+    [
+      'array filter keys',
+      '/p?page=2&filter[status][]=paid&filter[status][]=new#tabs=second',
+      '/p?filter%5Bstatus%5D%5B0%5D=paid&filter%5Bstatus%5D%5B1%5D=new&page=2',
+    ],
+    ['a search with a space', '/p?q=BR+2026#tabs=second', '/p?q=BR%202026'],
+  ])('%s: the response URL keeps the hash', (_what, requested, response) => {
+    window.history.replaceState(null, '', '/p#tabs=second');
+    expect(land(visitHook(requested), response)).toBe(`${response}#tabs=second`);
+  });
+
+  it('a tab switched while the visit is in flight wins', () => {
+    window.history.replaceState(null, '', '/p?q=BR#tabs=first');
+    const hook = visitHook('/p?sort=amount&q=BR#tabs=first');
+    window.history.replaceState(null, '', '/p?q=BR#tabs=second');
+    expect(land(hook, '/p?q=BR&sort=amount')).toBe('/p?q=BR&sort=amount#tabs=second');
+  });
+
+  it('a hash the caller asked for wins over the address bar', () => {
+    window.history.replaceState(null, '', '/p#tabs=first');
+    expect(land(visitHook('/p?page=2#tabs=third'), '/p?page=2')).toBe('/p?page=2#tabs=third');
+  });
+
+  it('a redirect to another path is left alone', () => {
+    window.history.replaceState(null, '', '/p#tabs=first');
+    expect(land(visitHook('/p?sort=a#tabs=first'), '/login')).toBe('/login');
+  });
+
+  it('no hash anywhere stays no hash', () => {
+    window.history.replaceState(null, '', '/p');
+    expect(land(visitHook('/p?b=1&a=2'), '/p?a=2&b=1')).toBe('/p?a=2&b=1');
+  });
+
+  it('reload keeps the live hash', () => {
+    window.history.replaceState(null, '', '/p?sort=a&q=x+y#tabs=first');
+    let hook: Hook | undefined;
+    vi.spyOn(router, 'reload').mockImplementation(((options: { onBeforeUpdate?: Hook }) => {
+      hook = options.onBeforeUpdate;
+    }) as never);
+    createInertiaAdapter().reload({ only: ['envelope'] });
+    if (!hook) throw new Error('reload passed no onBeforeUpdate');
+    window.history.replaceState(null, '', '/p?sort=a&q=x+y#tabs=second');
+    expect(land(hook, '/p?q=x%20y&sort=a')).toBe('/p?q=x%20y&sort=a#tabs=second');
+  });
+});
+
 describe('createInertiaAdapter request', () => {
   it('delegates to fetchJson (fetch with CSRF-aware JSON headers)', async () => {
     const fetchMock = vi.fn(async () => new Response('{"ok":1}', { status: 200 }));

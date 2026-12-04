@@ -60,6 +60,25 @@ describe('BrumeRemotePage', () => {
     expect(window.scrollTo).toHaveBeenCalledTimes(1);
   });
 
+  it('a visit keeps its hash, and a tab switched while it loads is not undone', async () => {
+    window.history.replaceState(null, '', '/admin/p#tabs=first');
+    let answer: (res: HttpResponse) => void = () => {};
+    const { adapter } = mount((req) =>
+      !req.url.includes('?')
+        ? { status: 200, data: dashboard('Home') }
+        : new Promise<HttpResponse>((resolve) => {
+            answer = resolve;
+          }),
+    );
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy();
+    act(() => adapter.visit('/admin/p?sort=a&q=x+y&filter[s][]=1#tabs=first'));
+    expect(adapter.currentUrl()).toBe('/admin/p?sort=a&q=x+y&filter[s][]=1#tabs=first');
+    act(() => adapter.replaceUrl?.('/admin/p?sort=a&q=x+y&filter[s][]=1#tabs=second'));
+    await act(async () => answer({ status: 200, data: dashboard('Sorted') }));
+    expect(await screen.findByRole('heading', { name: 'Sorted' })).toBeTruthy();
+    expect(adapter.currentUrl()).toBe('/admin/p?sort=a&q=x+y&filter[s][]=1#tabs=second');
+  });
+
   it('shows an error page envelope as the page, whatever its status', async () => {
     mount(() => ({
       status: 404,
