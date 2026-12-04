@@ -308,23 +308,27 @@ describe('fixed columns and column groups through GridView', () => {
     expect(sticky(th('收件人姓名'))).toBe(false);
   });
 
-  it('lists grouped columns together under the group label in the column menu', async () => {
+  it('lists grouped columns under their group label, as a plain checkbox list, in the column menu', async () => {
     const user = userEvent.setup();
     renderWithBrume(<GridView page={page} />, { url: '/admin/orders' });
     await user.click(screen.getByRole('button', { name: '顯示欄位' }));
-    const items = await screen.findAllByRole('treeitem');
-    expect(items.map((i) => [i.textContent, i.getAttribute('aria-level')])).toEqual([
-      ['編號', '1'],
-      ['名稱', '1'],
-      ['金額', '1'],
-      ['小計', '2'],
-      ['總計', '2'],
-      ['收件人', '1'],
-      ['收件人姓名', '2'],
-      ['電話', '2'],
-      ['明細', '1'],
-      ['狀態', '1'],
+    const menu = await screen.findByRole('group', { name: '顯示欄位' });
+    // No tree, no select-all or collapse controls: one checkbox per column, in column order.
+    expect(screen.queryByRole('tree')).toBeNull();
+    expect(within(menu).queryAllByRole('button')).toEqual([]);
+    expect(within(menu).getAllByRole('checkbox')).toEqual(
+      ['編號', '名稱', '小計', '總計', '收件人姓名', '電話', '明細', '狀態'].map((name) =>
+        within(menu).getByRole('checkbox', { name }),
+      ),
+    );
+    // Each group's members form a group named by its (non-interactive) label.
+    const money = within(menu).getByRole('group', { name: '金額' });
+    expect(within(money).getAllByRole('checkbox')).toEqual([
+      within(menu).getByRole('checkbox', { name: '小計' }),
+      within(menu).getByRole('checkbox', { name: '總計' }),
     ]);
+    const recipient = within(menu).getByRole('group', { name: '收件人' });
+    expect(within(recipient).getAllByRole('checkbox')).toHaveLength(2);
   });
 
   it('keeps offsets, spans, edges and the expanded row right while columns are hidden and shown (Review Focus 1)', async () => {
@@ -360,15 +364,15 @@ describe('fixed columns and column groups through GridView', () => {
     check({ left: { 編號: '88px', 名稱: '188px' }, gone: [], spans: { 金額: '2', 收件人: '2' } });
 
     await user.click(screen.getByRole('button', { name: '顯示欄位' }));
-    await user.click(await screen.findByRole('treeitem', { name: '名稱' }));
-    await user.click(screen.getByRole('treeitem', { name: '總計' }));
+    await user.click(await screen.findByRole('checkbox', { name: '名稱' }));
+    await user.click(screen.getByRole('checkbox', { name: '總計' }));
     check({ left: { 編號: '88px' }, gone: ['名稱', '總計'], spans: { 金額: '1', 收件人: '2' } });
     // The hidden fixed column is not replaced by its neighbour.
     expect(sticky(th('小計'))).toBe(false);
     expect(cell('A-1').hasAttribute('data-more-before')).toBe(false);
 
-    await user.click(screen.getByRole('treeitem', { name: '名稱' }));
-    await user.click(screen.getByRole('treeitem', { name: '總計' }));
+    await user.click(screen.getByRole('checkbox', { name: '名稱' }));
+    await user.click(screen.getByRole('checkbox', { name: '總計' }));
     check({ left: { 編號: '88px', 名稱: '188px' }, gone: [], spans: { 金額: '2', 收件人: '2' } });
     // The drag handles are still there, and a cell in edit mode leaves the layout alone.
     expect(screen.getAllByRole('button', { name: /^拖曳排序：/ })).toHaveLength(2);

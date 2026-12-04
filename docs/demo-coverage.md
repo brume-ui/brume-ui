@@ -8,7 +8,7 @@
 
 來源格式 `brume-ui:path#symbol`／`brume-laravel:path#symbol` 明確標示 repository；PHP 來源指向成對 sibling 的相對路徑，不要求 UI-only CI 有 sibling。根層 catalog 保留所有舊 route，新增 `#/demos` 為相同目錄別名；未知路由回目錄。catalog 包含 memory/visual/contract 情境；Task 5 的兩個 database 入口連到獨立 Laravel workbench http://127.0.0.1:8100/admin/compositions，需後端啟動及先套用 README 的窄範圍升級。
 
-盤點列數：448；GAP-T2 0，GAP-T3 0，GAP-T4 0，GAP-T5 0，GAP-T6 0，READY 448。catalog 情境：287。
+盤點列數：449；GAP-T2 0，GAP-T3 0，GAP-T4 0，GAP-T5 0，GAP-T6 0，READY 449。catalog 情境：287。
 
 ## 既有可用情境
 
@@ -567,3 +567,4 @@ Task 6：47 個原始 GAP-T6 全數有聚焦目標。28 個 lifecycle 為實際 
 | `grid.columnGroups`                | 一層複合表頭：群組 `th scope="colgroup"`、跨可見欄數，全部隱藏時消失；欄位選單依群組成樹。 操作：「顯示欄位」隱藏群組內的欄。 結果：與描述一致。                                                                          | READY | `#/list-layout / memory`                                                                                                 | `brume-ui:packages/react/src/components/data-table.tsx; brume-ui:packages/renderer/src/grid/toolbar.tsx`                  |
 | `react.DropdownButton.action-item` | `DropdownButton` 的動作項目（`type: 'action'`），由列表工具列下拉使用。 操作：「更多工具」的封存與通知客戶。 結果：選取後執行動作。                                                                                       | READY | `#/list-tools / memory`                                                                                                  | `brume-ui:packages/react/src/components/dropdown-button.tsx`                                                              |
 | `react.ActionMenu.link-item`       | `ActionMenu` 的連結項目（`href`、`newTab`），由列工具連結使用。 操作：⋯ 選單的「電子收據」。 結果：是真的 `<a>`，新分頁帶 `rel="noopener noreferrer"`。                                                                   | READY | `#/list-tools?at=%2Fadmin%2Flist-tools%23tabs%3Dsecond / memory`                                                         | `brume-ui:packages/react/src/components/action-menu.tsx`                                                                  |
+| `react.CheckboxGroup.sections`     | `CheckboxGroup` 的分節（`sections`）：分節名稱是純文字標題，成員縮排並組成具名 `group`；列表的顯示欄位選單用它呈現欄位群組。 操作：「顯示欄位」選單的「金額」「收件人」。 結果：沒有樹、全選或收合，勾選成員即隱藏該欄。  | READY | `#/list-layout / memory`                                                                                                 | `brume-ui:packages/react/src/components/checkbox-group.tsx`                                                               |
