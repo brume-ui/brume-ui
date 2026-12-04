@@ -1,10 +1,11 @@
 import { Button, Dialog, useBrume } from '@brume-ui/brume-react';
 import type { PageNode } from '@brume-ui/brume-schema';
-import { useRef, useState } from 'react';
+import { type RefObject, useRef, useState } from 'react';
 import { FragmentBody } from './fragment-body';
 import { isButtonHref } from './safe-href';
 import { TriggerButton } from './trigger-button';
 import { useFragment } from './use-fragment';
+import { useOpenings } from './use-openings';
 
 type DialogTableDef = Extract<PageNode, { type: 'dialogTable' }>;
 
@@ -47,27 +48,60 @@ function TableContent({ url }: { url: string }) {
   );
 }
 
+export interface DialogTableDialogProps {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  title: string;
+  size?: DialogTableDef['size'];
+  /** Fetched on every opening (with `page=N` once paged). */
+  url: string;
+  /** Where focus goes on close (the element that opened it). */
+  restoreFocusRef?: RefObject<HTMLElement | null>;
+}
+
+/** The dialog itself, opened and closed by its owner; every opening starts again at page 1. */
+export function DialogTableDialog({
+  open,
+  onOpenChange,
+  title,
+  size,
+  url,
+  restoreFocusRef,
+}: DialogTableDialogProps) {
+  const opening = useOpenings(open);
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      size={size}
+      restoreFocusRef={restoreFocusRef}
+    >
+      <TableContent key={opening} url={url} />
+    </Dialog>
+  );
+}
+
 /** A dialog holding a lazily fetched table, with previous/next when the server pages it. */
 export function DialogTableNode({ node }: { node: DialogTableDef }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const [opening, setOpening] = useState({ open: false, n: 0 });
+  const [open, setOpen] = useState(false);
   return (
     <>
       <TriggerButton
         ref={trigger}
         trigger={node.trigger}
         disabled={!isButtonHref(node.url)}
-        onClick={() => setOpening((o) => ({ open: true, n: o.n + 1 }))}
+        onClick={() => setOpen(true)}
       />
-      <Dialog
-        open={opening.open}
-        onOpenChange={(open) => setOpening((o) => ({ ...o, open }))}
+      <DialogTableDialog
+        open={open}
+        onOpenChange={setOpen}
         title={node.title}
         size={node.size}
+        url={node.url}
         restoreFocusRef={trigger}
-      >
-        <TableContent key={opening.n} url={node.url} />
-      </Dialog>
+      />
     </>
   );
 }
