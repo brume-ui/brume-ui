@@ -1075,6 +1075,27 @@ describe('DataTable column groups', () => {
     expect(screen.getByRole('cell', { name: 'A-1' }).hasAttribute('headers')).toBe(false);
   });
 
+  it('gives each group, and each run of ungrouped columns, its own colgroup', () => {
+    const { container } = render(
+      ui({
+        selection: { selected: new Set(), onChange: () => {}, rowLabel: (r) => r.no },
+        rowActions: () => null,
+      }),
+    );
+    // [select, 編號] [小計, 折扣, 總計] [姓名, 電話] [actions]
+    const sizes = Array.from(container.querySelectorAll('table > colgroup')).map(
+      (g) => g.querySelectorAll('col').length,
+    );
+    expect(sizes).toEqual([2, 3, 2, 1]);
+  });
+
+  it('keeps a single colgroup when no group shows', () => {
+    const { container } = render(
+      ui({ columns: orderColumns(['subtotal', 'discount', 'total', 'name', 'phone']) }),
+    );
+    expect(container.querySelectorAll('table > colgroup')).toHaveLength(1);
+  });
+
   it('keeps a full-width expanded row', () => {
     render(
       ui({

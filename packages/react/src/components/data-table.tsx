@@ -197,6 +197,23 @@ function alignClass(col: { align?: 'start' | 'end'; numeric?: boolean }) {
   return col.numeric || col.align === 'end' ? 'br:text-right' : 'br:text-left';
 }
 
+/**
+ * One `<colgroup>` per column group and per run of ungrouped columns, so a `scope="colgroup"`
+ * header covers exactly its own columns (by the HTML table model a single colgroup would let it
+ * reach later ungrouped cells too).
+ */
+function colgroupRuns(cols: Array<{ key: string; group?: number; col: ReactElement }>) {
+  const runs: Array<{ key: string; cols: ReactElement[] }> = [];
+  let current: number | undefined | null = null;
+  for (const { key, group, col } of cols) {
+    const last = runs[runs.length - 1];
+    if (last && group === current) last.cols.push(col);
+    else runs.push({ key, cols: [col] });
+    current = group;
+  }
+  return runs.map((run) => <colgroup key={run.key}>{run.cols}</colgroup>);
+}
+
 interface SortableState {
   dragging: boolean;
   /** Where the drop line goes while another row hovers this one. */
@@ -515,14 +532,48 @@ export function DataTable<T>({
         style={{ minWidth: minTableWidth(columns, extraWidths) }}
       >
         {caption ? <caption className="br:sr-only">{caption}</caption> : null}
-        <colgroup>
-          {reorder ? <col style={{ width: HANDLE_COLUMN_WIDTH }} /> : null}
-          {selection ? <col style={{ width: SELECT_COLUMN_WIDTH }} /> : null}
-          {columns.map((col) => (
-            <col key={col.key} style={col.width ? { width: col.width } : undefined} />
-          ))}
-          {rowActions ? <col style={{ width: actionsColumn.width }} /> : null}
-        </colgroup>
+        {groups ? (
+          colgroupRuns([
+            ...(reorder
+              ? [
+                  {
+                    key: HANDLE_ID,
+                    col: <col key={HANDLE_ID} style={{ width: HANDLE_COLUMN_WIDTH }} />,
+                  },
+                ]
+              : []),
+            ...(selection
+              ? [
+                  {
+                    key: SELECT_ID,
+                    col: <col key={SELECT_ID} style={{ width: SELECT_COLUMN_WIDTH }} />,
+                  },
+                ]
+              : []),
+            ...columns.map((col) => ({
+              key: col.key,
+              group: groups.byKey.get(col.key),
+              col: <col key={col.key} style={col.width ? { width: col.width } : undefined} />,
+            })),
+            ...(rowActions
+              ? [
+                  {
+                    key: ACTIONS_ID,
+                    col: <col key={ACTIONS_ID} style={{ width: actionsColumn.width }} />,
+                  },
+                ]
+              : []),
+          ])
+        ) : (
+          <colgroup>
+            {reorder ? <col style={{ width: HANDLE_COLUMN_WIDTH }} /> : null}
+            {selection ? <col style={{ width: SELECT_COLUMN_WIDTH }} /> : null}
+            {columns.map((col) => (
+              <col key={col.key} style={col.width ? { width: col.width } : undefined} />
+            ))}
+            {rowActions ? <col style={{ width: actionsColumn.width }} /> : null}
+          </colgroup>
+        )}
         <thead>
           {table.getHeaderGroups().map((group) => {
             const span = groups ? 2 : undefined;
