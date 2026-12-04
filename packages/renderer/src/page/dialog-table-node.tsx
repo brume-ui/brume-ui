@@ -12,13 +12,14 @@ function TableContent({ url }: { url: string }) {
   const { t } = useBrume();
   const [requested, setRequested] = useState(1);
   const fragment = useFragment(url, { page: requested });
-  const current = fragment.page ?? requested;
+  // The server's page once it answered; the asked-for page while loading or after a failure.
+  const current = fragment.status === 'ready' ? (fragment.page ?? requested) : requested;
   const paged = fragment.page !== undefined || fragment.hasMore !== undefined;
   const busy = fragment.status === 'loading';
   return (
     <div className="br:flex br:flex-col br:gap-3">
       <FragmentBody fragment={fragment} />
-      {paged && fragment.status !== 'error' ? (
+      {paged ? (
         <nav
           aria-label={t('pagination.label')}
           className="br:flex br:items-center br:justify-end br:gap-3"
@@ -35,7 +36,7 @@ function TableContent({ url }: { url: string }) {
           <Button
             variant="secondary"
             size="sm"
-            disabled={busy || fragment.hasMore !== true}
+            disabled={busy || fragment.status !== 'ready' || fragment.hasMore !== true}
             onClick={() => setRequested(current + 1)}
           >
             {t('pagination.next')}

@@ -3,6 +3,7 @@ import type { AfterSave, FormSubmitSuccess, PageNode } from '@brume-ui/brume-sch
 import { useMemo, useRef, useState } from 'react';
 import { FormDialog } from '../form/form-dialog';
 import { useFormLoader } from '../grid/resource/use-form-loader';
+import { followSaved } from './followup';
 import { isButtonHref } from './safe-href';
 import { TriggerButton } from './trigger-button';
 
@@ -31,14 +32,9 @@ export function DialogFormNode({ node }: { node: DialogFormDef }) {
     loader.clear();
   }
   function saved(result: FormSubmitSuccess, after: AfterSave) {
-    const redirect = result.feedback?.redirect;
-    if (redirect) {
-      if (isSafeHref(redirect)) adapter.visit(redirect);
-      return;
-    }
-    const next = after === 'view' ? result.urls.view : undefined;
-    if (next && isSafeHref(next)) {
-      adapter.visit(next);
+    const target = result.feedback?.redirect ?? (after === 'view' ? result.urls.view : undefined);
+    if (target !== undefined) {
+      followSaved(adapter, target);
       return;
     }
     const again =
@@ -46,7 +42,7 @@ export function DialogFormNode({ node }: { node: DialogFormDef }) {
     if (again && isSafeHref(again)) void loader.load(again);
     else close();
     // The page behind the dialog shows the new data.
-    adapter.reload({ only: ['envelope'] });
+    followSaved(adapter);
   }
   return (
     <>

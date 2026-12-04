@@ -401,3 +401,37 @@ describe('embedded Grid', () => {
     expect(adapter.currentUrl()).toContain('sort=');
   });
 });
+
+describe('a form node in a modal context', () => {
+  it('is the notice, never a form', async () => {
+    const form = {
+      type: 'form',
+      title: 'F',
+      name: 'f',
+      formId: 'f',
+      mode: 'create',
+      form: { layout: 'stacked', nodes: [] },
+      values: {},
+      submit: { method: 'post', url: '/f', label: 'Save' },
+      after: { options: ['list'], default: 'list' },
+      presentation: 'page',
+      size: 'md',
+    };
+    const user = (await import('@testing-library/user-event')).default.setup();
+    renderWithBrume(
+      <CustomPageView
+        page={page([
+          {
+            type: 'modal',
+            trigger: { label: 'Open' },
+            title: 'M',
+            children: [{ type: 'form', form } as never],
+          },
+        ])}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    expect(screen.getByTestId('not-available')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});

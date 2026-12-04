@@ -188,4 +188,101 @@ describe('embedded forms', () => {
     );
     for (const r of requests(adapter.calls)) expect(r.url).not.toContain('somewhere-else');
   });
+
+  it('a saved create form shows its defaults again after the reload, with one request', async () => {
+    const user = userEvent.setup();
+    const { adapter, rerender } = renderWithBrume(
+      <CustomPageView page={pageOf([node(form('a'))])} />,
+      { respond: () => ok() },
+    );
+    const input = () => screen.getByLabelText('Name') as HTMLInputElement;
+    await user.type(input(), 'first');
+    await user.click(screen.getByRole('button', { name: 'Save a' }));
+    await waitFor(() => expect(adapter.calls.some((c) => c.fn === 'reload')).toBe(true));
+    // not before the reload has delivered the new schema
+    expect(input().value).toBe('first');
+    rerender(<CustomPageView page={pageOf([node(form('a'))])} />);
+    expect(input().value).toBe('');
+    expect(requests(adapter.calls)).toHaveLength(1);
+  });
+
+  it('a saved edit form shows the reloaded, normalised values', async () => {
+    const user = userEvent.setup();
+    const edit = (value: string) =>
+      form('a', [text('name')], { mode: 'edit', values: { name: value } });
+    const { adapter, rerender } = renderWithBrume(
+      <CustomPageView page={pageOf([node(edit('old'))])} />,
+      { respond: () => ok() },
+    );
+    const input = () => screen.getByLabelText('Name') as HTMLInputElement;
+    await user.clear(input());
+    await user.type(input(), '  typed  ');
+    await user.click(screen.getByRole('button', { name: 'Save a' }));
+    await waitFor(() => expect(adapter.calls.some((c) => c.fn === 'reload')).toBe(true));
+    expect(input().value).toBe('  typed  ');
+    rerender(<CustomPageView page={pageOf([node(edit('typed'))])} />);
+    expect(input().value).toBe('typed');
+  });
+
+  it('only the saved form remounts; a sibling keeps its typed value', async () => {
+    const user = userEvent.setup();
+    const { adapter, rerender } = renderWithBrume(
+      <CustomPageView page={pageOf([node(form('a')), node(form('b'))])} />,
+      { respond: () => ok() },
+    );
+    const a = screen.getByRole('group', { name: 'Form a' });
+    const b = screen.getByRole('group', { name: 'Form b' });
+    await user.type(within(a).getByLabelText('Name'), 'x');
+    await user.type(within(b).getByLabelText('Name'), 'keep me');
+    await user.click(within(a).getByRole('button', { name: 'Save a' }));
+    await waitFor(() => expect(adapter.calls.some((c) => c.fn === 'reload')).toBe(true));
+    rerender(<CustomPageView page={pageOf([node(form('a')), node(form('b'))])} />);
+    const a2 = screen.getByRole('group', { name: 'Form a' });
+    const b2 = screen.getByRole('group', { name: 'Form b' });
+    expect((within(a2).getByLabelText('Name') as HTMLInputElement).value).toBe('');
+    expect((within(b2).getByLabelText('Name') as HTMLInputElement).value).toBe('keep me');
+  });
+
+  describe('Enter', () => {
+    const setup = () =>
+      renderWithBrume(
+        <CustomPageView
+          page={pageOf([
+            node(
+              form('a', [
+                text('name'),
+                { type: 'textarea', name: 'bio', label: 'Bio' } as FieldDef,
+              ]),
+            ),
+          ])}
+        />,
+        { respond: () => ok() },
+      );
+
+    it('in a single-line input submits once', async () => {
+      const user = userEvent.setup();
+      const { adapter } = setup();
+      await user.type(screen.getByLabelText('Name'), 'x{Enter}');
+      await waitFor(() => expect(requests(adapter.calls)).toHaveLength(1));
+      await act(async () => {});
+      expect(requests(adapter.calls)).toHaveLength(1);
+    });
+
+    it('in a textarea does not submit', async () => {
+      const user = userEvent.setup();
+      const { adapter } = setup();
+      await user.type(screen.getByLabelText('Bio'), 'a{Enter}b');
+      await act(async () => {});
+      expect(requests(adapter.calls)).toHaveLength(0);
+    });
+
+    it('during IME composition does not submit', async () => {
+      const { adapter } = setup();
+      const input = screen.getByLabelText('Name');
+      fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+      await act(async () => {});
+      expect(requests(adapter.calls)).toHaveLength(0);
+    });
+  });
 });

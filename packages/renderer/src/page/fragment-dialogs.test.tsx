@@ -299,6 +299,27 @@ describe('dialogTable', () => {
     await screen.findByText('ok');
   });
 
+  it('keeps the pager usable when a page request fails: previous still works', async () => {
+    const user = userEvent.setup();
+    const { adapter } = renderWithBrume(<CustomPageView page={pageOf([dt()])} />, {
+      respond: (req) => {
+        const page = Number(/page=(\d+)/.exec(req.url)?.[1]);
+        return page === 2
+          ? { status: 500, data: {} }
+          : fragment([table(`row-${page}`)], { page, hasMore: true });
+      },
+    });
+    await user.click(screen.getByRole('button', { name: 'Rows' }));
+    await screen.findByText('row-1');
+    await user.click(screen.getByRole('button', { name: '下一頁' }));
+    await screen.findByRole('alert');
+    const prev = screen.getByRole('button', { name: '上一頁' }) as HTMLButtonElement;
+    expect(prev.disabled).toBe(false);
+    await user.click(prev);
+    await screen.findByText('row-1');
+    expect(fragRequests(adapter.calls).at(-1)?.url).toBe('/frag/t?sort=asc&page=1');
+  });
+
   it('never fetches an unsafe URL', async () => {
     const respond = vi.fn(() => fragment([]));
     renderWithBrume(<CustomPageView page={pageOf([dt('javascript:alert(1)')])} />, { respond });
