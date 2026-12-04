@@ -25,18 +25,22 @@ const hashOf = (url: string) => {
  * server rarely writes a query string the way the client did (Laravel sorts the keys and
  * percent-encodes brackets and spaces), so a Grid sort or filter would drop the tab hash. The hook
  * runs after Inertia has worked out the URL and before the page is set, so nothing renders in
- * between. A response on another path (a redirect) is left alone. When the caller asked for the
- * hash the address already had, the address bar's hash when the response lands wins (a tab switched
- * while the request was in flight is kept); a different hash the caller asked for wins otherwise.
+ * between. A response on another path (a redirect) is left alone. When the caller stays on this
+ * page and asked for the hash the address already had, the address bar's hash when the response
+ * lands wins (a tab switched while the request was in flight is kept); a different hash the caller
+ * asked for wins otherwise. A visit to another page takes only the hash it asked for, so a tab
+ * switched here meanwhile does not travel with it.
  */
 function keepHash(requestedUrl: string) {
   const requested = hashOf(requestedUrl);
   const atStart = window.location.hash;
+  const startPath = window.location.pathname;
   return (page: { url: string }) => {
     const next = new URL(page.url, window.location.origin);
     const asked = new URL(requestedUrl, window.location.href);
     if (next.origin !== asked.origin || next.pathname !== asked.pathname) return;
-    const want = requested === atStart ? window.location.hash : requested;
+    const samePage = asked.pathname === startPath;
+    const want = samePage && requested === atStart ? window.location.hash : requested;
     page.url = next.pathname + next.search + want;
   };
 }

@@ -101,6 +101,13 @@ describe('createInertiaAdapter keeps the URL hash', () => {
     expect(land(hook, '/p?q=BR&sort=amount')).toBe('/p?q=BR&sort=amount#tabs=second');
   });
 
+  it('a visit to another page does not pick up a tab switched on this one', () => {
+    window.history.replaceState(null, '', '/p');
+    const hook = visitHook('/orders/5/edit');
+    window.history.replaceState(null, '', '/p#tabs=second');
+    expect(land(hook, '/orders/5/edit')).toBe('/orders/5/edit');
+  });
+
   it('a hash the caller asked for wins over the address bar', () => {
     window.history.replaceState(null, '', '/p#tabs=first');
     expect(land(visitHook('/p?page=2#tabs=third'), '/p?page=2')).toBe('/p?page=2#tabs=third');
