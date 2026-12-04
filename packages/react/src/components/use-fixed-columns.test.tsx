@@ -50,4 +50,11 @@ describe('useFixedColumns', () => {
     render(<Probe left={[]} right={[]} />);
     expect(screen.getByText('off')).toBeTruthy();
   });
+
+  it('reads nothing on a table without fixed columns', () => {
+    layout(1000);
+    const parse = vi.spyOn(JSON, 'parse');
+    render(<Probe left={[]} right={[]} />);
+    expect(parse).not.toHaveBeenCalled();
+  });
 });

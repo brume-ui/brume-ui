@@ -94,6 +94,8 @@ export function useFixedColumns({
     observer: ResizeObserver | null;
   } | null>(null);
   useLayoutEffect(() => {
+    // A table without fixed columns has nothing to read (and nothing to unsubscribe).
+    if (!any && !subscription.current) return;
     const scroller = scrollRef.current;
     const list = JSON.parse(key) as string[];
     const elements = list.map((id) => cells.current.get(id));
