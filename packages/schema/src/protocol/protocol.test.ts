@@ -106,6 +106,7 @@ describe('fragment protocol', () => {
     'lazy-modal.json': /lazy modal is not allowed inside a fragment/,
     'dialog-table.json': /dialogTable is not allowed inside a fragment/,
     'card-tool-dialog-table.json': /dialogTable is not allowed inside a fragment/,
+    'card-tool-lazy-modal.json': /lazy modal is not allowed inside a fragment/,
   };
 
   it('has a named rule for every semantic fixture', () => {

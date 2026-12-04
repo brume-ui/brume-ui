@@ -44,7 +44,13 @@ JSON Schema（`schema/v0.json`）只表達形狀。下面「跨節點規則」JS
 | `divider`     | `label?`                                                                                                                                      | 分隔線                                                                                          |
 | `component`   | `name`、`props?`                                                                                                                              | 自訂元件參照（同 `ComponentRef`）                                                               |
 | `grid`        | —                                                                                                                                             | 標出嵌入 Grid 的位置，Grid 的 schema 在 `page.grid`                                             |
-| `form`        | `form: FormPage`                                                                                                                              | 內嵌的完整表單，送出走表單自己的 `submit.url`（XHR／JSON）                                      |
+| `form`        | `form: FormPage`、`followAfter?: boolean`                                                                                                     | 內嵌的完整表單，送出走表單自己的 `submit.url`（XHR／JSON）；儲存後見下方                        |
+
+內嵌 `form` 儲存成功後：
+
+- 伺服器回了 `feedback.redirect`（且通過網址白名單）：前往該網址。
+- 否則 `followAfter: true`：照 `form.after.default` 前往，規則與獨立表單頁相同（`list` 用 `urls.list`，沒有就用 `form.listUrl`；其他用 `urls[after]`）。目標就是目前頁面（路徑加查詢字串相同）時改為重新載入。
+- 否則（沒有 `followAfter`，或目標缺少、不安全）：重新載入頁面的 envelope，這張表單從新 schema 重來，其他表單保留輸入。
 
 `TabDef` = `{ key, label, badge?: number, tooltip? }` 加上下面其中一種：
 

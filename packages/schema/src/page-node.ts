@@ -116,8 +116,12 @@ export type PageNode =
   | ComponentRef
   /** Marks where `page.grid` is drawn; at most one per page. */
   | { type: 'grid' }
-  /** A full form, submitted by XHR to its own URL. */
-  | { type: 'form'; form: FormPage };
+  /**
+   * A full form, submitted by XHR to its own URL. After a successful save the page reloads, unless
+   * `followAfter` is true: then it goes where `form.after.default` says (the standalone form page's
+   * rule). A server `feedback.redirect` wins either way.
+   */
+  | { type: 'form'; form: FormPage; followAfter?: boolean };
 
 /** Recursive: refers to itself by `$id`, emitted as `#/$defs/PageNode`. */
 export const PageNodeRaw = Type.Recursive(
@@ -227,7 +231,11 @@ export const PageNodeRaw = Type.Recursive(
       Type.Object({ type: Type.Literal('divider'), label: Type.Optional(Type.String()) }),
       ComponentRefSchema,
       Type.Object({ type: Type.Literal('grid') }),
-      Type.Object({ type: Type.Literal('form'), form: FormPageSchema }),
+      Type.Object({
+        type: Type.Literal('form'),
+        form: FormPageSchema,
+        followAfter: Type.Optional(Type.Boolean()),
+      }),
     ]);
   },
   { $id: 'PageNode' },
