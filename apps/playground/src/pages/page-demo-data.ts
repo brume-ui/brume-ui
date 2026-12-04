@@ -11,6 +11,9 @@ export const FRAGMENT_URLS = {
   notice: `${FRAGMENT_BASE}/notice`,
   empty: `${FRAGMENT_BASE}/empty`,
   broken: `${FRAGMENT_BASE}/broken`,
+  missing: `${FRAGMENT_BASE}/missing`,
+  invalid: `${FRAGMENT_BASE}/invalid`,
+  hang: `${FRAGMENT_BASE}/hang`,
   invoices: `${FRAGMENT_BASE}/invoices`,
 } as const;
 export const DIALOG_FORM_URL = `${PAGE_DEMO_URL}/dialog-form`;
@@ -409,6 +412,32 @@ export function buildPageDemo(url: string, db: OrderDb, state: PageDemoState): C
               },
               { type: 'alert', tone: 'danger', title: '危險', text: '四種以上的色調都能用。' },
             ],
+          },
+        ],
+      },
+      {
+        type: 'card',
+        title: '載入失敗情境',
+        description: '延遲視窗的路由回 404、回傳不合格式的內容，或一直沒有回應。',
+        collapsible: true,
+        children: [
+          {
+            type: 'row',
+            columns: [
+              { label: '延遲視窗（404）', url: FRAGMENT_URLS.missing },
+              { label: '延遲視窗（內容無效）', url: FRAGMENT_URLS.invalid },
+              { label: '延遲視窗（沒有回應）', url: FRAGMENT_URLS.hang },
+            ].map(({ label, url }) => ({
+              width: 4,
+              children: [
+                {
+                  type: 'modal' as const,
+                  trigger: { label, variant: 'outline' as const },
+                  title: label,
+                  lazyUrl: url,
+                },
+              ],
+            })),
           },
         ],
       },

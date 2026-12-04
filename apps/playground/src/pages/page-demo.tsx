@@ -9,7 +9,7 @@ import {
 } from '@brume-ui/brume-react';
 import { BrumePageView, createRegistry, RegistryProvider } from '@brume-ui/brume-renderer';
 import { type MenuItem, SCHEMA_VERSION } from '@brume-ui/brume-schema';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSettings } from '../settings';
 import { DemoGuide } from './demo-guide';
 import { createOrderDb, type OrderDb } from './grid-data';
@@ -58,7 +58,7 @@ function usePageServer(db: OrderDb, state: PageDemoState, initialUrl: string): S
   const [log, setLog] = useState<string[]>([]);
   const note = useRef((line: string) => setLog((lines) => [...lines.slice(-49), line]));
   const adapter = useMemo<BrumeAdapter>(() => {
-    const respond = createPageDemoResponder(db, state);
+    const respond = createPageDemoResponder(db, state, (line) => note.current(line));
     const base = createMemoryAdapter(initialUrl, {
       respond: (req) => {
         note.current(`request ${req.method.toUpperCase()} ${req.url}`);
@@ -88,6 +88,11 @@ function usePageServer(db: OrderDb, state: PageDemoState, initialUrl: string): S
       },
     };
   }, [db, state, initialUrl]);
+  // Keep the browser address in step (without a history entry), so a real reload reopens the demo
+  // at the same Grid query and tab.
+  useEffect(() => {
+    window.history.replaceState(null, '', `#/page?at=${encodeURIComponent(url)}`);
+  }, [url]);
   return { adapter, url, version, log };
 }
 

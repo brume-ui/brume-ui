@@ -101,6 +101,27 @@ describe('page demo fake server', () => {
     ).toBe(500);
   });
 
+  it('answers 404 with the header, serves an invalid fragment, and hangs until aborted', async () => {
+    const lines: string[] = [];
+    const db = createOrderDb();
+    const respond = createPageDemoResponder(db, createPageDemoState(), (line) => lines.push(line));
+    expect(
+      (await respond({ method: 'get', url: FRAGMENT_URLS.missing, headers: frag })).status,
+    ).toBe(404);
+    const invalid = await respond({ method: 'get', url: FRAGMENT_URLS.invalid, headers: frag });
+    expect(validateFragmentResponse(invalid.data).ok).toBe(false);
+    const controller = new AbortController();
+    const pending = respond({
+      method: 'get',
+      url: FRAGMENT_URLS.hang,
+      headers: frag,
+      signal: controller.signal,
+    });
+    controller.abort();
+    expect((await pending).status).toBe(0);
+    expect(lines).toEqual([`abort ${FRAGMENT_URLS.hang}`]);
+  });
+
   it('pages the invoices in three pages and fails page 3 once', async () => {
     const { respond } = setup();
     const get = (page: number) =>

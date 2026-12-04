@@ -34,13 +34,37 @@ function fragment(body: Omit<FragmentResponse, 'schemaVersion'>): HttpResponse {
   return { status: 200, data: { schemaVersion: SCHEMA_VERSION, ...body } };
 }
 
-async function respondFragment(req: HttpRequest, state: PageDemoState): Promise<HttpResponse> {
+type Log = (line: string) => void;
+
+/** Never answers; resolves (as an aborted request) only when the page cancels it. */
+function hang(req: HttpRequest, log?: Log): Promise<HttpResponse> {
+  return new Promise((resolve) => {
+    const aborted = () => {
+      log?.(`abort ${req.url}`);
+      resolve({ status: 0, data: { message: '已取消' } });
+    };
+    if (req.signal?.aborted) aborted();
+    else req.signal?.addEventListener('abort', aborted, { once: true });
+  });
+}
+
+async function respondFragment(
+  req: HttpRequest,
+  state: PageDemoState,
+  log?: Log,
+): Promise<HttpResponse> {
   // A fragment route answers only a request that carries the fragment header.
   if (header(req, FRAGMENT_HEADER) !== '1') return { status: 404, data: { message: '找不到。' } };
+  const route = req.url.split(/[?#]/)[0];
+  if (route === FRAGMENT_URLS.hang) return hang(req, log);
   await wait(LATENCY_MS);
   if (req.signal?.aborted) return { status: 0, data: { message: '已取消' } };
   const [path = '', query = ''] = req.url.split(/[?#]/, 2);
   if (path === FRAGMENT_URLS.notice) return fragment({ nodes: noticeNodes() });
+  // Still 404 although the fragment header was sent.
+  if (path === FRAGMENT_URLS.missing) return { status: 404, data: { message: '找不到。' } };
+  // Not a valid fragment: a grid may not appear in one.
+  if (path === FRAGMENT_URLS.invalid) return fragment({ nodes: [{ type: 'grid' }] });
   if (path === FRAGMENT_URLS.empty) return fragment({ nodes: [] });
   if (path === FRAGMENT_URLS.broken)
     return { status: 500, data: { message: '伺服器暫時無法回應，請稍後再試。' } };
@@ -117,10 +141,10 @@ async function respondPageForms(req: HttpRequest, state: PageDemoState): Promise
 }
 
 /** One responder for everything the demo page can request. */
-export function createPageDemoResponder(db: OrderDb, state: PageDemoState) {
+export function createPageDemoResponder(db: OrderDb, state: PageDemoState, log?: Log) {
   return async (req: HttpRequest): Promise<HttpResponse> => {
     const path = req.url.split(/[?#]/)[0] ?? '';
-    if (path.startsWith(`${FRAGMENT_BASE}/`)) return respondFragment(req, state);
+    if (path.startsWith(`${FRAGMENT_BASE}/`)) return respondFragment(req, state, log);
     if (path === DIALOG_FORM_URL || path.startsWith('/admin/page-demo/forms/'))
       return respondPageForms(req, state);
     if (req.url.includes('/_brume/')) return respondOrders(db, req);

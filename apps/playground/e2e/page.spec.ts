@@ -10,17 +10,31 @@ import { animationsIdle, test as base, expect, SCHEMES, type Scheme, storeScheme
  * the test.
  */
 
-const test = base.extend<{ external: string[] }>({
-  external: [
+/**
+ * Guards every test: any request to another origin is aborted and recorded (and must be empty), and
+ * no uncaught exception or "Unhandled" console message may appear.
+ */
+const test = base.extend<{ guard: undefined }>({
+  guard: [
     async ({ page, baseURL }, use) => {
+      const origin = baseURL ? new URL(baseURL).origin : 'http://localhost';
       const external: string[] = [];
-      page.on('request', (request) => {
-        const url = request.url();
-        if (/^(data|blob|about):/.test(url)) return;
-        if (new URL(url).origin !== new URL(baseURL ?? '').origin) external.push(url);
+      const problems: string[] = [];
+      await page.route('**/*', (route) => {
+        const url = route.request().url();
+        if (/^(data|blob|about):/.test(url) || new URL(url).origin === origin)
+          return route.fallback();
+        external.push(url);
+        return route.abort('blockedbyclient');
       });
-      await use(external);
+      page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+      page.on('console', (message) => {
+        if (message.type() === 'error' && /unhandled/i.test(message.text()))
+          problems.push(`console: ${message.text()}`);
+      });
+      await use(undefined);
       expect(external, 'requests that left localhost').toEqual([]);
+      expect(problems, 'uncaught errors or unhandled rejections').toEqual([]);
     },
     { auto: true },
   ],
@@ -282,9 +296,7 @@ test.describe('lazy dialogs', () => {
     const trigger = page.getByRole('button', { name: '延遲視窗（載入失敗）' });
     await trigger.click();
     const dialog = dialogNamed(page, '載入失敗的視窗');
-    await expect(
-      dialog.getByText('無法載入這個內容。').or(dialog.getByRole('alert')),
-    ).toBeVisible();
+    await expect(dialog.getByRole('alert')).toContainText('伺服器暫時無法回應，請稍後再試。');
     await expect(retry(dialog)).toBeVisible();
     expect(await fragmentCalls(page, 'broken')).toHaveLength(1);
     await retry(dialog).click();
@@ -296,6 +308,59 @@ test.describe('lazy dialogs', () => {
     await trigger.click();
     await expect(retry(dialog)).toBeVisible();
     expect(await fragmentCalls(page, 'broken')).toHaveLength(3);
+  });
+
+  const failing: [string, string, string, RegExp][] = [
+    ['404', '延遲視窗（404）', 'missing', /找不到/],
+    ['an invalid fragment', '延遲視窗（內容無效）', 'invalid', /無法載入這個內容。/],
+  ];
+  for (const [what, label, route, text] of failing) {
+    test(`${what} shows an error with retry; the dialog closes; reopening refetches`, async ({
+      page,
+    }) => {
+      await open(page);
+      const trigger = page.getByRole('button', { name: label, exact: true });
+      await trigger.click();
+      const dialog = dialogNamed(page, label);
+      await expect(dialog.getByRole('alert')).toContainText(text);
+      await expect(retry(dialog)).toBeVisible();
+      expect(await fragmentCalls(page, route)).toHaveLength(1);
+      await retry(dialog).click();
+      await expect.poll(async () => (await fragmentCalls(page, route)).length).toBe(2);
+      await expect(retry(dialog)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await trigger.click();
+      await expect(retry(dialog)).toBeVisible();
+      expect(await fragmentCalls(page, route)).toHaveLength(3);
+    });
+  }
+
+  test('a route that never answers shows loading; closing the dialog aborts the request; reopening refetches', async ({
+    page,
+  }) => {
+    await open(page);
+    const label = '延遲視窗（沒有回應）';
+    const trigger = page.getByRole('button', { name: label, exact: true });
+    await trigger.click();
+    const dialog = dialogNamed(page, label);
+    await expect(dialog.getByRole('status', { name: '載入中' })).toBeVisible();
+    await page.waitForTimeout(800);
+    await expect(dialog.getByRole('status', { name: '載入中' })).toBeVisible();
+    await expect(retry(dialog)).toHaveCount(0);
+    expect(await fragmentCalls(page, 'hang')).toHaveLength(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect.poll(async () => (await calls(page, 'abort')).length).toBe(1);
+    await trigger.click();
+    await expect(dialog.getByRole('status', { name: '載入中' })).toBeVisible();
+    expect(await fragmentCalls(page, 'hang')).toHaveLength(2);
+    // The close button works while it is still loading, and aborts again.
+    await dialog.getByRole('button', { name: '關閉' }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(async () => (await calls(page, 'abort')).length).toBe(2);
   });
 
   test('a DialogTable pages over three pages and its pager survives a failed page', async ({
@@ -355,50 +420,78 @@ test.describe('lazy dialogs', () => {
 });
 
 test.describe('Review Focus 1: the Grid in the second tab', () => {
-  test('filter, page, sort and tab switches keep both the query and the hash, and a reload restores them', async ({
-    page,
-  }) => {
+  const search = (page: Page) => page.getByPlaceholder('搜尋訂單編號或客戶');
+  const currentPage = (page: Page) =>
+    page.getByRole('tabpanel').locator('nav [aria-current="page"]');
+  const rowTexts = async (page: Page) => gridRows(page).allTextContents();
+  const header = (page: Page) => page.getByRole('columnheader', { name: /^訂單編號/ });
+
+  test('a deep link to page 2 shows page-2 rows, not page 1', async ({ page }) => {
     await open(page, 'light', `${GRID_PATH}?page=2#tabs=second`);
     await expect(tab(page, /訂單列表/)).toHaveAttribute('aria-selected', 'true');
-    await expect(addressOf(page)).toHaveText(`${GRID_PATH}?page=2#tabs=second`);
+    await expect(currentPage(page)).toHaveAccessibleName('第 2 頁');
     await expect(gridRows(page)).toHaveCount(10);
-    const pageTwoFirst = await gridRows(page).first().textContent();
-    // No request ran for the first paint of the Grid.
+    const second = await rowTexts(page);
     expect(await calls(page, 'visit')).toEqual([]);
+    await page.getByRole('tabpanel').locator('[aria-label="第 1 頁"]').click();
+    await expect(currentPage(page)).toHaveAccessibleName('第 1 頁');
+    const first = await rowTexts(page);
+    expect(first).toHaveLength(10);
+    // Page 1 and page 2 share no row.
+    expect(first.filter((text) => second.includes(text))).toEqual([]);
+  });
 
-    // Filter again: the Grid shows the filtered result and the address keeps the hash.
-    const search = page.getByPlaceholder('搜尋訂單編號或客戶');
-    await search.fill('ORD-261004');
-    await search.press('Enter');
-    await expect(gridRows(page)).toHaveCount(9);
-    await expect(addressOf(page)).toContainText('#tabs=second');
-    await expect(addressOf(page)).toContainText('q=ORD-261004');
-    expect(await gridRows(page).first().textContent()).not.toBe(pageTwoFirst);
-
-    // Reload: the same tab, the same filter, the same rows.
-    await reload(page);
+  test('filter + page + hash survive sorting, tab switches and a remount of the demo page', async ({
+    page,
+  }) => {
+    // q=4 matches 13 orders: two pages (10 + 3).
+    await open(page, 'light', `${GRID_PATH}?q=4&page=2#tabs=second`);
     await expect(tab(page, /訂單列表/)).toHaveAttribute('aria-selected', 'true');
-    await expect(gridRows(page)).toHaveCount(9);
-    await expect(page.getByPlaceholder('搜尋訂單編號或客戶')).toHaveValue('ORD-261004');
-    await expect(addressOf(page)).toContainText('q=ORD-261004');
-    await expect(addressOf(page)).toContainText('#tabs=second');
+    await expect(search(page)).toHaveValue('4');
+    await expect(currentPage(page)).toHaveAccessibleName('第 2 頁');
+    await expect(gridRows(page)).toHaveCount(3);
 
-    // Sorting never drops the hash.
-    const header = page.getByRole('columnheader', { name: /^訂單編號/ });
-    await header.getByRole('button').click();
-    await expect(header).toHaveAttribute('aria-sort', 'ascending');
+    // Sorting keeps the hash, the filter and the page.
+    await header(page).getByRole('button').click();
+    await expect(header(page)).toHaveAttribute('aria-sort', 'ascending');
     await expect(addressOf(page)).toContainText('#tabs=second');
-    await expect(addressOf(page)).toContainText('q=ORD-261004');
-    await expect(gridRows(page).first()).toContainText('ORD-2610040');
+    await expect(addressOf(page)).toContainText('q=4');
+    await expect(gridRows(page)).not.toHaveCount(0);
+    const sorted = await rowTexts(page);
 
-    // Switching tabs never drops the query; coming back shows the Grid as the address says.
+    // Switching tabs keeps the query; coming back shows the Grid as the address says.
     await tab(page, /嵌入表單/).click();
-    await expect(addressOf(page)).toContainText('q=ORD-261004');
+    await expect(addressOf(page)).toContainText('q=4');
     await expect(addressOf(page)).toContainText('#tabs=first');
     await tab(page, /訂單列表/).click();
+    expect(await rowTexts(page)).toEqual(sorted);
+    await expect(search(page)).toHaveValue('4');
+
+    // A remount of the demo page over the same memory adapter (not a browser reload).
+    await reload(page);
+    await expect(tab(page, /訂單列表/)).toHaveAttribute('aria-selected', 'true');
+    await expect(search(page)).toHaveValue('4');
+    await expect(header(page)).toHaveAttribute('aria-sort', 'ascending');
+    expect(await rowTexts(page)).toEqual(sorted);
+
+    // A real browser reload: the demo keeps its address in the browser URL, so it reopens there.
+    await page.reload();
+    await expect(page.getByTestId('pg-page')).toBeVisible();
+    await expect(tab(page, /訂單列表/)).toHaveAttribute('aria-selected', 'true');
+    await expect(search(page)).toHaveValue('4');
+    await expect(header(page)).toHaveAttribute('aria-sort', 'ascending');
+    await expect(addressOf(page)).toContainText('#tabs=second');
+    expect(await rowTexts(page)).toEqual(sorted);
+  });
+
+  test('filtering again from a deep link keeps the hash and resets the page', async ({ page }) => {
+    await open(page, 'light', `${GRID_PATH}?page=2#tabs=second`);
+    await search(page).fill('ORD-261004');
+    await search(page).press('Enter');
     await expect(gridRows(page)).toHaveCount(9);
-    await expect(header).toHaveAttribute('aria-sort', 'ascending');
-    await expect(page.getByPlaceholder('搜尋訂單編號或客戶')).toHaveValue('ORD-261004');
+    await expect(addressOf(page)).toContainText('#tabs=second');
+    await expect(addressOf(page)).toContainText('q=ORD-261004');
+    await expect(addressOf(page)).not.toContainText('page=2');
   });
 
   test('an unknown tab key selects the first tab', async ({ page }) => {
