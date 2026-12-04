@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "page",
+    "title": "T",
+    "body": [
+      {
+        "type": "tabs",
+        "key": "t",
+        "tabs": [
+          {
+            "key": "a",
+            "label": "a",
+            "children": []
+          }
+        ]
+      },
+      {
+        "type": "card",
+        "children": [
+          {
+            "type": "tabs",
+            "key": "t",
+            "tabs": [
+              {
+                "key": "b",
+                "label": "b",
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "page",
+    "title": "T",
+    "body": [
+      {
+        "type": "row",
+        "columns": [
+          {
+            "width": 12,
+            "children": [
+              {
+                "type": "card",
+                "children": [
+                  {
+                    "type": "row",
+                    "columns": [
+                      {
+                        "width": 12,
+                        "children": [
+                          {
+                            "type": "tabs",
+                            "key": "t",
+                            "tabs": [
+                              {
+                                "key": "a",
+                                "label": "a",
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "columns": [
+                                      {
+                                        "width": 12,
+                                        "children": [
+                                          {
+                                            "type": "row",
+                                            "columns": [
+                                              {
+                                                "width": 12,
+                                                "children": [
+                                                  {
+                                                    "type": "row",
+                                                    "columns": [
+                                                      {
+                                                        "width": 12,
+                                                        "children": [
+                                                          {
+                                                            "type": "text",
+                                                            "text": "深"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

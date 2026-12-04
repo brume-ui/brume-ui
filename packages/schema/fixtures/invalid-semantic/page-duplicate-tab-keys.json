@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "page",
+    "title": "T",
+    "body": [
+      {
+        "type": "tabs",
+        "key": "t",
+        "tabs": [
+          {
+            "key": "a",
+            "label": "a",
+            "children": []
+          },
+          {
+            "key": "a",
+            "label": "a",
+            "children": []
+          }
+        ]
+      }
+    ]
+  }
+}

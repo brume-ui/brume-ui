@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "0.4.0",
+  "nodes": [
+    {
+      "type": "dialogTable",
+      "trigger": {
+        "label": "a"
+      },
+      "title": "t",
+      "url": "/x"
+    }
+  ]
+}

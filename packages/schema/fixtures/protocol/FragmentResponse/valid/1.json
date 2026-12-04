@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "0.4.0",
+  "nodes": [
+    {
+      "type": "text",
+      "text": "內容"
+    },
+    {
+      "type": "table",
+      "columns": [
+        {
+          "key": "item",
+          "label": "品項",
+          "align": "start",
+          "tooltip": "名稱"
+        },
+        {
+          "key": "qty",
+          "label": "數量",
+          "align": "end"
+        },
+        {
+          "key": "state",
+          "label": "狀態",
+          "align": "center"
+        },
+        {
+          "key": "doc",
+          "label": "文件"
+        }
+      ],
+      "rows": [
+        {
+          "item": "杯子",
+          "qty": "2",
+          "state": {
+            "type": "badge",
+            "text": "已出貨",
+            "tone": "success"
+          },
+          "doc": {
+            "type": "link",
+            "text": "發票",
+            "href": "/invoices/1",
+            "newTab": true
+          }
+        },
+        {
+          "item": "盤子",
+          "qty": "1"
+        }
+      ],
+      "empty": "沒有資料",
+      "striped": true
+    },
+    {
+      "type": "modal",
+      "trigger": {
+        "label": "a"
+      },
+      "title": "靜態",
+      "children": [
+        {
+          "type": "text",
+          "text": "內容"
+        }
+      ]
+    }
+  ]
+}

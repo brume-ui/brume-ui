@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "0.4.0",
+  "nodes": [
+    {
+      "type": "card",
+      "children": [
+        {
+          "type": "modal",
+          "trigger": {
+            "label": "a"
+          },
+          "title": "t",
+          "lazyUrl": "/x"
+        }
+      ]
+    }
+  ]
+}

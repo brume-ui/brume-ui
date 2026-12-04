@@ -10,6 +10,7 @@ import {
   FilterInputSchema,
   FormNodeSchema,
   InlineEditorSchema,
+  PageNodeSchema,
   SCHEMA_VERSION,
   validateEnvelope,
 } from './index';
@@ -50,7 +51,7 @@ type AnyNode = {
   type: string;
   field?: AnyField;
   children?: AnyNode[];
-  columns?: { children: AnyNode[] }[];
+  columns?: { children?: AnyNode[] }[];
 };
 type AnyField = { type: string; rules?: { rule: string }[]; extra?: AnyField[] };
 
@@ -67,7 +68,7 @@ function walk(nodes: AnyNode[], inEmbeds = false) {
     if (n.field) visitField(n.field, embeds);
     const nested = embeds || n.type === 'embeds';
     for (const c of n.children ?? []) visit(c, nested);
-    for (const col of n.columns ?? []) for (const c of col.children) visit(c, nested);
+    for (const col of n.columns ?? []) for (const c of col.children ?? []) visit(c, nested);
   };
   for (const n of nodes) visit(n, inEmbeds);
   return out;
@@ -776,6 +777,181 @@ describe('v0.json', () => {
     expect(text.includes('"$ref":"#/$defs/FormNode"')).toBe(true);
     expect(text.includes('"$ref":"#/$defs/FieldDef"')).toBe(true);
     expect(/"\$ref":"(?!#\/\$defs\/)/.test(text)).toBe(false);
+  });
+});
+
+type PageNodeLike = {
+  type: string;
+  children?: PageNodeLike[];
+  columns?: { children?: PageNodeLike[] }[];
+  tools?: PageNodeLike[];
+  tabs?: { children?: PageNodeLike[] }[];
+};
+
+/** Every node type found in a page body, through rows, cards, card tools, tabs and modals. */
+function pageNodeTypes(nodes: PageNodeLike[], out = new Set<string>()): Set<string> {
+  for (const n of nodes) {
+    out.add(n.type);
+    pageNodeTypes(n.children ?? [], out);
+    pageNodeTypes(n.tools ?? [], out);
+    for (const c of n.columns ?? []) pageNodeTypes(c.children ?? [], out);
+    for (const t of n.tabs ?? []) pageNodeTypes(t.children ?? [], out);
+  }
+  return out;
+}
+
+const pageEnvelope = (body: unknown[], extra: Record<string, unknown> = {}) => ({
+  schemaVersion: '0.4.0',
+  page: { type: 'page', title: 'T', body, ...extra },
+});
+const errorsOf = (value: unknown): string[] => {
+  const r = validateEnvelope(value);
+  return r.ok ? [] : r.errors;
+};
+
+describe('custom page', () => {
+  it('page-full.json uses every PageNode type', () => {
+    const full = fixture('fixtures/valid', 'page-full.json') as { page: { body: PageNodeLike[] } };
+    expect([...pageNodeTypes(full.page.body)].sort()).toEqual(variantTypes(PageNodeSchema).sort());
+  });
+
+  it('accepts a grid in a content tab and two forms with different formIds on both validators', () => {
+    for (const name of ['page-grid-in-tab.json', 'page-two-forms.json', 'page-full.json']) {
+      const f = fixture('fixtures/valid', name);
+      expect(validateEnvelope(f), name).toEqual({ ok: true });
+      expect(checkEnvelope(f), `ajv ${name}`).toBe(true);
+    }
+  });
+
+  const rule: Record<string, RegExp> = {
+    'page-two-grids.json': /at most one grid/,
+    'page-grid-node-without-schema.json': /grid node needs the list schema in page\.grid/,
+    'page-grid-schema-without-node.json': /page\.grid needs a grid node/,
+    'page-grid-in-modal.json': /grid is not allowed inside a modal/,
+    'page-form-in-modal.json': /form is not allowed inside a modal; use a dialogForm/,
+    'page-duplicate-form-id.json': /duplicate formId "same"/,
+    'page-duplicate-tab-keys.json': /duplicate tab key "a"/,
+    'page-duplicate-tabs-key.json': /duplicate tabs key "t"/,
+    'page-table-unknown-row-key.json': /row key "b" is not a column key/,
+    'page-rows-nested-5.json': /rows may nest at most 4 deep/,
+    'page-rows-nested-5-through-card-and-tabs.json': /rows may nest at most 4 deep/,
+    'page-modal-children-and-lazy-url.json': /exactly one of children or lazyUrl/,
+    'page-modal-neither-children-nor-lazy-url.json': /exactly one of children or lazyUrl/,
+    'page-tab-children-and-href.json': /either children or href/,
+    'page-card-tool-modal-with-grid.json': /grid is not allowed inside a modal/,
+  };
+
+  it('has a named rule for every page-* semantic fixture', () => {
+    const names = load('fixtures/invalid-semantic')
+      .map(([n]) => n)
+      .filter((n) => n.startsWith('page-'));
+    expect(names.sort()).toEqual(Object.keys(rule).sort());
+  });
+
+  it.each(Object.entries(rule))('rejects %s with the rule it breaks', (name, pattern) => {
+    const errors = errorsOf(fixture('fixtures/invalid-semantic', name));
+    expect(errors.length, name).toBeGreaterThan(0);
+    expect(
+      errors.some((e) => pattern.test(e)),
+      errors.join('\n'),
+    ).toBe(true);
+    for (const e of errors) expect(e).toMatch(/^\/page\/.*: .+/);
+  });
+
+  it('allows four nested rows and rejects the fifth, counting through card and tabs children', () => {
+    const nest = (n: number): unknown => {
+      let node: unknown = { type: 'text', text: 'x' };
+      for (let i = 0; i < n; i++)
+        node = { type: 'row', columns: [{ width: 12, children: [node] }] };
+      return node;
+    };
+    expect(validateEnvelope(pageEnvelope([nest(4)]))).toEqual({ ok: true });
+    expect(errorsOf(pageEnvelope([nest(5)]))).toHaveLength(1);
+    // a sibling row chain does not add up: two rows of depth 2 are fine
+    expect(validateEnvelope(pageEnvelope([nest(2), nest(2)]))).toEqual({ ok: true });
+  });
+
+  it('allows a grid or form in a card, tab or column and a static modal without them', () => {
+    const grid = { type: 'grid' };
+    const modal = {
+      type: 'modal',
+      trigger: { label: 'a' },
+      title: 't',
+      children: [{ type: 'text', text: 'x' }],
+    };
+    const lazy = { type: 'modal', trigger: { label: 'a' }, title: 't', lazyUrl: '/x' };
+    const body = [
+      {
+        type: 'row',
+        columns: [{ width: 12, children: [{ type: 'card', children: [grid] }, modal, lazy] }],
+      },
+    ];
+    const list = (fixture('fixtures/valid', 'page-full.json') as { page: { grid: unknown } }).page
+      .grid;
+    expect(validateEnvelope(pageEnvelope(body, { grid: list }))).toEqual({ ok: true });
+  });
+
+  it('checks tree options of fields in embedded forms', () => {
+    const base = structuredClone(fixture('fixtures/valid', 'page-two-forms.json')) as {
+      page: { body: { columns: { children: { form: { form: { nodes: unknown[] } } }[] }[] }[] };
+    };
+    const form = base.page.body[0]?.columns[0]?.children[0]?.form;
+    form?.form.nodes.push(
+      treeNode([
+        { value: 'a', label: 'A', depth: 0 },
+        { value: 'a', label: 'A', depth: 0 },
+      ]),
+    );
+    const errors = errorsOf(base);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(
+      /^\/page\/body\/0\/columns\/0\/children\/0\/form\/form\/nodes\/\d+\/field\/options\/1\/value: duplicate tree option value/,
+    );
+    expect(checkEnvelope(base)).toBe(true);
+  });
+
+  it('does not apply page rules to other page types', () => {
+    const list = structuredClone(fixture('fixtures/valid', 'list-page.json')) as {
+      page: Record<string, unknown>;
+    };
+    list.page.body = [{ type: 'grid' }, { type: 'grid' }];
+    expect(validateEnvelope(list).ok).toBe(true);
+  });
+
+  it('rejects a tab with neither children nor href and a button with a bad variant on both validators', () => {
+    for (const node of [
+      { type: 'tabs', key: 't', tabs: [{ key: 'a', label: 'a' }] },
+      { type: 'button', label: 'b', href: '/x', variant: 'huge' },
+      { type: 'dropdown', trigger: { label: 'a' }, items: [{ type: 'link', label: 'x' }] },
+      { type: 'table', columns: [{ key: 'a', label: 'A', align: 'left' }], rows: [] },
+      { type: 'table', columns: [{ key: 'a', label: 'A' }], rows: [{ a: { type: 'image' } }] },
+    ]) {
+      const env = pageEnvelope([node]);
+      expect(validateEnvelope(env).ok, JSON.stringify(node)).toBe(false);
+      expect(checkEnvelope(env), `ajv ${JSON.stringify(node)}`).toBe(false);
+    }
+  });
+
+  it('accepts display nodes in form layouts but still not in a row', () => {
+    const alert = { type: 'alert', tone: 'info', text: 'x' };
+    const base = fixture('fixtures/valid', 'form-full.json') as {
+      page: { form: { nodes: unknown[] } };
+    };
+    const inRow = (node: unknown) => {
+      const copy = structuredClone(base);
+      copy.page.form.nodes.push({ type: 'row', children: [node] });
+      return copy;
+    };
+    for (const node of [
+      alert,
+      { type: 'callout', tone: 'info', text: 'x' },
+      { type: 'markdown', text: 'x' },
+      { type: 'code', code: 'x' },
+      { type: 'table', columns: [], rows: [] },
+    ]) {
+      expect(validateEnvelope(inRow(node)).ok, node.type).toBe(false);
+      expect(checkEnvelope(inRow(node)), `ajv ${node.type}`).toBe(false);
+    }
   });
 });
 

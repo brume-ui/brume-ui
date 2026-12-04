@@ -8,9 +8,11 @@ import { FieldDefSchema, PlainFieldDefSchema } from './form/field';
 import { FormNodeSchema } from './form/layout';
 import { RelationValueSchema, RowContextSchema, RowIdentitySchema } from './form/relations';
 import { PageEnvelopeSchema } from './page';
+import { PageNodeSchema } from './page-node';
 import { DisplaySchema, InlineEditorSchema } from './protocol/display';
 import { FilterInputSchema } from './protocol/filter';
 import { FormSubmitRequestSchema, FormSubmitResponseSchema } from './protocol/form';
+import { FragmentResponseSchema } from './protocol/fragment';
 import { GeocodeResponseSchema } from './protocol/geocode';
 import {
   ActionRequestSchema,
@@ -31,7 +33,14 @@ import { UploadTempResponseSchema, UploadValueSchema } from './protocol/upload';
 import { MenuItemSchema, SharedPropsSchema } from './shared';
 
 /** 以 `$id` 表示的具名型別（MenuItem、FormNode 為遞迴）；輸出時一律 hoist 到 `$defs`。 */
-const RECURSIVE_IDS = new Set(['MenuItem', 'FormNode', 'FieldDef', 'PlainFieldDef', 'Condition']);
+const RECURSIVE_IDS = new Set([
+  'MenuItem',
+  'FormNode',
+  'PageNode',
+  'FieldDef',
+  'PlainFieldDef',
+  'Condition',
+]);
 
 /**
  * TypeBox 的遞迴型別用 `$id` 加相對 `$ref` 表示；輸出時把它們（含巢狀出現的整份定義）
@@ -80,7 +89,9 @@ export function emitJsonSchema(): string {
       ReorderListRequest: plain(ReorderListRequestSchema),
       ReorderResponse: plain(ReorderResponseSchema),
       ReorderItemsResponse: plain(ReorderItemsResponseSchema),
+      FragmentResponse: hoist(plain(FragmentResponseSchema)),
       FormNode: recursiveDef(FormNodeSchema),
+      PageNode: recursiveDef(PageNodeSchema),
       FieldDef: recursiveDef(FieldDefSchema),
       PlainFieldDef: recursiveDef(PlainFieldDefSchema),
       FormSubmitRequest: plain(FormSubmitRequestSchema),

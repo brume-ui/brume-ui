@@ -1,0 +1,101 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "page",
+    "title": "分類",
+    "body": [
+      {
+        "type": "card",
+        "title": "清單",
+        "children": [
+          {
+            "type": "tabs",
+            "key": "tabs",
+            "tabs": [
+              {
+                "key": "first",
+                "label": "第一",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "第一頁"
+                  }
+                ]
+              },
+              {
+                "key": "second",
+                "label": "第二",
+                "children": [
+                  {
+                    "type": "grid"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "grid": {
+      "title": "使用者",
+      "description": "所有後台使用者",
+      "gridId": "users",
+      "columns": [
+        {
+          "key": "name",
+          "label": "姓名"
+        },
+        {
+          "key": "orders",
+          "label": "訂單數",
+          "numeric": true,
+          "display": {
+            "type": "text"
+          }
+        },
+        {
+          "key": "status",
+          "label": "狀態",
+          "display": {
+            "type": "component",
+            "name": "StatusBadge",
+            "props": {
+              "tone": "info"
+            }
+          }
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "王小明",
+          "orders": 3,
+          "status": "active"
+        },
+        {
+          "id": "b-2",
+          "name": "李小華",
+          "orders": 0,
+          "status": "inactive"
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "perPage": 15,
+        "total": 2,
+        "lastPage": 1
+      },
+      "query": {
+        "perPage": 15,
+        "filters": {}
+      },
+      "perPageOptions": [15, 30, 50],
+      "appliedFilters": [],
+      "actions": {
+        "row": [],
+        "batch": [],
+        "tools": []
+      }
+    }
+  }
+}

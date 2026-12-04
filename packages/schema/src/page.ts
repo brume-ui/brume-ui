@@ -1,15 +1,19 @@
 import { type Static, Type } from '@sinclair/typebox';
 import { TypeCompiler } from '@sinclair/typebox/compiler';
+import { CustomPageSchema } from './custom-page';
 import { DashboardPageSchema } from './dashboard';
 import { ErrorPageSchema } from './error-page';
 import { FormPageSchema } from './form/form-page';
 import { ListPageSchema } from './list';
+import { embeddedForms, validateFragmentRules, validatePageRules } from './page-rules';
+import { FragmentResponseSchema } from './protocol/fragment';
 
 export const BrumePageSchema = Type.Union([
   ListPageSchema,
   DashboardPageSchema,
   ErrorPageSchema,
   FormPageSchema,
+  CustomPageSchema,
 ]);
 export type BrumePage = Static<typeof BrumePageSchema>;
 
@@ -20,6 +24,7 @@ export const PageEnvelopeSchema = Type.Object({
 export type PageEnvelope = Static<typeof PageEnvelopeSchema>;
 
 const compiled = TypeCompiler.Compile(PageEnvelopeSchema);
+const compiledFragment = TypeCompiler.Compile(FragmentResponseSchema);
 
 export type ValidationResult = { ok: true } | { ok: false; errors: string[] };
 
@@ -105,6 +110,11 @@ export function findTreeOptionErrors(envelope: unknown): string[] {
   if (!isRecord(page)) return [];
   if (page.type === 'form')
     return isRecord(page.form) ? nodeErrors(page.form.nodes, '/page/form/nodes') : [];
+  // forms embedded in a custom page declare fields too
+  if (page.type === 'page')
+    return embeddedForms(page).flatMap(({ path, form }) =>
+      isRecord(form.form) ? nodeErrors(form.form.nodes, `${path}/form/nodes`) : [],
+    );
   const errors: string[] = [];
   const fields = (items: unknown, path: string) =>
     list(items).forEach((item, i) => {
@@ -122,10 +132,26 @@ export function findTreeOptionErrors(envelope: unknown): string[] {
 
 export function validateEnvelope(value: unknown): ValidationResult {
   if (compiled.Check(value)) {
-    const errors = findTreeOptionErrors(value);
+    const page = (value as { page: unknown }).page;
+    const errors = [...findTreeOptionErrors(value), ...validatePageRules(page)];
     return errors.length === 0 ? { ok: true } : { ok: false, errors };
   }
   const errors = flatten(compiled.Errors(value)).map(
+    (e) => `${e.path === '' ? '/' : e.path}: ${e.message}`,
+  );
+  return { ok: false, errors };
+}
+
+/**
+ * Validates a `FragmentResponse` (lazy modal / DialogTable content): the schema plus the rule that
+ * its nodes hold no `grid`, `form`, lazy `modal` or `dialogTable`.
+ */
+export function validateFragmentResponse(value: unknown): ValidationResult {
+  if (compiledFragment.Check(value)) {
+    const errors = validateFragmentRules(value.nodes);
+    return errors.length === 0 ? { ok: true } : { ok: false, errors };
+  }
+  const errors = flatten(compiledFragment.Errors(value)).map(
     (e) => `${e.path === '' ? '/' : e.path}: ${e.message}`,
   );
   return { ok: false, errors };

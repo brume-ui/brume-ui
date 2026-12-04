@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020';
 import { describe, expect, it } from 'vitest';
-import { FORM_HEADER, UPLOAD_PARAMS } from '../index';
+import { FORM_HEADER, FRAGMENT_HEADER, UPLOAD_PARAMS, validateFragmentResponse } from '../index';
 
 const pkg = (p: string) => fileURLToPath(new URL(`../../${p}`, import.meta.url));
 const read = (p: string) => JSON.parse(readFileSync(pkg(p), 'utf8')) as unknown;
@@ -27,9 +27,10 @@ const PROTOCOL_DEFS = [
   'ReorderListRequest',
   'ReorderResponse',
   'ReorderItemsResponse',
+  'FragmentResponse',
 ];
 /** 表單的具名型別，由 PageEnvelope 的 fixtures 涵蓋。 */
-const FORM_DEFS = ['FormNode', 'FieldDef', 'PlainFieldDef'];
+const FORM_DEFS = ['FormNode', 'PageNode', 'FieldDef', 'PlainFieldDef'];
 /** 表單送出的請求／回應，有 fixtures/protocol/<def>。 */
 const FORM_PROTOCOL_DEFS = ['FormSubmitRequest', 'FormSubmitResponse'];
 const ORDER = [
@@ -92,4 +93,56 @@ describe('form protocol constants', () => {
       ancestorSources: 'ancestorSources',
     });
   });
+});
+
+describe('fragment protocol', () => {
+  it('names the fragment header', () => {
+    expect(FRAGMENT_HEADER).toBe('X-Brume-Fragment');
+  });
+
+  const semantic: Record<string, RegExp> = {
+    'grid.json': /grid is not allowed inside a fragment/,
+    'form.json': /form is not allowed inside a fragment; use a dialogForm/,
+    'lazy-modal.json': /lazy modal is not allowed inside a fragment/,
+    'dialog-table.json': /dialogTable is not allowed inside a fragment/,
+    'card-tool-dialog-table.json': /dialogTable is not allowed inside a fragment/,
+  };
+
+  it('has a named rule for every semantic fixture', () => {
+    expect(files('FragmentResponse', 'invalid-semantic').sort()).toEqual(
+      Object.keys(semantic).sort(),
+    );
+  });
+
+  it.each(Object.entries(semantic))(
+    'validateFragmentResponse rejects invalid-semantic/%s by the hand-written rule only',
+    (f, pattern) => {
+      const value = read(`fixtures/protocol/FragmentResponse/invalid-semantic/${f}`);
+      expect(ajv.compile({ $ref: '#/$defs/FragmentResponse', $defs: v0.$defs })(value)).toBe(true);
+      const r = validateFragmentResponse(value);
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(
+          r.errors.some((e) => pattern.test(e)),
+          r.errors.join('\n'),
+        ).toBe(true);
+        for (const e of r.errors) expect(e).toMatch(/^\/nodes\/.*: .+/);
+      }
+    },
+  );
+
+  it.each(files('FragmentResponse', 'valid'))('validateFragmentResponse accepts valid/%s', (f) => {
+    expect(validateFragmentResponse(read(`fixtures/protocol/FragmentResponse/valid/${f}`))).toEqual(
+      { ok: true },
+    );
+  });
+
+  it.each(files('FragmentResponse', 'invalid'))(
+    'validateFragmentResponse rejects invalid/%s with readable errors',
+    (f) => {
+      const r = validateFragmentResponse(read(`fixtures/protocol/FragmentResponse/invalid/${f}`));
+      expect(r.ok).toBe(false);
+      if (!r.ok) for (const e of r.errors) expect(e).toMatch(/^\/.*: .+/);
+    },
+  );
 });

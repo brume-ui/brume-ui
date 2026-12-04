@@ -34,6 +34,9 @@ export function BrumePageView({ envelope }: { envelope: PageEnvelope }) {
       return <ErrorPageView page={page} />;
     case 'form':
       return <FormPageView page={page} />;
+    case 'page':
+      // Placeholder until the custom page is rendered.
+      return <Alert tone="warning">Unsupported page type: {page.type}</Alert>;
     default: {
       const unknown: never = page;
       return unknown;

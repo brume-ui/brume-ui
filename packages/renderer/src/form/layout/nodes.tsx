@@ -297,6 +297,14 @@ export function Nodes(props: NodesProps) {
                 </Link>
               ) : null;
               break;
+            case 'alert':
+            case 'callout':
+            case 'markdown':
+            case 'code':
+            case 'table':
+              // Placeholder until the display nodes are rendered.
+              content = <Alert tone="warning">Unsupported form node: {node.type}</Alert>;
+              break;
             case 'embeds':
               content = (
                 <FormFieldset legend={node.label}>

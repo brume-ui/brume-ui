@@ -326,6 +326,11 @@ export function collectFields(
       case 'divider':
       case 'html':
       case 'button':
+      case 'alert':
+      case 'callout':
+      case 'markdown':
+      case 'code':
+      case 'table':
         return [];
       case 'columns':
         return node.columns.flatMap((column) => collectFields(column.children, base));

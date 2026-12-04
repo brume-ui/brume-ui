@@ -4,17 +4,18 @@
 
 ## 端點
 
-| 用途                                                    | Method                                       | 請求                                           | 成功回應                                                                                                                        |
-| ------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Action (`endpoints.action`)                             | POST                                         | `ActionRequest`                                | 200 `ActionResponse`                                                                                                            |
-| 行內編輯 (`endpoints.cell`)                             | PATCH                                        | `CellUpdateRequest`                            | 200 `CellUpdateResponse`                                                                                                        |
-| 遠端選項 (`endpoints.options`)                          | GET                                          | `?q=&page=&per_page=&value[]=`                 | 200 `OptionsResponse`                                                                                                           |
-| 挑選器搜尋 (`endpoints.options`)                        | GET                                          | 同上，多一個 `section=`                        | 200 `PickerSearchResponse`                                                                                                      |
-| 上傳暫存 (`endpoints.upload`、`page.uploadUrl`)         | POST multipart                               | `UPLOAD_PARAMS`：`file`、`field`、`rowContext` | 200 `UploadTempResponse`                                                                                                        |
-| 富文字圖片 (`page.uploadUrl`)                           | POST multipart                               | 同上，`field` 為 richText 欄位的值路徑         | 200 `RichTextImageResponse`（`{ url, name? }`）；422 `ErrorResponse`                                                            |
-| 表單送出 (`page.submit.url`)                            | POST（新增）／PUT（更新）                    | `FormSubmitRequest`                            | 200 `FormSubmitResponse`                                                                                                        |
-| 快速新增 (`quickCreate.submitUrl`)                      | POST                                         | `FormSubmitRequest`                            | 200 `FormSubmitResponse`                                                                                                        |
-| 彈窗載入表單 (`resource.createUrl`、`resource.editUrl`) | GET，標頭 `FORM_HEADER`（`X-Brume-Form: 1`） | —                                              | 200 JSON `PageEnvelope`（`page.type === 'form'`）；401／403／404 `ErrorResponse`。帶與不帶標頭的回應都要有 `Vary: X-Brume-Form` |
+| 用途                                                    | Method                                               | 請求                                           | 成功回應                                                                                                                        |
+| ------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Action (`endpoints.action`)                             | POST                                                 | `ActionRequest`                                | 200 `ActionResponse`                                                                                                            |
+| 行內編輯 (`endpoints.cell`)                             | PATCH                                                | `CellUpdateRequest`                            | 200 `CellUpdateResponse`                                                                                                        |
+| 遠端選項 (`endpoints.options`)                          | GET                                                  | `?q=&page=&per_page=&value[]=`                 | 200 `OptionsResponse`                                                                                                           |
+| 挑選器搜尋 (`endpoints.options`)                        | GET                                                  | 同上，多一個 `section=`                        | 200 `PickerSearchResponse`                                                                                                      |
+| 上傳暫存 (`endpoints.upload`、`page.uploadUrl`)         | POST multipart                                       | `UPLOAD_PARAMS`：`file`、`field`、`rowContext` | 200 `UploadTempResponse`                                                                                                        |
+| 富文字圖片 (`page.uploadUrl`)                           | POST multipart                                       | 同上，`field` 為 richText 欄位的值路徑         | 200 `RichTextImageResponse`（`{ url, name? }`）；422 `ErrorResponse`                                                            |
+| 表單送出 (`page.submit.url`)                            | POST（新增）／PUT（更新）                            | `FormSubmitRequest`                            | 200 `FormSubmitResponse`                                                                                                        |
+| 快速新增 (`quickCreate.submitUrl`)                      | POST                                                 | `FormSubmitRequest`                            | 200 `FormSubmitResponse`                                                                                                        |
+| 片段 (`modal.lazyUrl`、`dialogTable.url`)               | GET，標頭 `FRAGMENT_HEADER`（`X-Brume-Fragment: 1`） | DialogTable 多 `?page=N`                       | 200 `FragmentResponse`；沒帶標頭 404                                                                                            |
+| 彈窗載入表單 (`resource.createUrl`、`resource.editUrl`) | GET，標頭 `FORM_HEADER`（`X-Brume-Form: 1`）         | —                                              | 200 JSON `PageEnvelope`（`page.type === 'form'`）；401／403／404 `ErrorResponse`。帶與不帶標頭的回應都要有 `Vary: X-Brume-Form` |
 
 ## 請求
 
@@ -62,6 +63,28 @@
 | 502  | 上游地理編碼服務失敗                                                                                                           |
 
 瀏覽器從不直接呼叫 Nominatim；只有按 Enter 或搜尋鈕才送出請求，不會每個按鍵一次（Nominatim 的使用政策禁止 autocomplete）。
+
+## 片段（Fragment）
+
+`modal.lazyUrl` 與 `dialogTable.url`（自訂頁面，見 [pages.md](./pages.md)）指向專案自己的一般路由。視窗打開時前端 `GET` 該網址，帶 `Accept: application/json` 與標頭 `X-Brume-Fragment: 1`（常數 `FRAGMENT_HEADER`）。
+
+- 沒帶標頭：404。路由在 `brume.auth` 之內，401／403 照一般 `ErrorResponse`。
+- 成功：200 `FragmentResponse`
+
+  ```ts
+  { schemaVersion: string; nodes: PageNode[]; page?: number; hasMore?: boolean }
+  ```
+
+  回應的是資料，不是 HTML；`nodes` 與頁面的 `PageNode` 同形、同樣只當純文字顯示。
+- `nodes` 不可含 `grid`、`form`、延遲的 `modal`（`lazyUrl`）或 `dialogTable`。靜態 `modal`、`dialogForm` 可以。這條規則 JSON Schema 寫不出來，由 `validateFragmentResponse` 檢查；錯誤路徑為 `/nodes/...`。
+
+### 分頁
+
+只有 `dialogTable` 分頁：請求帶 `?page=N`（從 1 起算）。回應帶 `page`（`>= 1`）與 `hasMore`：`hasMore` 為 `true` 才有下一頁；沒有 `page` 與 `hasMore` 表示這個片段不分頁，前端不顯示翻頁。`modal.lazyUrl` 不帶 `page`。
+
+### 前端狀態
+
+載入中、失敗（可重試；重新開啟會重新請求）、空內容（`nodes` 為空陣列）三種狀態都要處理；失敗時視窗仍可關閉。
 
 ## 挑選器
 

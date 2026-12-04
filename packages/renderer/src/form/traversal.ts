@@ -111,6 +111,11 @@ function groupDeclarations(nodes: FormNode[], base = '', rowTemplate?: string): 
       case 'divider':
       case 'html':
       case 'button':
+      case 'alert':
+      case 'callout':
+      case 'markdown':
+      case 'code':
+      case 'table':
         return [];
       case 'group':
         return [

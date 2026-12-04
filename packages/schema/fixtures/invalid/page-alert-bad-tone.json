@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "page",
+    "title": "T",
+    "body": [
+      {
+        "type": "alert",
+        "tone": "purple",
+        "text": "x"
+      }
+    ]
+  }
+}

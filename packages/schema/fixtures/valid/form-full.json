@@ -250,7 +250,31 @@
                 }
               ]
             },
-            { "type": "block", "children": [] }
+            { "type": "block", "children": [] },
+            {
+              "type": "alert",
+              "tone": "warning",
+              "title": "注意",
+              "text": "出貨後不能再改地址。",
+              "dismissible": true
+            },
+            { "type": "callout", "tone": "info", "text": "金額以新台幣計算。" },
+            { "type": "markdown", "text": "**備註**：請先確認庫存。" },
+            {
+              "type": "code",
+              "code": "SELECT * FROM orders;",
+              "language": "sql",
+              "lineNumbers": true
+            },
+            {
+              "type": "table",
+              "columns": [
+                { "key": "item", "label": "品項" },
+                { "key": "qty", "label": "數量", "align": "end" }
+              ],
+              "rows": [{ "item": "杯子", "qty": "2" }],
+              "striped": true
+            }
           ]
         },
         {

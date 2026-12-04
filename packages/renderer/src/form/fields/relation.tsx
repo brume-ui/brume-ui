@@ -366,7 +366,7 @@ function describeSelection(
         );
       } else if (node.type === 'columns') {
         for (const column of node.columns) walk(column.children, scope, path);
-      } else if (node.type !== 'divider' && node.type !== 'html' && node.type !== 'button') {
+      } else if ('children' in node) {
         walk(node.children, scope, path);
       }
     }
