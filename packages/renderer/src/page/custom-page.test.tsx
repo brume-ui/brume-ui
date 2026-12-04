@@ -387,6 +387,27 @@ describe('embedded Grid', () => {
     expect(probe.unmounts).toEqual([]);
   });
 
+  it('a page link carries the live hash after a sibling tab set changed it', async () => {
+    const side: PageNode = {
+      type: 'tabs',
+      key: 'side',
+      tabs: [
+        { key: 'one', label: 'One', children: [{ type: 'text', text: 'one body' }] },
+        { key: 'two', label: 'Two', children: [{ type: 'text', text: 'two body' }] },
+      ],
+    };
+    const { adapter } = renderWithBrume(
+      <CustomPageView page={page([gridTabs, side], { grid })} />,
+      { url: '/p?page=2&q=ada#tabs=second' },
+    );
+    // The other tab set re-renders only itself; the Grid's page links were drawn before.
+    await userEvent.click(screen.getByRole('tab', { name: 'Two' }));
+    expect(adapter.currentUrl()).toBe('/p?page=2&q=ada#tabs=second&side=two');
+    await userEvent.click(screen.getByRole('link', { name: '第 3 頁' }));
+    expect(adapter.currentUrl()).toBe('/p?page=3&q=ada#tabs=second&side=two');
+    expect(screen.getByRole('tab', { name: 'Two' }).getAttribute('aria-selected')).toBe('true');
+  });
+
   it('sorting keeps the hash', async () => {
     const sortable: EmbeddedList = {
       ...grid,

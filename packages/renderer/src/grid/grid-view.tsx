@@ -26,7 +26,7 @@ import { ReorderDialogButton } from './ordering/reorder-dialog-button';
 import { TreeToolbarButtons, TreeView, useTreeCollapse } from './ordering/tree-view';
 import { useReorder } from './ordering/use-reorder';
 import { ExportMenu, GridToolbar, ToolActions } from './toolbar';
-import { GRID_VISIT, hrefForPage, useGridNavigation } from './use-grid-navigation';
+import { GRID_VISIT, hrefForPage, useGridNavigation, withLiveHash } from './use-grid-navigation';
 
 export interface GridViewProps {
   page: ListPage;
@@ -375,7 +375,9 @@ function GridFooter() {
         page={pagination.page}
         lastPage={pagination.lastPage}
         hrefFor={(n) => hrefForPage(adapter.currentUrl(), n)}
-        onNavigate={(href) => adapter.visit(href, GRID_VISIT)}
+        // The link was drawn at render; a tab set elsewhere on the page may have changed the hash
+        // since without re-rendering the Grid, so the hash is taken from the address now.
+        onNavigate={(href) => adapter.visit(withLiveHash(href, adapter.currentUrl()), GRID_VISIT)}
       />
     </div>
   );

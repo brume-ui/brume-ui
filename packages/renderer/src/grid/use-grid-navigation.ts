@@ -31,3 +31,9 @@ export function useGridNavigation(): {
 export function hrefForPage(currentUrl: string, page: number): string {
   return withGridQuery(currentUrl, { page });
 }
+
+/** `href` with the hash of `currentUrl` in place of its own (none when the address has none). */
+export function withLiveHash(href: string, currentUrl: string): string {
+  const at = currentUrl.indexOf('#');
+  return (href.split('#')[0] ?? href) + (at < 0 ? '' : currentUrl.slice(at));
+}
