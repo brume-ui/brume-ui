@@ -1,5 +1,5 @@
 import { CircleAlert, X } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { cn } from '../cn';
 import { useBrume } from '../provider';
 import { FOCUS_RING } from './focus';
@@ -31,7 +31,23 @@ const TONES: Record<AlertTone, string> = {
   success: 'br:border-success br:text-success',
 };
 
-/** A boxed message in a semantic tone: a page-level error, a warning, a summary. */
+const FOCUSABLE =
+  'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+/**
+ * Where focus goes when `box` (holding the focus) is about to disappear: the next focusable element
+ * after it in document order, else the last one before it.
+ */
+function focusNeighbour(box: HTMLElement) {
+  const all = Array.from(document.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => !box.contains(el) && !el.closest('[inert],[hidden],[aria-hidden="true"]'),
+  );
+  const after = (el: HTMLElement) =>
+    (box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  const target = all.find(after) ?? all.filter((el) => !after(el)).at(-1);
+  target?.focus();
+}
+
 function DismissButton({ onClick }: { onClick(): void }) {
   const { t } = useBrume();
   return (
@@ -49,6 +65,7 @@ function DismissButton({ onClick }: { onClick(): void }) {
   );
 }
 
+/** A boxed message in a semantic tone: a page-level error, a warning, a summary. */
 export function Alert({
   tone,
   title,
@@ -60,9 +77,11 @@ export function Alert({
   onDismiss,
 }: AlertProps) {
   const [dismissed, setDismissed] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   if (dismissed) return null;
   return (
     <div
+      ref={box}
       role={role}
       id={id}
       tabIndex={tabIndex}
@@ -90,6 +109,8 @@ export function Alert({
         {dismissible ? (
           <DismissButton
             onClick={() => {
+              // The close button is about to vanish; focus must not fall to the page body.
+              if (box.current?.contains(document.activeElement)) focusNeighbour(box.current);
               setDismissed(true);
               onDismiss?.();
             }}

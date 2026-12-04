@@ -56,6 +56,32 @@ describe('Alert dismiss and extra tones', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it('dismissing moves focus to the next focusable element, or the previous one, never the body', () => {
+    render(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <button type="button">before</button>
+        <Alert tone="warning" dismissible>
+          first
+        </Alert>
+        <button type="button" disabled>
+          disabled
+        </button>
+        <a href="/next">next</a>
+        <Alert tone="info" dismissible>
+          last
+        </Alert>
+      </BrumeProvider>,
+    );
+    const [first, last] = screen.getAllByRole('button', { name: '關閉' });
+    first?.focus();
+    fireEvent.click(first as HTMLElement);
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'next' }));
+    last?.focus();
+    fireEvent.click(last as HTMLElement);
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'next' }));
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+  });
+
   it('has no close button unless dismissible', () => {
     render(<Alert tone="info">x</Alert>);
     expect(screen.queryByRole('button')).toBeNull();

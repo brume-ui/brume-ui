@@ -20,6 +20,12 @@ describe('CodeBlock', () => {
     expect(gutter?.textContent).toBe('1\n2');
   });
 
+  it('a trailing newline draws no extra line number', () => {
+    const { container } = wrap(<CodeBlock code={'a\nb\n'} lineNumbers />);
+    expect(container.querySelector('[data-gutter]')?.textContent).toBe('1\n2');
+    expect(container.querySelector('code')?.textContent).toBe('a\nb\n');
+  });
+
   it('is a named group, not a landmark, so several blocks on a page stay distinguishable', () => {
     wrap(
       <>

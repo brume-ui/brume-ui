@@ -33,7 +33,8 @@ export function CodeBlock({ code, language, lineNumbers = false }: CodeBlockProp
     timer.current = setTimeout(() => setCopy('idle'), next === 'copied' ? 2000 : 5000);
   }
 
-  const lineCount = code.split('\n').length;
+  // A final newline ends the last line; it does not start a new one (nor does the <pre> draw one).
+  const lineCount = code.replace(/\n$/, '').split('\n').length;
   const gutter = Array.from({ length: lineCount }, (_, i) => i + 1).join('\n');
 
   return (
