@@ -207,6 +207,8 @@ export const en: Record<MessageKey, string> = {
   'renderer.load.invalid': 'The server did not return a Brume page.',
   'renderer.page.tabs': 'Tabs',
   'renderer.page.notAvailable': 'This content is not available yet.',
+  'renderer.fragment.error': 'Could not load this content.',
+  'renderer.fragment.empty': 'There is nothing to show here.',
   'renderer.version.title': 'This page cannot be displayed',
   'renderer.version.message':
     'The page data uses schema version {received}, but this frontend only supports {supported}. Update the Laravel package and the frontend packages to the same version.',

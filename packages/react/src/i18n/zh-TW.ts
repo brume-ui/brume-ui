@@ -206,6 +206,8 @@ export const zhTW = {
   'renderer.load.invalid': '伺服器回傳的不是 Brume 頁面。',
   'renderer.page.tabs': '分頁',
   'renderer.page.notAvailable': '這個內容目前還不能顯示。',
+  'renderer.fragment.error': '無法載入這個內容。',
+  'renderer.fragment.empty': '這裡沒有內容可以顯示。',
   'renderer.version.title': '無法顯示這個頁面',
   'renderer.version.message':
     '頁面資料的 schema 版本是 {received}，這個前端只支援 {supported}。請把 Laravel 端與前端套件更新到相同的版本。',

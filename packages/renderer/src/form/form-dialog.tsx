@@ -22,15 +22,18 @@ export interface FormDialogProps {
   onOpenChange(open: boolean): void;
   onSaved(res: FormSubmitSuccess, after: AfterSave): void;
   nav?: { prev?(): void; next?(): void };
+  /** Where focus returns on close; default is whatever had focus when the dialog opened. */
+  returnFocusTo?: RefObject<HTMLElement | null>;
 }
 export function FormDialog(props: FormDialogProps) {
   const { t } = useBrume();
   // The form state remounts for every response, but the opening interaction owns focus until close.
-  const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const ownFocusRef = useRef<HTMLElement | null>(null);
+  const restoreFocusRef = props.returnFocusTo ?? ownFocusRef;
   const wasOpen = useRef(false);
   useLayoutEffect(() => {
     if (props.open && !wasOpen.current) {
-      restoreFocusRef.current =
+      ownFocusRef.current =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
     wasOpen.current = props.open;

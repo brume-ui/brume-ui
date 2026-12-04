@@ -207,6 +207,8 @@ export const zhCN: Record<MessageKey, string> = {
   'renderer.load.invalid': '服务器返回的不是 Brume 页面。',
   'renderer.page.tabs': '分页',
   'renderer.page.notAvailable': '这个内容目前还不能显示。',
+  'renderer.fragment.error': '无法加载这个内容。',
+  'renderer.fragment.empty': '这里没有内容可以显示。',
   'renderer.version.title': '无法显示这个页面',
   'renderer.version.message':
     '页面数据的 schema 版本是 {received}，这个前端只支持 {supported}。请把 Laravel 端与前端包更新到相同的版本。',

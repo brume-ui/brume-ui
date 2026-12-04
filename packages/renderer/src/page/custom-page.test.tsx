@@ -119,32 +119,6 @@ describe('CustomPageView static nodes', () => {
     expect(screen.getByText(/Unknown page node: sparkle/)).toBeTruthy();
     expect(screen.getByText('still here')).toBeTruthy();
   });
-
-  it.each([
-    [{ type: 'modal', trigger: { label: 'M' }, title: 't', lazyUrl: '/x' }],
-    [{ type: 'dialogForm', trigger: { label: 'M' }, url: '/x' }],
-    [{ type: 'dialogTable', trigger: { label: 'M' }, title: 't', url: '/x' }],
-  ] as unknown as [PageNode][])('renders the not-available placeholder for %j', (node) => {
-    renderWithBrume(<CustomPageView page={page([node])} />);
-    expect(screen.getByTestId('not-available')).toBeTruthy();
-  });
-
-  it('renders the placeholder for a form node and for card tools of those types', () => {
-    renderWithBrume(
-      <CustomPageView
-        page={page([
-          { type: 'form', form: {} as never },
-          {
-            type: 'card',
-            title: 'C',
-            tools: [{ type: 'dialogForm', trigger: { label: 'M' }, url: '/x' }],
-            children: [],
-          },
-        ])}
-      />,
-    );
-    expect(screen.getAllByTestId('not-available')).toHaveLength(2);
-  });
 });
 
 describe('unsafe URLs are never followed', () => {

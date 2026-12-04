@@ -16,7 +16,11 @@ import type { EmbeddedList, PageNode, TabDef, ToolNode } from '@brume-ui/brume-s
 import { createContext, type ReactNode, useContext, useState } from 'react';
 import { ComponentSlot } from '../component-slot';
 import { ListBody } from '../list-page';
+import { DialogFormNode } from './dialog-form-node';
+import { DialogTableNode } from './dialog-table-node';
 import { DisplayNode } from './display-nodes';
+import { EmbeddedForm } from './embedded-form';
+import { ModalNode } from './modal-node';
 import { NotAvailable } from './not-available';
 import { checkedHref, isButtonHref } from './safe-href';
 import { useTabHash } from './tab-hash';
@@ -184,10 +188,13 @@ export function PageNodeView({ node, context }: { node: PageNode; context: PageN
       );
     }
     case 'modal':
+      return <ModalNode node={node} />;
     case 'dialogForm':
+      return <DialogFormNode node={node} />;
     case 'dialogTable':
+      return <DialogTableNode node={node} />;
     case 'form':
-      return <NotAvailable />;
+      return <EmbeddedForm form={node.form} />;
     case 'html':
       return <FormHtml html={node.html} />;
     case 'button':
