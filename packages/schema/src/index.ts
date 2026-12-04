@@ -73,14 +73,21 @@ export {
 } from './form/relations';
 export { emitJsonSchema } from './json-schema';
 export {
+  type ActionRef,
+  ActionRefSchema,
+  type GridDropdownNode,
   type GridRow,
   GridRowSchema,
+  type GridToolNode,
+  GridToolNodeSchema,
   type ListColumn,
   ListColumnSchema,
   type ListPage,
   ListPageSchema,
   type RowMeta,
   RowMetaSchema,
+  type RowToolDef,
+  RowToolDefSchema,
 } from './list';
 export {
   type BrumePage,
@@ -103,7 +110,12 @@ export {
   type Trigger,
   TriggerSchema,
 } from './page-node';
-export { MAX_ROW_DEPTH, validateFragmentRules, validatePageRules } from './page-rules';
+export {
+  MAX_ROW_DEPTH,
+  validateFragmentRules,
+  validateListRules,
+  validatePageRules,
+} from './page-rules';
 export { type ActionDef, ActionDefSchema } from './protocol/action';
 export {
   type CellContent,

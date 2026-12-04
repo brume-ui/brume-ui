@@ -40,7 +40,7 @@ JSON Schema（`schema/v0.json`）只表達形狀。下面「跨節點規則」JS
 | `dialogForm`  | `trigger`、`url`、`size?`                                                                                                                     | 視窗內的表單：`url` 回傳表單（沿用彈窗表單的載入與送出）                                        |
 | `dialogTable` | `trigger`、`title`、`url`、`size?`                                                                                                            | 視窗內延遲載入的表格：`url` 回傳 `FragmentResponse`，帶 `?page=N` 翻頁                          |
 | `html`        | `html`                                                                                                                                        | 經淨化的 HTML                                                                                   |
-| `button`      | `label`、`href`、`newTab?`、`variant?`、`tooltip?`                                                                                            | 連結按鈕                                                                                        |
+| `button`      | `label`、`href`、`newTab?`、`variant?`、`tooltip?`、`icon?`（lucide 圖示，kebab-case）                                                        | 連結按鈕                                                                                        |
 | `divider`     | `label?`                                                                                                                                      | 分隔線                                                                                          |
 | `component`   | `name`、`props?`                                                                                                                              | 自訂元件參照（同 `ComponentRef`）                                                               |
 | `grid`        | —                                                                                                                                             | 標出嵌入 Grid 的位置，Grid 的 schema 在 `page.grid`                                             |
@@ -81,3 +81,37 @@ JSON Schema（`schema/v0.json`）只表達形狀。下面「跨節點規則」JS
 另外，`FragmentResponse` 裡的節點不可含 `grid`、`form`、延遲的 `modal`（有 `lazyUrl`）或 `dialogTable`（含 card 工具列裡的）：見 [protocol.md](./protocol.md#片段fragment)。這條只由 `validateFragmentResponse` 檢查。
 
 這些規則只走**宣告的位置**，不會檢查資料。`validatePageRules(page)` 的輸入是 `PageEnvelope.page`，非 `page` 類型回傳空陣列。
+
+## 列表工具（`list` 與 `page.grid`）
+
+下列鍵全部可選，`list` 頁面與自訂頁面裡嵌的 Grid（`page.grid`）共用同一份 schema。沒有用到時輸出與舊版逐位元相同。
+
+| 鍵                   | 形狀                                                      | 說明                                                                      |
+| -------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `toolbar`            | `GridToolNode[]`                                          | 工具列的有序節點。沒有時渲染器依 `actions.tools` 的順序顯示；有時以它為準 |
+| `rowTools`           | `RowToolDef[]`                                            | 列操作裡的連結或開彈窗工具                                                |
+| `rowOrder`           | `string[]`                                                | 列操作選單的顯示順序，`actions.row` 與 `rowTools` 的 key 混排             |
+| `columnGroups`       | `{ label: string; keys: string[] }[]`（`keys` 至少 1 個） | 複合表頭，一層                                                            |
+| `columns[].fixed`    | `'left' ｜ 'right'`                                       | 固定在橫向捲動的左側或右側                                                |
+| `rows[]._meta.tools` | `Record<rowTool key, 網址>`                               | 該列每個可用工具的網址；沒有的 key 表示該列不顯示                         |
+
+`GridToolNode` = `ActionRef` ｜ `button` ｜ `dropdown` ｜ `modal` ｜ `dialogForm` ｜ `dialogTable`。
+
+- `ActionRef` = `{ type: 'action', key }`，指向 `actions.tools` 裡的動作（確認框、表單照動作本身的宣告）。
+- 其餘節點與上表同形（`button` 可帶 `icon`）；`dropdown.items` 在這裡另外允許 `ActionRef`，沒有巢狀下拉。
+
+`RowToolDef` = `{ key, kind: 'link' ｜ 'modal' ｜ 'dialogForm' ｜ 'dialogTable', label, icon?, tooltip?, exposed?, newTab?, title?, size? }`。`newTab` 只給 `link`；`modal`、`dialogTable` 必須有 `title`。列工具的彈窗只在打開時才抓取。
+
+### 列表規則
+
+只由手寫驗證層（`validateEnvelope` 內的 `validateListRules`，輸入為 list 本身與其 JSON pointer）檢查；錯誤訊息是 `<JSON pointer>: <說明>`，內嵌 Grid 的路徑以 `/page/grid` 起頭。
+
+1. **`toolbar` 的動作 key 必須在 `actions.tools`**（含 `dropdown` 裡的），且**同一個動作 key 只能出現一次**。
+2. **`toolbar` 的 `modal` 恰有 `children` 與 `lazyUrl` 其中之一**，`children` 照上面的 `modal` 規則（不可含 `grid`、`form`）。
+3. **`rowTools` 的 key 不可重複，也不可與 `actions.row` 的 key 相同**；`modal`、`dialogTable` 必須有 `title`。
+4. **有 `rowOrder` 時，必須恰為 `actions.row` 與 `rowTools` 所有 key 的一個排列**（不可缺、不可多、不可重複）。
+5. **`rows[]._meta.tools` 的 key 必須在 `rowTools` 內。**
+6. **`fixed: 'left'` 的欄位必須是 `columns` 的前綴，`fixed: 'right'` 必須是後綴。**
+7. **`columnGroups`**：`keys` 必須是已宣告的欄位、同一欄只能在一個群組、在 `columns` 順序裡相鄰、群組內不可混合不同的 `fixed` 值（也就不跨固定邊界）。
+
+固定欄在窄螢幕的行為屬渲染器，不在 schema 內。

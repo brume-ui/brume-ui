@@ -5,7 +5,12 @@ import { DashboardPageSchema } from './dashboard';
 import { ErrorPageSchema } from './error-page';
 import { FormPageSchema } from './form/form-page';
 import { ListPageSchema } from './list';
-import { embeddedForms, validateFragmentRules, validatePageRules } from './page-rules';
+import {
+  embeddedForms,
+  validateFragmentRules,
+  validateListRules,
+  validatePageRules,
+} from './page-rules';
 import { FragmentResponseSchema } from './protocol/fragment';
 
 export const BrumePageSchema = Type.Union([
@@ -133,7 +138,11 @@ export function findTreeOptionErrors(envelope: unknown): string[] {
 export function validateEnvelope(value: unknown): ValidationResult {
   if (compiled.Check(value)) {
     const page = (value as { page: unknown }).page;
-    const errors = [...findTreeOptionErrors(value), ...validatePageRules(page)];
+    const errors = [
+      ...findTreeOptionErrors(value),
+      ...validatePageRules(page),
+      ...(isRecord(page) && page.type === 'list' ? validateListRules(page, '/page') : []),
+    ];
     return errors.length === 0 ? { ok: true } : { ok: false, errors };
   }
   const errors = flatten(compiled.Errors(value)).map(

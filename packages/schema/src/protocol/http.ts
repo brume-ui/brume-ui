@@ -1,5 +1,5 @@
 import { type Static, Type } from '@sinclair/typebox';
-import { GridRowSchema } from '../list';
+import { GridRowSchema } from '../grid-row';
 
 export const ToastTypeSchema = Type.Union([
   Type.Literal('success'),

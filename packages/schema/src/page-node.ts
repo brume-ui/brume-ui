@@ -33,8 +33,12 @@ export const TriggerSchema = Type.Object({
 });
 export type Trigger = { label: string; icon?: string; variant?: ButtonVariant; tooltip?: string };
 
-const DialogSizeSchema = Type.Union([Type.Literal('sm'), Type.Literal('md'), Type.Literal('lg')]);
-type DialogSize = 'sm' | 'md' | 'lg';
+export const DialogSizeSchema = Type.Union([
+  Type.Literal('sm'),
+  Type.Literal('md'),
+  Type.Literal('lg'),
+]);
+export type DialogSize = 'sm' | 'md' | 'lg';
 const ColumnWidthSchema = Type.Integer({ minimum: 1, maximum: 12 });
 
 export type DropdownItem =
@@ -53,16 +57,18 @@ type TabBase = { key: string; label: string; badge?: number; tooltip?: string };
 export type TabDef = TabBase &
   ({ children: PageNode[]; href?: never } | { href: string; active?: boolean; children?: never });
 
-type ButtonNode = {
+export type ButtonNode = {
   type: 'button';
   label: string;
   href: string;
   newTab?: boolean;
   variant?: ButtonVariant;
   tooltip?: string;
+  /** lucide icon name, kebab-case */
+  icon?: string;
 };
 type DropdownNode = { type: 'dropdown'; trigger: Trigger; items: DropdownItem[] };
-type ModalNode = {
+export type ModalNode = {
   type: 'modal';
   trigger: Trigger;
   title: string;
@@ -71,8 +77,13 @@ type ModalNode = {
   children?: PageNode[];
   lazyUrl?: string;
 };
-type DialogFormNode = { type: 'dialogForm'; trigger: Trigger; url: string; size?: DialogSize };
-type DialogTableNode = {
+export type DialogFormNode = {
+  type: 'dialogForm';
+  trigger: Trigger;
+  url: string;
+  size?: DialogSize;
+};
+export type DialogTableNode = {
   type: 'dialogTable';
   trigger: Trigger;
   title: string;
@@ -123,55 +134,65 @@ export type PageNode =
    */
   | { type: 'form'; form: FormPage; followAfter?: boolean };
 
+const DropdownLinkItemSchema = Type.Object({
+  type: Type.Literal('link'),
+  label: Type.String(),
+  href: Type.String(),
+  newTab: Type.Optional(Type.Boolean()),
+  icon: Type.Optional(Type.String()),
+  disabled: Type.Optional(Type.Boolean()),
+});
+export const DropdownDividerItemSchema = Type.Object({ type: Type.Literal('divider') });
+export { DropdownLinkItemSchema };
+
+/**
+ * The five widget nodes a card title bar and a Grid toolbar share. `child` stands for `PageNode`
+ * (modal children): the recursive closure below passes `This`, `list.ts` passes `PageNodeSchema`.
+ */
+export function nodeShapes(child: TSchema) {
+  const buttonNode = Type.Object({
+    type: Type.Literal('button'),
+    label: Type.String(),
+    href: Type.String(),
+    newTab: Type.Optional(Type.Boolean()),
+    variant: Type.Optional(ButtonVariantSchema),
+    tooltip: Type.Optional(Type.String()),
+    icon: Type.Optional(Type.String()),
+  });
+  const dropdownNode = Type.Object({
+    type: Type.Literal('dropdown'),
+    trigger: TriggerSchema,
+    items: Type.Array(Type.Union([DropdownLinkItemSchema, DropdownDividerItemSchema])),
+  });
+  const modalNode = Type.Object({
+    type: Type.Literal('modal'),
+    trigger: TriggerSchema,
+    title: Type.String(),
+    size: Type.Optional(DialogSizeSchema),
+    children: Type.Optional(Type.Array(child)),
+    lazyUrl: Type.Optional(Type.String()),
+  });
+  const dialogFormNode = Type.Object({
+    type: Type.Literal('dialogForm'),
+    trigger: TriggerSchema,
+    url: Type.String(),
+    size: Type.Optional(DialogSizeSchema),
+  });
+  const dialogTableNode = Type.Object({
+    type: Type.Literal('dialogTable'),
+    trigger: TriggerSchema,
+    title: Type.String(),
+    url: Type.String(),
+    size: Type.Optional(DialogSizeSchema),
+  });
+  return { buttonNode, dropdownNode, modalNode, dialogFormNode, dialogTableNode };
+}
+
 /** Recursive: refers to itself by `$id`, emitted as `#/$defs/PageNode`. */
 export const PageNodeRaw = Type.Recursive(
   (This) => {
-    const buttonNode = Type.Object({
-      type: Type.Literal('button'),
-      label: Type.String(),
-      href: Type.String(),
-      newTab: Type.Optional(Type.Boolean()),
-      variant: Type.Optional(ButtonVariantSchema),
-      tooltip: Type.Optional(Type.String()),
-    });
-    const dropdownNode = Type.Object({
-      type: Type.Literal('dropdown'),
-      trigger: TriggerSchema,
-      items: Type.Array(
-        Type.Union([
-          Type.Object({
-            type: Type.Literal('link'),
-            label: Type.String(),
-            href: Type.String(),
-            newTab: Type.Optional(Type.Boolean()),
-            icon: Type.Optional(Type.String()),
-            disabled: Type.Optional(Type.Boolean()),
-          }),
-          Type.Object({ type: Type.Literal('divider') }),
-        ]),
-      ),
-    });
-    const modalNode = Type.Object({
-      type: Type.Literal('modal'),
-      trigger: TriggerSchema,
-      title: Type.String(),
-      size: Type.Optional(DialogSizeSchema),
-      children: Type.Optional(Type.Array(This)),
-      lazyUrl: Type.Optional(Type.String()),
-    });
-    const dialogFormNode = Type.Object({
-      type: Type.Literal('dialogForm'),
-      trigger: TriggerSchema,
-      url: Type.String(),
-      size: Type.Optional(DialogSizeSchema),
-    });
-    const dialogTableNode = Type.Object({
-      type: Type.Literal('dialogTable'),
-      trigger: TriggerSchema,
-      title: Type.String(),
-      url: Type.String(),
-      size: Type.Optional(DialogSizeSchema),
-    });
+    const { buttonNode, dropdownNode, modalNode, dialogFormNode, dialogTableNode } =
+      nodeShapes(This);
     const tabBase = {
       key: Type.String(),
       label: Type.String(),

@@ -1,0 +1,199 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "list",
+    "title": "使用者",
+    "description": "所有後台使用者",
+    "gridId": "users",
+    "columns": [
+      {
+        "key": "name",
+        "label": "姓名"
+      },
+      {
+        "key": "city",
+        "label": "城市",
+        "fixed": "left"
+      },
+      {
+        "key": "phone",
+        "label": "電話"
+      },
+      {
+        "key": "orders",
+        "label": "訂單數",
+        "numeric": true
+      },
+      {
+        "key": "status",
+        "label": "狀態",
+        "fixed": "right"
+      }
+    ],
+    "rows": [
+      {
+        "id": 1,
+        "name": "王小明",
+        "city": "台北",
+        "phone": "0912",
+        "orders": 3,
+        "status": "active",
+        "_meta": {
+          "actions": ["archive"],
+          "tools": {
+            "history": "/admin/users/1/history",
+            "profile": "/admin/users/1"
+          }
+        }
+      },
+      {
+        "id": 2,
+        "name": "李小華",
+        "city": "高雄",
+        "phone": "0922",
+        "orders": 0,
+        "status": "inactive",
+        "_meta": {
+          "tools": {
+            "profile": "/admin/users/2"
+          }
+        }
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "perPage": 15,
+      "total": 2,
+      "lastPage": 1
+    },
+    "query": {
+      "perPage": 15,
+      "filters": {}
+    },
+    "perPageOptions": [15, 30, 50],
+    "appliedFilters": [],
+    "actions": {
+      "row": [
+        {
+          "key": "archive",
+          "label": "封存"
+        }
+      ],
+      "batch": [],
+      "tools": [
+        {
+          "key": "sync",
+          "label": "同步"
+        },
+        {
+          "key": "import-defaults",
+          "label": "匯入預設值",
+          "confirm": {
+            "title": "確定？",
+            "confirmLabel": "匯入"
+          }
+        }
+      ]
+    },
+    "columnGroups": [],
+    "toolbar": [
+      {
+        "type": "action",
+        "key": "sync"
+      },
+      {
+        "type": "button",
+        "label": "新增問答",
+        "href": "/admin/qas/create",
+        "icon": "plus",
+        "variant": "outline"
+      },
+      {
+        "type": "dropdown",
+        "trigger": {
+          "label": "＋新增"
+        },
+        "items": [
+          {
+            "type": "link",
+            "label": "紅利點數",
+            "href": "/admin/given-points/create?type=bonus"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "action",
+            "key": "import-defaults"
+          }
+        ]
+      },
+      {
+        "type": "modal",
+        "trigger": {
+          "label": "說明"
+        },
+        "title": "匯入格式",
+        "children": [
+          {
+            "type": "markdown",
+            "text": "CSV"
+          }
+        ]
+      },
+      {
+        "type": "modal",
+        "trigger": {
+          "label": "延遲"
+        },
+        "title": "延遲",
+        "lazyUrl": "/admin/users/help"
+      },
+      {
+        "type": "dialogForm",
+        "trigger": {
+          "label": "上傳物流單"
+        },
+        "url": "/admin/users/upload"
+      },
+      {
+        "type": "dialogTable",
+        "trigger": {
+          "label": "匯入紀錄"
+        },
+        "title": "最近的匯入",
+        "url": "/admin/users/imports"
+      }
+    ],
+    "rowTools": [
+      {
+        "key": "profile",
+        "kind": "link",
+        "label": "個人頁",
+        "icon": "user",
+        "newTab": true,
+        "exposed": true
+      },
+      {
+        "key": "history",
+        "kind": "modal",
+        "label": "紀錄",
+        "title": "操作紀錄",
+        "size": "lg",
+        "tooltip": "看紀錄"
+      },
+      {
+        "key": "edit-note",
+        "kind": "dialogForm",
+        "label": "備註"
+      },
+      {
+        "key": "orders-list",
+        "kind": "dialogTable",
+        "label": "訂單",
+        "title": "訂單"
+      }
+    ],
+    "rowOrder": ["profile", "archive", "history", "edit-note", "orders-list"]
+  }
+}

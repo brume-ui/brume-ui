@@ -130,6 +130,161 @@ export function validatePageRules(page: unknown): string[] {
     errors.push('/page/grid: a grid node needs the list schema in page.grid');
   if (state.grids === 0 && page.grid !== undefined)
     errors.push('/page/grid: page.grid needs a grid node in the body to say where it is drawn');
+  if (isRecord(page.grid)) errors.push(...validateListRules(page.grid, '/page/grid'));
+  return errors;
+}
+
+const keyOf = (value: unknown): string | undefined =>
+  isRecord(value) && typeof value.key === 'string' ? value.key : undefined;
+
+/** The toolbar: action nodes (also inside dropdowns) name `actions.tools` once each; widget nodes follow the 3a rules. */
+function toolbarErrors(g: Rec, path: string, errors: string[]): void {
+  if (!Array.isArray(g.toolbar)) return;
+  const toolKeys = new Set(
+    g.actions && isRecord(g.actions)
+      ? (Array.isArray(g.actions.tools) ? g.actions.tools : []).flatMap((a) => {
+          const key = keyOf(a);
+          return key === undefined ? [] : [key];
+        })
+      : [],
+  );
+  const used = new Map<string, string>();
+  const useAction = (node: Rec, at: string) => {
+    if (typeof node.key !== 'string') return;
+    if (!toolKeys.has(node.key)) {
+      errors.push(`${at}/key: unknown tool action "${node.key}" (not in actions.tools)`);
+      return;
+    }
+    const first = used.get(node.key);
+    if (first !== undefined)
+      errors.push(`${at}/key: action "${node.key}" is already used at ${first}`);
+    else used.set(node.key, at);
+  };
+  const state: State = { errors, grids: 0, formIds: new Map(), tabsKeys: new Map(), forms: [] };
+  g.toolbar.forEach((node, i) => {
+    if (!isRecord(node)) return;
+    const at = `${path}/toolbar/${i}`;
+    if (node.type === 'action') useAction(node, at);
+    else if (node.type === 'dropdown')
+      list(node.items).forEach((item, j) => {
+        if (isRecord(item) && item.type === 'action') useAction(item, `${at}/items/${j}`);
+      });
+    else walkNode(node, at, { inModal: false, fragment: false, rowDepth: 0 }, state);
+  });
+}
+
+function rowToolErrors(g: Rec, path: string, errors: string[]): void {
+  const actionKeys = new Set(
+    g.actions && isRecord(g.actions)
+      ? list(g.actions.row).flatMap((a) => {
+          const key = keyOf(a);
+          return key === undefined ? [] : [key];
+        })
+      : [],
+  );
+  const toolKeys = new Set<string>();
+  list(g.rowTools).forEach((tool, i) => {
+    if (!isRecord(tool)) return;
+    const at = `${path}/rowTools/${i}`;
+    if (typeof tool.key === 'string') {
+      if (toolKeys.has(tool.key)) errors.push(`${at}/key: duplicate row tool key "${tool.key}"`);
+      else if (actionKeys.has(tool.key))
+        errors.push(`${at}/key: "${tool.key}" is already a row action key in actions.row`);
+      toolKeys.add(tool.key);
+    }
+    if ((tool.kind === 'modal' || tool.kind === 'dialogTable') && tool.title === undefined)
+      errors.push(`${at}/title: a ${tool.kind} row tool needs a title`);
+  });
+
+  if (Array.isArray(g.rowOrder)) {
+    const known = new Set([...actionKeys, ...toolKeys]);
+    const seen = new Set<string>();
+    g.rowOrder.forEach((key, i) => {
+      if (typeof key !== 'string') return;
+      if (!known.has(key)) errors.push(`${path}/rowOrder/${i}: unknown row key "${key}"`);
+      else if (seen.has(key)) errors.push(`${path}/rowOrder/${i}: duplicate row key "${key}"`);
+      seen.add(key);
+    });
+    for (const key of known)
+      if (!seen.has(key))
+        errors.push(
+          `${path}/rowOrder: must list every row action and row tool exactly once; missing "${key}"`,
+        );
+  }
+
+  list(g.rows).forEach((row, r) => {
+    if (!isRecord(row) || !isRecord(row._meta) || !isRecord(row._meta.tools)) return;
+    for (const key of Object.keys(row._meta.tools))
+      if (!toolKeys.has(key))
+        errors.push(`${path}/rows/${r}/_meta/tools/${key}: no row tool "${key}" in rowTools`);
+  });
+}
+
+function columnErrors(g: Rec, path: string, errors: string[]): void {
+  const columns = list(g.columns).map((c) => (isRecord(c) ? c : {}));
+  const fixedOf = (i: number) => columns[i]?.fixed;
+  let leftOpen = true;
+  columns.forEach((column, i) => {
+    if (column.fixed === 'left' && !leftOpen)
+      errors.push(`${path}/columns/${i}/fixed: left fixed columns must be a prefix of columns`);
+    if (column.fixed !== 'left') leftOpen = false;
+  });
+  let rightOpen = true;
+  for (let i = columns.length - 1; i >= 0; i--) {
+    if (fixedOf(i) === 'right' && !rightOpen)
+      errors.push(`${path}/columns/${i}/fixed: right fixed columns must be a suffix of columns`);
+    if (fixedOf(i) !== 'right') rightOpen = false;
+  }
+
+  const index = new Map<string, number>();
+  columns.forEach((column, i) => {
+    if (typeof column.key === 'string' && !index.has(column.key)) index.set(column.key, i);
+  });
+  const owner = new Map<string, number>();
+  list(g.columnGroups).forEach((group, g) => {
+    if (!isRecord(group)) return;
+    const at = `${path}/columnGroups/${g}`;
+    const positions: number[] = [];
+    let ok = true;
+    list(group.keys).forEach((key, k) => {
+      if (typeof key !== 'string') return;
+      const pos = index.get(key);
+      if (pos === undefined) {
+        errors.push(`${at}/keys/${k}: unknown column "${key}"`);
+        ok = false;
+        return;
+      }
+      const first = owner.get(key);
+      if (first !== undefined) {
+        errors.push(`${at}/keys/${k}: column "${key}" is already in group ${first}`);
+        ok = false;
+        return;
+      }
+      owner.set(key, g);
+      positions.push(pos);
+    });
+    if (!ok || positions.length === 0) return;
+    positions.sort((a, b) => a - b);
+    const first = positions[0] ?? 0;
+    const last = positions[positions.length - 1] ?? 0;
+    if (last - first !== positions.length - 1)
+      errors.push(`${at}: the columns of a group must be contiguous in columns order`);
+    else if (new Set(positions.map(fixedOf)).size > 1)
+      errors.push(`${at}: a group cannot mix different fixed values`);
+  });
+}
+
+/**
+ * Rules of the `list` schema JSON Schema cannot express: toolbar action keys, row tool keys, row
+ * order, per-row tool URLs, fixed column placement and column groups. `path` is the pointer of the
+ * list (`/page` for a list page, `/page/grid` for the Grid embedded in a custom page).
+ */
+export function validateListRules(listSchema: unknown, path: string): string[] {
+  if (!isRecord(listSchema)) return [];
+  const errors: string[] = [];
+  toolbarErrors(listSchema, path, errors);
+  rowToolErrors(listSchema, path, errors);
+  columnErrors(listSchema, path, errors);
   return errors;
 }
 

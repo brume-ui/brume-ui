@@ -839,6 +839,8 @@ describe('custom page', () => {
     'page-modal-neither-children-nor-lazy-url.json': /exactly one of children or lazyUrl/,
     'page-tab-children-and-href.json': /either children or href/,
     'page-card-tool-modal-with-grid.json': /grid is not allowed inside a modal/,
+    'page-grid-tools-unknown-action.json':
+      /\/page\/grid\/toolbar\/0\/key: .*"nope".*actions\.tools/,
   };
 
   it('has a named rule for every page-* semantic fixture', () => {
@@ -965,5 +967,243 @@ describe('ordering (drag sort)', () => {
     const bad = fixture('fixtures/invalid', 'ordering-max-depth-zero.json');
     expect(validateEnvelope(bad).ok).toBe(false);
     expect(checkEnvelope(bad)).toBe(false);
+  });
+});
+
+// biome-ignore lint/suspicious/noExplicitAny: fixtures are mutated at will in these cases
+type Loose = any;
+
+describe('list tools (toolbar, row tools, fixed columns, column groups)', () => {
+  type Mut = (list: Record<string, Loose>) => void;
+  const listFull = () =>
+    structuredClone(fixture('fixtures/valid', 'list-tools-full.json')) as Loose;
+  const pageFull = () =>
+    structuredClone(fixture('fixtures/valid', 'page-grid-tools-full.json')) as Loose;
+  const cols = (list: Record<string, Loose>) => list.columns as { key: string; fixed?: string }[];
+
+  it('accepts a full example and the same Grid embedded in a custom page on both validators', () => {
+    for (const name of ['list-tools-full.json', 'page-grid-tools-full.json']) {
+      const f = fixture('fixtures/valid', name);
+      expect(validateEnvelope(f), name).toEqual({ ok: true });
+      expect(checkEnvelope(f), `ajv ${name}`).toBe(true);
+    }
+  });
+
+  it('accepts a button node with an icon on a page', () => {
+    const env = pageEnvelope([{ type: 'button', label: 'b', href: '/x', icon: 'plus' }]);
+    expect(validateEnvelope(env)).toEqual({ ok: true });
+    expect(checkEnvelope(env)).toBe(true);
+  });
+
+  it('accepts a list without any new key', () => {
+    expect(validateEnvelope(fixture('fixtures/valid', 'list-page.json'))).toEqual({ ok: true });
+  });
+
+  // [name, mutation of the full list, error pattern, where the error points (list-relative)]
+  const cases: [string, Mut, RegExp][] = [
+    [
+      'toolbar action key not in actions.tools',
+      (l) => {
+        l.toolbar[0].key = 'nope';
+      },
+      /^\/toolbar\/0\/key: unknown tool action "nope"/,
+    ],
+    [
+      'dropdown action key not in actions.tools',
+      (l) => {
+        l.toolbar[2].items[2].key = 'nope';
+      },
+      /^\/toolbar\/2\/items\/2\/key: unknown tool action "nope"/,
+    ],
+    [
+      'same action key twice in the toolbar',
+      (l) => {
+        l.toolbar.push({ type: 'action', key: 'sync' });
+      },
+      /^\/toolbar\/7\/key: action "sync" is already used at .*\/toolbar\/0/,
+    ],
+    [
+      'same action key in toolbar and dropdown',
+      (l) => {
+        l.toolbar[2].items.push({ type: 'action', key: 'sync' });
+      },
+      /^\/toolbar\/2\/items\/3\/key: action "sync" is already used at .*\/toolbar\/0/,
+    ],
+    [
+      'modal with neither children nor lazyUrl',
+      (l) => {
+        delete l.toolbar[3].children;
+      },
+      /^\/toolbar\/3: a modal needs exactly one of children or lazyUrl/,
+    ],
+    [
+      'modal with both children and lazyUrl',
+      (l) => {
+        l.toolbar[3].lazyUrl = '/x';
+      },
+      /^\/toolbar\/3: a modal needs exactly one of children or lazyUrl/,
+    ],
+    [
+      'modal children with a grid',
+      (l) => {
+        l.toolbar[3].children = [{ type: 'grid' }];
+      },
+      /^\/toolbar\/3\/children\/0: a grid is not allowed inside a modal/,
+    ],
+    [
+      'modal children with a form',
+      (l) => {
+        l.toolbar[3].children = [
+          structuredClone(
+            (fixture('fixtures/valid', 'page-two-forms.json') as Loose).page.body[0].columns[0]
+              .children[0],
+          ),
+        ];
+      },
+      /^\/toolbar\/3\/children\/0: a form is not allowed inside a modal/,
+    ],
+    [
+      'rowTools key duplicated',
+      (l) => {
+        l.rowTools[1].key = 'profile';
+      },
+      /^\/rowTools\/1\/key: duplicate row tool key "profile"/,
+    ],
+    [
+      'rowTools key equal to a row action key',
+      (l) => {
+        l.rowTools[1].key = 'archive';
+      },
+      /^\/rowTools\/1\/key: .*"archive".*actions\.row/,
+    ],
+    [
+      'modal row tool without title',
+      (l) => {
+        delete l.rowTools[1].title;
+      },
+      /^\/rowTools\/1\/title: a modal row tool needs a title/,
+    ],
+    [
+      'dialogTable row tool without title',
+      (l) => {
+        delete l.rowTools[3].title;
+      },
+      /^\/rowTools\/3\/title: a dialogTable row tool needs a title/,
+    ],
+    [
+      'rowOrder missing a key',
+      (l) => {
+        l.rowOrder.pop();
+      },
+      /^\/rowOrder: .*"orders-list"/,
+    ],
+    [
+      'rowOrder with an unknown key',
+      (l) => {
+        l.rowOrder.push('ghost');
+      },
+      /^\/rowOrder\/5: unknown row key "ghost"/,
+    ],
+    [
+      'rowOrder with a repeated key',
+      (l) => {
+        l.rowOrder.push('profile');
+      },
+      /^\/rowOrder\/5: duplicate row key "profile"/,
+    ],
+    [
+      '_meta.tools key not in rowTools',
+      (l) => {
+        l.rows[0]._meta.tools.ghost = '/x';
+      },
+      /^\/rows\/0\/_meta\/tools\/ghost: .*rowTools/,
+    ],
+    [
+      'left fixed column not a prefix',
+      (l) => {
+        delete cols(l)[0]?.fixed;
+        const c = cols(l)[1];
+        if (c) c.fixed = 'left';
+      },
+      /^\/columns\/1\/fixed: .*left.*prefix/,
+    ],
+    [
+      'right fixed column not a suffix',
+      (l) => {
+        delete cols(l)[4]?.fixed;
+        const c = cols(l)[3];
+        if (c) c.fixed = 'right';
+      },
+      /^\/columns\/3\/fixed: .*right.*suffix/,
+    ],
+    [
+      'column group with an unknown key',
+      (l) => {
+        l.columnGroups[0].keys = ['city', 'ghost'];
+      },
+      /^\/columnGroups\/0\/keys\/1: unknown column "ghost"/,
+    ],
+    [
+      'column in two groups',
+      (l) => {
+        l.columnGroups.push({ label: 'B', keys: ['phone', 'orders'] });
+      },
+      /^\/columnGroups\/1\/keys\/0: column "phone" is already in group 0/,
+    ],
+    [
+      'column group not contiguous',
+      (l) => {
+        l.columnGroups[0].keys = ['city', 'orders'];
+      },
+      /^\/columnGroups\/0: .*contiguous/,
+    ],
+    [
+      'column group mixing fixed values',
+      (l) => {
+        l.columnGroups[0].keys = ['orders', 'status'];
+      },
+      /^\/columnGroups\/0: .*fixed/,
+    ],
+  ];
+
+  it.each(cases)('list rejects: %s', (_name, mutate, pattern) => {
+    const env = listFull();
+    mutate(env.page);
+    const errors = errorsOf(env).map((e) => e.replace(/^\/page/, ''));
+    expect(
+      errors.some((e) => pattern.test(e)),
+      errors.join('\n'),
+    ).toBe(true);
+    expect(checkEnvelope(env), 'JSON Schema cannot express it').toBe(true);
+  });
+
+  it.each(cases)('page.grid rejects the same: %s', (_name, mutate, pattern) => {
+    const env = pageFull();
+    mutate(env.page.grid);
+    const errors = errorsOf(env).map((e) => e.replace(/^\/page\/grid/, ''));
+    expect(
+      errors.some((e) => pattern.test(e)),
+      errors.join('\n'),
+    ).toBe(true);
+  });
+
+  it('keeps a fixed boundary through a group that stays on one side', () => {
+    const env = listFull();
+    env.page.columnGroups = [{ label: 'A', keys: ['name'] }];
+    expect(validateEnvelope(env)).toEqual({ ok: true });
+  });
+
+  it('rejects empty keys in a column group on both validators', () => {
+    const env = listFull();
+    env.page.columnGroups = [{ label: 'A', keys: [] }];
+    expect(validateEnvelope(env).ok).toBe(false);
+    expect(checkEnvelope(env)).toBe(false);
+  });
+
+  it('rejects a toolbar button with a bad variant on both validators', () => {
+    const env = listFull();
+    env.page.toolbar[1].variant = 'huge';
+    expect(validateEnvelope(env).ok).toBe(false);
+    expect(checkEnvelope(env)).toBe(false);
   });
 });
