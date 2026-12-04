@@ -85,3 +85,38 @@ describe('useTabHash', () => {
     window.history.replaceState(null, '', '/');
   });
 });
+
+describe('useTabHash stale and lagging writes', () => {
+  it('a choice never revives after the URL has moved and come back', () => {
+    const adapter = createMemoryAdapter('/p');
+    const { result, rerender } = renderHook(() => useTabHash('tabs', ['a', 'b']), {
+      wrapper: wrapperFor(adapter),
+    });
+    act(() => result.current[1]('b'));
+    expect(result.current[0]).toBe('b');
+    // Back to the original URL on the same path: the same hook instance must follow the URL.
+    act(() => adapter.visit('/p'));
+    rerender();
+    expect(result.current[0]).toBe('a');
+  });
+
+  it('two sets switched in one tick on a lagging adapter keep both entries', () => {
+    const memory = createMemoryAdapter('/p?q=1');
+    const applied: string[] = [];
+    // Applies writes later, like Inertia's queued client visits.
+    const lagging = {
+      ...memory,
+      replaceUrl: (url: string) => {
+        applied.push(url);
+      },
+    };
+    const wrapper = wrapperFor(lagging);
+    const one = renderHook(() => useTabHash('one', ['a', 'b']), { wrapper });
+    const two = renderHook(() => useTabHash('two', ['x', 'y']), { wrapper });
+    act(() => {
+      one.result.current[1]('b');
+      two.result.current[1]('y');
+    });
+    expect(applied).toEqual(['/p?q=1#one=b', '/p?q=1#one=b&two=y']);
+  });
+});

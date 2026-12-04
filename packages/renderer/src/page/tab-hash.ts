@@ -1,5 +1,5 @@
-import { useBrume } from '@brume-ui/brume-react';
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { type BrumeAdapter, useBrume } from '@brume-ui/brume-react';
+import { useCallback, useEffect, useReducer } from 'react';
 
 /** The hash holds one `tabsKey=tabKey` entry per tab set, joined by `&`. */
 function entries(url: string): Array<[string, string]> {
@@ -36,23 +36,38 @@ export function writeTabEntry(url: string, tabsKey: string, tabKey: string): str
 }
 
 /**
+ * The last URL written through an adapter and the URL it was written against. An adapter may apply
+ * a write later (Inertia queues client visits), so until the URL is seen to move, the written URL
+ * is the truth, and the next write builds on it (two tab sets switched in one tick keep both
+ * entries). The first time the URL is seen to differ from `at` the record is dropped for good, so
+ * a later return to `at` can never bring a stale choice back.
+ */
+const written = new WeakMap<object, { at: string; url: string }>();
+
+function effectiveUrl(adapter: BrumeAdapter): string {
+  const current = adapter.currentUrl();
+  const record = written.get(adapter);
+  if (!record) return current;
+  if (record.at === current) return record.url;
+  written.delete(adapter);
+  return current;
+}
+
+/**
  * The selected content tab of one tab set, kept in the URL hash (`#<tabsKey>=<tabKey>`) so a
  * reload and a shared link open the same tab, and never in the query string, which the Grid owns.
  * An unknown or missing key selects the first tab. A change only replaces the address
  * (`adapter.replaceUrl`: no request, no history entry), keeping the query and the other tab sets.
- * The selection is read from the URL on every render, so it cannot outlive the page it belongs to;
+ * The selection is read from the URL on every render (see `effectiveUrl` for an unapplied write), so it cannot outlive the page it belongs to;
  * `hashchange` / `popstate` re-read it after a browser back-step.
  */
 export function useTabHash(tabsKey: string, keys: string[]): [string, (key: string) => void] {
   const { adapter } = useBrume();
   const [, rerender] = useReducer((n: number) => n + 1, 0);
-  // A choice an adapter has not applied yet (Inertia applies a client visit asynchronously): it
-  // holds only while the URL is still the one it was made against.
-  const [pending, setPending] = useState<{ key: string; at: string } | null>(null);
   useEffect(() => {
-    // The browser's back/forward: the URL is the truth, so drop any pending choice and re-read.
+    // The browser's back/forward: the URL is the truth, so drop any unapplied write and re-read.
     const sync = () => {
-      setPending(null);
+      written.delete(adapter);
       rerender();
     };
     window.addEventListener('hashchange', sync);
@@ -61,16 +76,17 @@ export function useTabHash(tabsKey: string, keys: string[]): [string, (key: stri
       window.removeEventListener('hashchange', sync);
       window.removeEventListener('popstate', sync);
     };
-  }, []);
-  const url = adapter.currentUrl();
-  const raw = pending && pending.at === url ? pending.key : readTabEntry(url, tabsKey);
+  }, [adapter]);
+  const raw = readTabEntry(effectiveUrl(adapter), tabsKey);
   const select = useCallback(
     (key: string) => {
-      const at = adapter.currentUrl();
-      const next = writeTabEntry(at, tabsKey, key);
-      setPending({ key, at });
+      const base = effectiveUrl(adapter);
+      const next = writeTabEntry(base, tabsKey, key);
+      // Recorded against the URL as the adapter reports it now (before it applies the write).
+      written.set(adapter, { at: adapter.currentUrl(), url: next });
       if (adapter.replaceUrl) adapter.replaceUrl(next);
       else window.history.replaceState(window.history.state, '', next);
+      rerender();
     },
     [adapter, tabsKey],
   );
