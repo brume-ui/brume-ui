@@ -2,12 +2,15 @@ import {
   ActionMenu,
   Button,
   CheckboxGroup,
+  CheckboxTree,
+  type CheckboxTreeOption,
   IconButton,
   Popover,
   resolveIcon,
   SearchInput,
   useBrume,
 } from '@brume-ui/brume-react';
+import type { ListPage } from '@brume-ui/brume-schema';
 import { Columns3, Download, RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { triggerDownload } from './actions/feedback';
@@ -71,32 +74,80 @@ export function GridToolbar({
   );
 }
 
+/**
+ * The column menu as a tree: each column group is a parent node (its label) over its columns,
+ * in column order (group keys are adjacent); ungrouped columns are roots.
+ */
+function columnMenuTree(page: ListPage): CheckboxTreeOption[] {
+  const keys = new Set(page.columns.map((c) => c.key));
+  const groupValue = (index: number) => {
+    let value = `group:${index}`;
+    while (keys.has(value)) value = `_${value}`;
+    return value;
+  };
+  const groupOf = new Map<string, number>();
+  page.columnGroups?.forEach((g, i) => {
+    for (const key of g.keys) groupOf.set(key, i);
+  });
+  const options: CheckboxTreeOption[] = [];
+  const opened = new Set<number>();
+  for (const c of page.columns) {
+    const index = groupOf.get(c.key);
+    if (index !== undefined && !opened.has(index)) {
+      opened.add(index);
+      options.push({
+        value: groupValue(index),
+        label: page.columnGroups?.[index]?.label ?? '',
+        depth: 0,
+      });
+    }
+    options.push({
+      value: c.key,
+      label: c.label,
+      depth: index === undefined ? 0 : 1,
+      disabled: c.hideable === false,
+    });
+  }
+  return options;
+}
+
 function ColumnToggle({ hidden, onHiddenChange }: Omit<GridToolbarProps, 'start' | 'end'>) {
   const { page } = useGrid();
   const { t } = useBrume();
   const label = t('grid.columns');
+  const value = page.columns.filter((c) => !hidden.has(c.key)).map((c) => c.key);
+  const onChange = (visible: string[]) => {
+    const shown = new Set(visible);
+    onHiddenChange(
+      new Set(
+        page.columns.filter((c) => c.hideable !== false && !shown.has(c.key)).map((c) => c.key),
+      ),
+    );
+  };
   return (
     <Popover align="end" title={label} trigger={<IconButton icon={Columns3} label={label} />}>
-      <CheckboxGroup
-        label={label}
-        orientation="vertical"
-        options={page.columns.map((c) => ({
-          value: c.key,
-          label: c.label,
-          disabled: c.hideable === false,
-        }))}
-        value={page.columns.filter((c) => !hidden.has(c.key)).map((c) => c.key)}
-        onChange={(visible) => {
-          const shown = new Set(visible);
-          onHiddenChange(
-            new Set(
-              page.columns
-                .filter((c) => c.hideable !== false && !shown.has(c.key))
-                .map((c) => c.key),
-            ),
-          );
-        }}
-      />
+      {page.columnGroups && page.columnGroups.length > 0 ? (
+        <CheckboxTree
+          label={label}
+          mode="leaves"
+          defaultExpanded
+          options={columnMenuTree(page)}
+          value={value}
+          onChange={onChange}
+        />
+      ) : (
+        <CheckboxGroup
+          label={label}
+          orientation="vertical"
+          options={page.columns.map((c) => ({
+            value: c.key,
+            label: c.label,
+            disabled: c.hideable === false,
+          }))}
+          value={value}
+          onChange={onChange}
+        />
+      )}
     </Popover>
   );
 }

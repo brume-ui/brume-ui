@@ -1,7 +1,10 @@
 import { ConfirmHost, Toaster } from '@brume-ui/brume-react';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import type { ListPage } from '@brume-ui/brume-schema';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GridFeaturesPage } from '../../../apps/playground/src/pages/grid-features';
+import { GridView } from './grid/grid-view';
 import { renderWithBrume } from './test-utils';
 
 const mount = (id: string) => {
@@ -170,5 +173,207 @@ describe('focused Grid through the public renderer', () => {
       vi.useRealTimers();
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('fixed columns and column groups through GridView', () => {
+  // fixColumns(2, 1) and two groups, with drag ordering, a tree column, an inline editor,
+  // selection (a batch action), row actions and an expandable column all present.
+  const page: ListPage = {
+    type: 'list',
+    title: '訂單',
+    gridId: 'fixed-groups',
+    columns: [
+      { key: 'no', label: '編號', fixed: 'left' },
+      { key: 'name', label: '名稱', fixed: 'left', tree: true },
+      { key: 'subtotal', label: '小計', numeric: true, editor: { type: 'number', min: 0 } },
+      { key: 'total', label: '總計', numeric: true },
+      { key: 'receiver', label: '收件人姓名' },
+      { key: 'phone', label: '電話' },
+      { key: 'detail', label: '明細', display: { type: 'expand', label: '展開' } },
+      { key: 'status', label: '狀態', fixed: 'right' },
+    ],
+    columnGroups: [
+      { label: '金額', keys: ['subtotal', 'total'] },
+      { label: '收件人', keys: ['receiver', 'phone'] },
+    ],
+    rows: [
+      {
+        id: 1,
+        no: 'A-1',
+        name: '茶葉',
+        subtotal: 100,
+        total: 90,
+        receiver: '王小明',
+        phone: '0912',
+        status: '已付款',
+        _meta: {
+          depth: { name: 0 },
+          content: { detail: { type: 'text', text: '兩件茶葉' } },
+        },
+      },
+      {
+        id: 2,
+        no: 'A-2',
+        name: '茶杯',
+        subtotal: 50,
+        total: 50,
+        receiver: '林小美',
+        phone: '0988',
+        status: '待付款',
+        _meta: { depth: { name: 1 } },
+      },
+    ],
+    pagination: { page: 1, perPage: 20, total: 2, lastPage: 1 },
+    query: { perPage: 20, filters: {} },
+    perPageOptions: [20],
+    appliedFilters: [],
+    actions: {
+      row: [{ key: 'ship', label: '出貨', exposed: true }],
+      batch: [{ key: 'ship-all', label: '批次出貨' }],
+      tools: [],
+    },
+    ordering: { mode: 'list', column: 'position', direction: 'asc' },
+    endpoints: {
+      action: '/admin/orders/_brume/action/{action}',
+      cell: '/admin/orders/_brume/cell/{id}',
+      reorder: '/admin/orders/_brume/reorder',
+    },
+  };
+  const WIDTHS: Record<string, number> = {
+    排序: 44,
+    全選這一頁: 44,
+    操作: 160,
+    編號: 100,
+    名稱: 120,
+    狀態: 90,
+  };
+  const originalRect = Element.prototype.getBoundingClientRect;
+  const observers: Array<() => void> = [];
+  beforeEach(() => {
+    localStorage.clear();
+    observers.length = 0;
+    Element.prototype.getBoundingClientRect = function rect(this: Element) {
+      const width = WIDTHS[(this.textContent ?? '').trim()] ?? 0;
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        bottom: 40,
+        right: width,
+        width,
+        height: 40,
+      } as DOMRect;
+    };
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(2000);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private cb: (entries: unknown[], observer: unknown) => void) {
+          observers.push(() => this.cb([], this));
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    window.scrollTo = vi.fn() as never;
+  });
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = originalRect;
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const header = (name: string) => screen.queryByRole('columnheader', { name });
+  const th = (name: string) => screen.getByRole('columnheader', { name }) as HTMLElement;
+  const cell = (text: string) => screen.getByRole('cell', { name: text }) as HTMLElement;
+  const sticky = (el: HTMLElement) => el.className.split(/\s+/).includes('br:sticky');
+  const leafCount = () =>
+    document.querySelectorAll('thead th').length -
+    document.querySelectorAll('thead th[scope="colgroup"]').length;
+
+  it('passes column.fixed and page.columnGroups to the table', () => {
+    renderWithBrume(<GridView page={page} />, { url: '/admin/orders' });
+    expect(document.querySelectorAll('thead tr')).toHaveLength(2);
+    expect(th('金額').getAttribute('scope')).toBe('colgroup');
+    expect(th('金額').getAttribute('colspan')).toBe('2');
+    // handle 44 + checkbox 44, then 編號 100
+    expect(th('編號').style.left).toBe('88px');
+    expect(th('名稱').style.left).toBe('188px');
+    expect(cell('A-1').style.left).toBe('88px');
+    expect(th('狀態').style.right).toBe('160px');
+    expect(cell('已付款').style.right).toBe('160px');
+    expect(sticky(th('收件人姓名'))).toBe(false);
+  });
+
+  it('lists grouped columns together under the group label in the column menu', async () => {
+    const user = userEvent.setup();
+    renderWithBrume(<GridView page={page} />, { url: '/admin/orders' });
+    await user.click(screen.getByRole('button', { name: '顯示欄位' }));
+    const items = await screen.findAllByRole('treeitem');
+    expect(items.map((i) => [i.textContent, i.getAttribute('aria-level')])).toEqual([
+      ['編號', '1'],
+      ['名稱', '1'],
+      ['金額', '1'],
+      ['小計', '2'],
+      ['總計', '2'],
+      ['收件人', '1'],
+      ['收件人姓名', '2'],
+      ['電話', '2'],
+      ['明細', '1'],
+      ['狀態', '1'],
+    ]);
+  });
+
+  it('keeps offsets, spans, edges and the expanded row right while columns are hidden and shown (Review Focus 1)', async () => {
+    const user = userEvent.setup();
+    renderWithBrume(<GridView page={page} />, { url: '/admin/orders' });
+    act(() => {
+      for (const fn of observers) fn();
+    });
+    await user.click(within(cell('展開')).getByRole('button', { name: '展開「明細」' }));
+    const expansion = () => {
+      const td = document.querySelector('tr[data-expansion] td') as HTMLElement;
+      expect(td.textContent).toContain('兩件茶葉');
+      return td;
+    };
+    const check = (state: {
+      left: Record<string, string>;
+      gone: string[];
+      spans: Record<string, string>;
+    }) => {
+      for (const [name, left] of Object.entries(state.left)) expect(th(name).style.left).toBe(left);
+      for (const name of state.gone) expect(header(name)).toBeNull();
+      for (const [name, span] of Object.entries(state.spans))
+        expect(th(name).getAttribute('colspan')).toBe(span);
+      // The right-fixed column sits just inside the actions column and carries the edge.
+      expect(th('狀態').style.right).toBe('160px');
+      expect(cell('待付款').hasAttribute('data-more-columns')).toBe(true);
+      const actions = cell('待付款').nextElementSibling as HTMLElement;
+      expect(actions.hasAttribute('data-more-columns')).toBe(false);
+      // Grouped and ungrouped middle columns never stick.
+      expect(sticky(th('收件人姓名'))).toBe(false);
+      expect(expansion().getAttribute('colspan')).toBe(String(leafCount()));
+    };
+    check({ left: { 編號: '88px', 名稱: '188px' }, gone: [], spans: { 金額: '2', 收件人: '2' } });
+
+    await user.click(screen.getByRole('button', { name: '顯示欄位' }));
+    await user.click(await screen.findByRole('treeitem', { name: '名稱' }));
+    await user.click(screen.getByRole('treeitem', { name: '總計' }));
+    check({ left: { 編號: '88px' }, gone: ['名稱', '總計'], spans: { 金額: '1', 收件人: '2' } });
+    // The hidden fixed column is not replaced by its neighbour.
+    expect(sticky(th('小計'))).toBe(false);
+    expect(cell('A-1').hasAttribute('data-more-before')).toBe(false);
+
+    await user.click(screen.getByRole('treeitem', { name: '名稱' }));
+    await user.click(screen.getByRole('treeitem', { name: '總計' }));
+    check({ left: { 編號: '88px', 名稱: '188px' }, gone: [], spans: { 金額: '2', 收件人: '2' } });
+    // The drag handles are still there, and a cell in edit mode leaves the layout alone.
+    expect(screen.getAllByRole('button', { name: /^拖曳排序：/ })).toHaveLength(2);
+    await user.click(screen.getAllByRole('button', { name: /編輯小計/ })[0] as HTMLElement);
+    expect(await screen.findByRole('spinbutton')).toBeTruthy();
+    check({ left: { 編號: '88px', 名稱: '188px' }, gone: [], spans: { 金額: '2', 收件人: '2' } });
   });
 });

@@ -246,6 +246,7 @@ function GridTable({ hidden }: { hidden: ReadonlySet<string> }) {
         header: col.label,
         numeric: col.numeric,
         width: col.width,
+        fixed: col.fixed,
         hidden: hidden.has(col.key),
         cell: (row) => {
           const content = col.primary ? (
@@ -329,6 +330,7 @@ function GridTable({ hidden }: { hidden: ReadonlySet<string> }) {
   return (
     <DataTable
       columns={columns}
+      columnGroups={page.columnGroups}
       rows={rows}
       getRowId={(row) => String(row.id)}
       caption={page.title}
