@@ -29,6 +29,7 @@ import { DragHandle } from './drag-handle';
 import { EmptyState, type EmptyStateProps } from './empty-state';
 import { FOCUS_RING } from './focus';
 import { Skeleton } from './skeleton';
+import { useFitColumn } from './use-fit-column';
 import { useFixedColumns } from './use-fixed-columns';
 import { useSortableSetup } from './use-sortable-setup';
 
@@ -128,7 +129,8 @@ const DRAG_STATES = [
   'br:data-[drop=before]:*:shadow-[inset_0_2px_0_var(--br-accent),var(--br-shadow-row)]',
   'br:data-[drop=after]:*:shadow-[inset_0_-2px_0_var(--br-accent),var(--br-shadow-row)]',
 ].join(' ');
-const ACTIONS_COLUMN_WIDTH = '10rem';
+/** The actions column's width while its content fits; wider content grows it (useFitColumn). */
+const ACTIONS_COLUMN_REM = 10;
 /** Ids of the non-data columns among the sticky cells (data columns use their keys). */
 const HANDLE_ID = '\u0000handle';
 const SELECT_ID = '\u0000select';
@@ -359,6 +361,9 @@ export function DataTable<T>({
       result.then(undefined, () => setOptimistic((cur) => (cur?.base === mine.base ? null : cur)));
   };
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Exposed row buttons (icon + label) can need more than 10rem: the column then grows so the ⋯
+  // button stays inside it. Content that fits keeps exactly 10rem.
+  const actionsColumn = useFitColumn(ACTIONS_COLUMN_REM);
   // A scroll container must be reachable by keyboard when it actually scrolls (WCAG 2.1.1).
   const { overflows: scrolls, moreAtEnd, moreAtStart } = useHorizontalOverflow(scrollRef);
   // The handle and checkbox columns stick with the left-fixed ones (even when those are hidden:
@@ -473,7 +478,7 @@ export function DataTable<T>({
   const extraWidths = [
     ...(reorder ? [HANDLE_COLUMN_WIDTH] : []),
     ...(selection ? [SELECT_COLUMN_WIDTH] : []),
-    ...(rowActions ? [ACTIONS_COLUMN_WIDTH] : []),
+    ...(rowActions ? [actionsColumn.width] : []),
   ];
 
   const wrapDnd = (node: ReactElement) =>
@@ -516,7 +521,7 @@ export function DataTable<T>({
           {columns.map((col) => (
             <col key={col.key} style={col.width ? { width: col.width } : undefined} />
           ))}
-          {rowActions ? <col style={{ width: ACTIONS_COLUMN_WIDTH }} /> : null}
+          {rowActions ? <col style={{ width: actionsColumn.width }} /> : null}
         </colgroup>
         <thead>
           {table.getHeaderGroups().map((group) => {
@@ -795,6 +800,7 @@ export function DataTable<T>({
                     })}
                     {rowActions ? (
                       <td
+                        ref={actionsColumn.cell(row.id)}
                         className={cn(
                           cellBase,
                           rowHover,

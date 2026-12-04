@@ -1115,3 +1115,65 @@ describe('DataTable column groups', () => {
     });
   });
 });
+
+describe('DataTable actions column width', () => {
+  const rows: Row[] = [
+    { id: 'a', name: '甲', count: 1 },
+    { id: 'b', name: '乙', count: 2 },
+  ];
+  const originalRect = Element.prototype.getBoundingClientRect;
+  beforeEach(() => {
+    // Content boxes report the width in their data-w; everything else has no box.
+    Element.prototype.getBoundingClientRect = function rect(this: Element) {
+      const width = Number((this as HTMLElement).dataset?.w ?? 0);
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        bottom: 20,
+        right: width,
+        width,
+        height: 20,
+      } as DOMRect;
+    };
+  });
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = originalRect;
+  });
+  const ui = (widths: Record<string, number>) => (
+    <BrumeProvider adapter={createMemoryAdapter()}>
+      <DataTable<Row>
+        columns={columns}
+        rows={rows}
+        getRowId={(r) => r.id}
+        empty={empty}
+        rowActions={(r) => (
+          <span data-w={widths[r.id]}>
+            <button type="button">操作{r.name}</button>
+          </span>
+        )}
+      />
+    </BrumeProvider>
+  );
+  const actionsCol = (c: HTMLElement) =>
+    c.querySelector('colgroup col:last-child') as HTMLTableColElement;
+
+  it('keeps 10rem while every row’s actions fit', () => {
+    const { container } = rtlRender(ui({ a: 120, b: 90 }));
+    expect(actionsCol(container).style.width).toBe('10rem');
+    // Two fluid 10rem columns plus the 10rem actions column.
+    expect(container.querySelector('table')?.style.minWidth).toBe('calc(30rem)');
+  });
+
+  it('grows to the widest row’s actions plus the cell padding when they do not fit', () => {
+    const { container, rerender } = rtlRender(ui({ a: 120, b: 283.4 }));
+    // 283.4 of content + jsdom's default 1px td padding on each side, rounded up.
+    expect(actionsCol(container).style.width).toBe('286px');
+    expect(container.querySelector('table')?.style.minWidth).toContain('286px');
+    expect(container.querySelector('table')?.style.minWidth).not.toBe('calc(30rem)');
+    // The wide row's content shrinks back: so does the column.
+    rerender(ui({ a: 120, b: 100 }));
+    expect(actionsCol(container).style.width).toBe('10rem');
+  });
+});
