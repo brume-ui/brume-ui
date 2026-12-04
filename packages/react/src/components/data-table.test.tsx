@@ -898,6 +898,26 @@ describe('DataTable fixed columns', () => {
     expect(td('D1').style.right).toBe('240px');
   });
 
+  it('turns sticky data columns off while the fixed side would reach the actions column', () => {
+    // Only 乙 (120) is fixed: under half of 250, but 120 + the 160px actions column is wider.
+    containerWidth = 250;
+    mount({
+      columns: wideColumns({
+        a: { hidden: true },
+        d: { fixed: undefined },
+        e: { fixed: undefined },
+      }),
+    });
+    expect(isSticky(th('乙'))).toBe(false);
+    expect(td('B1').style.left).toBe('');
+    // The actions column keeps today's behaviour.
+    expect(isSticky(th('操作'))).toBe(true);
+    containerWidth = 280;
+    resize();
+    expect(isSticky(th('乙'))).toBe(true);
+    expect(td('B1').style.left).toBe('0px');
+  });
+
   it('shows no hairline or fade on fixed edges when nothing overflows', () => {
     mount();
     expect(td('B1').className).not.toContain('12px_0_4px_-6px');

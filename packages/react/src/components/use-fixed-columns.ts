@@ -32,7 +32,7 @@ export interface FixedColumnsInput {
 }
 
 export interface FixedColumns {
-  /** Whether the fixed columns stick right now (wide viewport, measured, under half the width). */
+  /** Whether the fixed columns stick right now (wide viewport, measured, under half the width, clear of the actions column). */
   active: boolean;
   /** Ref callback for the header cell `id` (its width is what gets measured). */
   measure(id: string): (el: HTMLElement | null) => void;
@@ -53,8 +53,9 @@ interface Measured {
 /**
  * Sticky offsets for fixed columns. Widths are measured on the header cells (and re-measured by a
  * ResizeObserver), so no column needs a declared width; offsets are cumulative from the table's
- * edge. Fixed columns turn off below 640px and while together (handle and checkbox included, the
- * actions column not) they are wider than half of the scroller's visible width.
+ * edge. Fixed columns turn off below 640px, while together (handle and checkbox included, the
+ * actions column not) they are wider than half of the scroller's visible width, and while they
+ * and the actions column together are wider than the visible width.
  */
 export function useFixedColumns({
   scrollRef,
@@ -63,7 +64,9 @@ export function useFixedColumns({
   actions,
 }: FixedColumnsInput): FixedColumns {
   const wide = useSyncExternalStore(subscribeWide, isWide, () => true);
-  const ids = [...left, ...right, ...(actions && right.length > 0 ? [actions] : [])];
+  // The actions column is measured too: right offsets start after it, and the fixed columns only
+  // stick while they leave it room.
+  const ids = [...left, ...right, ...(actions && left.length + right.length > 0 ? [actions] : [])];
   const key = JSON.stringify(ids);
   const any = left.length + right.length > 0;
   const cells = useRef(new Map<string, HTMLElement>());
@@ -136,8 +139,16 @@ export function useFixedColumns({
   const current = measured && measured.key === key ? measured : null;
   const widthOf = (id: string) => current?.widths[ids.indexOf(id)] ?? 0;
   const fixedTotal = [...left, ...right].reduce((sum, id) => sum + widthOf(id), 0);
+  const actionsWidth = actions ? widthOf(actions) : 0;
+  // Off when the fixed columns take more than half the visible width, or when, with the actions
+  // column, they would not fit side by side (the left side would paint over the actions column).
   const active =
-    any && wide && current !== null && current.container > 0 && fixedTotal <= current.container / 2;
+    any &&
+    wide &&
+    current !== null &&
+    current.container > 0 &&
+    fixedTotal <= current.container / 2 &&
+    fixedTotal + actionsWidth <= current.container;
 
   const offsets = new Map<string, CSSProperties>();
   if (active) {
