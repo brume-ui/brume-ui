@@ -32,6 +32,7 @@ import { InputsPage } from './pages/inputs';
 import { AppShellPage, CardPage, PageHeaderPage } from './pages/layout';
 import { MotionPage } from './pages/motion';
 import { ConfirmPage, DialogPage, MenusPage, ToastPage } from './pages/overlays';
+import { PageDemoPage } from './pages/page-demo';
 import { PublicContractsPage } from './pages/public-contracts';
 import { StructuralFieldsPage } from './pages/structural-fields-demo';
 
@@ -99,6 +100,7 @@ export const ROUTES: Route[] = [
   { name: 'form-dialog', title: '表單 · 彈窗', Component: FormDialogPage },
   { name: 'grid-features', title: 'Grid · 功能聚焦', Component: GridFeaturesPage, ownsGuide: true },
   { name: 'grid-ordering', title: 'Grid · 拖曳排序', Component: GridOrderingPage, ownsGuide: true },
+  { name: 'page', title: '自訂頁面 · 元件總覽', Component: PageDemoPage, ownsGuide: true },
   { name: 'grid', title: 'Grid（訂單）', Component: GridPage, ownsGuide: true },
   { name: 'grid-empty', title: 'Grid（空）', Component: GridEmptyPage, ownsGuide: true },
   { name: 'error-page', title: '錯誤頁', Component: ErrorPagePage },

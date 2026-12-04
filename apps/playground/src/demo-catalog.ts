@@ -230,6 +230,68 @@ export const DEMO_FEATURES: DemoFeature[] = [
     persistence: 'visual',
     sources: ['brume-ui:apps/playground/src/pages/structural-fields-demo.tsx'],
   },
+  ...(
+    [
+      {
+        id: 'page.widgets',
+        title: '自訂頁面：所有節點與狀態',
+        summary: '一頁自由排版：提示、卡片、分頁、表格、程式碼、下拉選單、各種視窗與兩個嵌入表單。',
+        href: '#/page',
+        steps: [
+          '展開預設收合的卡片，收合與展開說明卡片，關閉可關閉的提示。',
+          '把游標移到標示提示的文字上，或用 Tab 聚焦後再按 Esc；打開「更多」選單，用方向鍵略過分隔線與停用項目。',
+          '依序打開靜態、延遲、空內容與載入失敗的視窗；失敗的視窗按「重試」，用 Esc 關閉後焦點回到按鈕。',
+        ],
+        expected:
+          '每一種節點與狀態都可見；視窗開關後焦點回到觸發鈕；所有文字都以純文字顯示；390 px 沒有橫向捲軸。示範資料全是虛構。',
+      },
+      {
+        id: 'page.tab-grid',
+        title: '自訂頁面：分頁中的列表與網址',
+        summary: '列表放在第二個分頁，篩選、排序與分頁寫在網址，分頁選取記在網址的 hash。',
+        href: '#/page?at=%2Fadmin%2Fpage-demo%3Fpage%3D2%23tabs%3Dsecond',
+        steps: [
+          '頁面直接開在「訂單列表」分頁的第 2 頁；在「請求紀錄」確認沒有多餘請求。',
+          '搜尋客戶、改排序，再按「重新載入此頁」；切換到其他分頁再切回。',
+        ],
+        expected:
+          '重新載入後仍在同一分頁與同一頁資料；排序不會清掉 hash，切換分頁只換位址、不發請求也不新增瀏覽紀錄。',
+      },
+      {
+        id: 'page.embedded-forms',
+        title: '自訂頁面：兩個嵌入表單',
+        summary: '同一頁兩個都有「名稱」欄位的表單，各自送出、各自顯示錯誤。',
+        href: '#/page',
+        steps: [
+          '在「嵌入表單」分頁的兩個表單輸入內容；第一個表單的名稱填 error 後送出。',
+          '改成有效名稱再送出，觀察頁面重新載入後只有被送出的表單重設。',
+        ],
+        expected:
+          '錯誤只出現在被送出的表單；另一個表單保留尚未儲存的輸入；頁面位址不變；單行輸入按 Enter 即可送出。',
+      },
+      {
+        id: 'page.lazy-dialogs',
+        title: '自訂頁面：延遲視窗、表單視窗與表格視窗',
+        summary: '視窗打開時才取內容；失敗時有重試；表格視窗可翻頁，翻頁失敗後仍能操作。',
+        href: '#/page',
+        steps: [
+          '打開「發票清單」，按下一頁到第 3 頁（第一次會失敗），再按上一頁與重試。',
+          '打開「延遲視窗（載入失敗）」按重試，關閉後再打開，確認重新請求。',
+        ],
+        expected:
+          '失敗時顯示錯誤與重試鈕，視窗仍可關閉；翻頁按鈕在失敗後仍可使用；每次打開都重新請求。',
+      },
+    ] as const
+  ).map((item) => ({
+    ...item,
+    steps: [...item.steps],
+    category: 'layout' as const,
+    persistence: 'memory' as const,
+    sources: [
+      'brume-ui:apps/playground/src/pages/page-demo.tsx; brume-ui:apps/playground/src/pages/page-demo-data.ts; brume-ui:apps/playground/src/pages/page-demo-mock.ts',
+      'brume-ui:packages/schema/src/page-node.ts; brume-ui:packages/renderer/src/page/custom-page.tsx',
+    ],
+  })),
   {
     id: 'component.button',
     category: 'controls',

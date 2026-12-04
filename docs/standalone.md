@@ -79,12 +79,12 @@ createRoot(document.getElementById('app')!).render(
 
 協定的 JSON Schema 在 [`packages/schema/schema/v0.json`](../packages/schema/schema/v0.json)，TypeScript 型別由 `@brume-ui/brume-schema` 匯出。最少要有：
 
-| 請求                                      | 回應                                                                                                                                                                             |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET pageUrl(網址)`                       | `PageEnvelope`：`{ "schemaVersion": "0.x.y", "page": { "type": "list" \| "form" \| "dashboard" \| "error", ... } }`。404／403 可以回 `type: "error"` 的 envelope，會當成頁面顯示 |
-| 表單 `page.submit.url`                    | 成功：`FormSubmitResponse`；驗證失敗：**422** `{ "message": "...", "errors": { "meta.color": ["必填"] } }`，鍵是值的點路徑                                                       |
-| 列表 `endpoints.action`／`endpoints.cell` | `ActionResponse`／`CellUpdateResponse`，可帶 `feedback`（toast、redirect、refresh、download）                                                                                    |
-| 遠端選項、關聯挑選、上傳                  | 欄位定義裡宣告的網址，回 `OptionsResponse`、`PickerSearchResponse`、`UploadTempResponse`                                                                                         |
+| 請求                                      | 回應                                                                                                                                                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET pageUrl(網址)`                       | `PageEnvelope`：`{ "schemaVersion": "0.x.y", "page": { "type": "list" \| "form" \| "dashboard" \| "page" \| "error", ... } }`。404／403 可以回 `type: "error"` 的 envelope，會當成頁面顯示 |
+| 表單 `page.submit.url`                    | 成功：`FormSubmitResponse`；驗證失敗：**422** `{ "message": "...", "errors": { "meta.color": ["必填"] } }`，鍵是值的點路徑                                                                 |
+| 列表 `endpoints.action`／`endpoints.cell` | `ActionResponse`／`CellUpdateResponse`，可帶 `feedback`（toast、redirect、refresh、download）                                                                                              |
+| 遠端選項、關聯挑選、上傳                  | 欄位定義裡宣告的網址，回 `OptionsResponse`、`PickerSearchResponse`、`UploadTempResponse`                                                                                                   |
 
 只實作你的頁面實際用到的端點即可；例如沒有上傳欄位，就不需要上傳端點。其他錯誤（4xx／5xx）回 `{ "message": "..." }`，畫面會用這段文字提示。
 
@@ -112,6 +112,21 @@ const adapter = createFetchAdapter({
 ```
 
 自己寫時要遵守三點：不論狀態碼都 resolve；網路錯誤回 `status: 0`；`body` 是 `FormData`（上傳）時要原樣送出，不要 `JSON.stringify`，也不要自己設 `Content-Type`。上面的範例為了簡短沒處理 `req.query` 和 `FormData`，實際使用請補上。
+
+### 自訂頁面的延遲內容
+
+`page` 頁面的 `modal`（帶 `lazyUrl`）與 `dialogTable` 在打開時才請求內容，走同一個 `adapter.request`，所以 `createFetchAdapter` 不需要任何額外設定。請求是 `GET`，帶標頭 `X-Brume-Fragment: 1`（`FRAGMENT_HEADER`）；`dialogTable` 另外帶 `?page=N`（從 1 起算）。你的路由要在沒有這個標頭時回 404，有的時候回 `FragmentResponse`：
+
+```json
+{
+  "schemaVersion": "0.4.0",
+  "nodes": [{ "type": "table", "columns": [], "rows": [] }],
+  "page": 1,
+  "hasMore": true
+}
+```
+
+`page`、`hasMore` 只在你要顯示翻頁時才回。`nodes` 裡不可有 `grid`、`form`、延遲 `modal` 或 `dialogTable`。回應用 `validateFragmentResponse` 檢查，格式不對或 4xx／5xx 時，視窗會顯示錯誤與「重試」，關閉後再打開會重新請求。自己寫 `request` 時，上面的三點照舊，另外要把 `req.headers` 一併送出（上面的範例沒有送，延遲內容會因此一律得到 404）。這些路由要放在你的驗證之內：延遲內容端點回的是資料，不是 HTML。
 
 ### 搭配 React Router 等前端路由
 
