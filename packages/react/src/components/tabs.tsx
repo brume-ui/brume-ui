@@ -1,5 +1,5 @@
 import * as RadixTabs from '@radix-ui/react-tabs';
-import { Fragment, type ReactNode, useRef } from 'react';
+import { Fragment, type MouseEvent, type ReactNode, useRef } from 'react';
 import { cn } from '../cn';
 import { isSafeHref } from '../http';
 import { isPlainClick } from '../layout/menu-utils';
@@ -18,9 +18,10 @@ export interface TabItem {
   /** Plain-text hint on hover and focus. */
   tooltip?: string;
   /**
-   * A link item: an `<a>` that navigates, marked `aria-current="page"` while it is the `value`.
-   * It never calls `onValueChange` and has no panel. A URL that fails `isSafeHref` is shown as
-   * plain text.
+   * A link item: an `<a>` that navigates and never calls `onValueChange`; it has no panel. It is
+   * the current one while it is the `value`. When every item has an `href` the set is a `<nav>`
+   * (`aria-current="page"`); mixed with content tabs, links join the tablist as `role="tab"`.
+   * A URL that fails `isSafeHref` is inert: plain text in a nav, a disabled tab in a tablist.
    */
   href?: string;
 }
@@ -62,16 +63,29 @@ function withTooltip(item: TabItem, node: ReactNode) {
   return item.tooltip ? <Tooltip text={item.tooltip}>{node as never}</Tooltip> : node;
 }
 
-/** A link item. Plain left clicks visit through the adapter; modified clicks stay native. */
-function TabLink({ item, current }: { item: TabItem; current: boolean }) {
+const UNDERLINE =
+  'br:pointer-events-none br:absolute br:top-0 br:left-0 br:border-b-2 br:border-accent br:transition-[transform,width,opacity] br:duration-base br:ease-emphasized br:motion-reduce:transition-none';
+const BAR = 'br:relative br:flex br:overflow-x-auto br:border-b br:border-border';
+
+/** Plain left clicks visit through the adapter; modified and cross-origin clicks stay native. */
+function useLinkClick(href: string) {
   const { adapter } = useBrume();
+  return (event: MouseEvent<HTMLAnchorElement>) => {
+    if (isCrossOrigin(href) || !isPlainClick(event)) return;
+    event.preventDefault();
+    adapter.visit(href);
+  };
+}
+
+function tabClass(extra: string | false) {
+  return cn(TAB, extra, FOCUS_RING, 'br:focus-visible:-outline-offset-2');
+}
+
+/** A link in an all-link `<nav>`. */
+function NavLink({ item, current }: { item: TabItem; current: boolean }) {
   const href = item.href ?? '';
-  const className = cn(
-    TAB,
-    current && 'br:border-accent',
-    FOCUS_RING,
-    'br:focus-visible:-outline-offset-2',
-  );
+  const onClick = useLinkClick(href);
+  const className = tabClass(current && 'br:border-accent');
   if (!isSafeHref(href)) {
     return withTooltip(
       item,
@@ -85,11 +99,7 @@ function TabLink({ item, current }: { item: TabItem; current: boolean }) {
     <a
       href={href}
       aria-current={current ? 'page' : undefined}
-      onClick={(event) => {
-        if (isCrossOrigin(href) || !isPlainClick(event)) return;
-        event.preventDefault();
-        adapter.visit(href);
-      }}
+      onClick={onClick}
       className={className}
     >
       <TabLabel item={item} />
@@ -97,45 +107,87 @@ function TabLink({ item, current }: { item: TabItem; current: boolean }) {
   );
 }
 
+/** A link inside a mixed tablist: a real Radix trigger (roving focus) rendered as `<a>`. */
+function TabListLink({ item, current }: { item: TabItem; current: boolean }) {
+  const href = item.href ?? '';
+  const onClick = useLinkClick(href);
+  const className = tabClass(current && 'br:border-accent');
+  if (!isSafeHref(href)) {
+    return withTooltip(
+      item,
+      <RadixTabs.Trigger value={item.key} disabled aria-disabled="true" className={className}>
+        <TabLabel item={item} />
+      </RadixTabs.Trigger>,
+    );
+  }
+  return withTooltip(
+    item,
+    <RadixTabs.Trigger
+      asChild
+      value={item.key}
+      // The link has no panel to control.
+      aria-controls={undefined}
+    >
+      <a href={href} onClick={onClick} className={className}>
+        <TabLabel item={item} />
+      </a>
+    </RadixTabs.Trigger>,
+  );
+}
+
 /**
  * WAI-ARIA tabs with manual activation: arrow keys, Home and End move focus along the tabs,
  * Enter or Space selects (a panel can be a heavy form section, so focus alone does not switch).
- * An underline slides to the selected tab. Items with an `href` are links that navigate instead;
- * the caller decides which one is current through `value`, and which panels stay mounted.
+ * An underline slides to the selected tab. Items with an `href` are links that navigate instead
+ * (see `TabItem.href`); the caller decides which one is current through `value`, and which
+ * panels stay mounted.
  */
 export function Tabs({ items, value, onValueChange, children, label }: TabsProps) {
   const listRef = useRef<HTMLDivElement>(null);
-  const underline = useActiveIndicator(listRef, '[role="tab"][data-state="active"]', value);
+  const navRef = useRef<HTMLElement>(null);
+  const allLinks = items.length > 0 && items.every((item) => item.href !== undefined);
+  const underline = useActiveIndicator(
+    allLinks ? navRef : listRef,
+    allLinks ? 'a[aria-current="page"]' : '[role="tab"][data-state="active"]',
+    value,
+  );
   const panels = items.filter((item) => item.href === undefined);
+  const linkKeys = new Set(items.filter((item) => item.href !== undefined).map((i) => i.key));
+
+  if (allLinks) {
+    return (
+      <nav ref={navRef} aria-label={label} className={BAR}>
+        <span aria-hidden="true" style={underline.style} className={UNDERLINE} />
+        {items.map((item) => (
+          <NavLink key={item.key} item={item} current={item.key === value} />
+        ))}
+      </nav>
+    );
+  }
 
   return (
-    <RadixTabs.Root value={value} onValueChange={onValueChange} activationMode="manual">
-      <RadixTabs.List
-        ref={listRef}
-        aria-label={label}
-        className="br:relative br:flex br:overflow-x-auto br:border-b br:border-border"
-      >
-        <span
-          aria-hidden="true"
-          style={underline.style}
-          className="br:pointer-events-none br:absolute br:top-0 br:left-0 br:border-b-2 br:border-accent br:transition-[transform,width,opacity] br:duration-base br:ease-emphasized br:motion-reduce:transition-none"
-        />
+    <RadixTabs.Root
+      value={value}
+      // A link tab navigates; selecting it is not a tab change.
+      onValueChange={(key) => {
+        if (!linkKeys.has(key)) onValueChange(key);
+      }}
+      activationMode="manual"
+    >
+      <RadixTabs.List ref={listRef} aria-label={label} className={BAR}>
+        <span aria-hidden="true" style={underline.style} className={UNDERLINE} />
         {items.map((item) => (
           <Fragment key={item.key}>
             {item.href !== undefined ? (
-              <TabLink item={item} current={item.key === value} />
+              <TabListLink item={item} current={item.key === value} />
             ) : (
               withTooltip(
                 item,
                 <RadixTabs.Trigger
                   value={item.key}
-                  className={cn(
-                    TAB,
+                  className={tabClass(
                     // Before the underline is measured, the selected tab draws its own.
                     !underline.ready && 'br:data-[state=active]:border-accent',
-                    // Drawn inside: the list scrolls horizontally and would clip an outer ring.
-                    FOCUS_RING,
-                    'br:focus-visible:-outline-offset-2',
                   )}
                 >
                   <TabLabel item={item} />

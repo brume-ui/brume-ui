@@ -172,3 +172,105 @@ describe('Tabs: badges, tooltips and link items', () => {
     expect((await screen.findByRole('tooltip')).textContent).toBe('甲的說明');
   });
 });
+
+describe('Tabs: link policy', () => {
+  function mixed(spy = vi.fn(), adapter = createMemoryAdapter()) {
+    render(
+      <BrumeProvider adapter={adapter}>
+        <Tabs
+          label="訂單"
+          items={[
+            { key: 'a', label: '內容甲' },
+            { key: 'b', label: '連結乙', href: '/b' },
+            { key: 'c', label: '內容丙' },
+            { key: 'd', label: '壞連結', href: 'javascript:alert(1)' },
+          ]}
+          value="b"
+          onValueChange={spy}
+        >
+          {(k) => <p>panel {k}</p>}
+        </Tabs>
+      </BrumeProvider>,
+    );
+    return spy;
+  }
+
+  it('an all-link set is a nav landmark with aria-current and no tablist', () => {
+    render(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <Tabs
+          label="訂單"
+          items={[
+            { key: 'a', label: '全部', href: '/a' },
+            { key: 'b', label: '待處理', href: '/b' },
+          ]}
+          value="a"
+          onValueChange={() => {}}
+        >
+          {() => null}
+        </Tabs>
+      </BrumeProvider>,
+    );
+    expect(screen.getByRole('navigation', { name: '訂單' })).toBeTruthy();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    expect(screen.getByRole('link', { name: '全部' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('in a mixed set every focusable child of the tablist is a tab; the active link is selected', () => {
+    mixed();
+    const list = screen.getByRole('tablist');
+    const focusable = Array.from(
+      list.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]'),
+    );
+    expect(focusable.length).toBeGreaterThan(0);
+    for (const el of focusable) expect(el.getAttribute('role')).toBe('tab');
+    const link = screen.getByRole('tab', { name: '連結乙' });
+    expect(link.tagName).toBe('A');
+    expect(link.getAttribute('aria-selected')).toBe('true');
+    expect(link.hasAttribute('aria-controls')).toBe(false);
+    expect(screen.getByRole('tab', { name: '內容甲' }).getAttribute('aria-selected')).toBe('false');
+  });
+
+  it('arrows, Home and End move focus through links and triggers alike', async () => {
+    mixed();
+    const a = screen.getByRole('tab', { name: '內容甲' });
+    const b = screen.getByRole('tab', { name: '連結乙' });
+    const c = screen.getByRole('tab', { name: '內容丙' });
+    a.focus();
+    fireEvent.keyDown(a, { key: 'ArrowRight' });
+    await waitFor(() => expect(document.activeElement).toBe(b));
+    fireEvent.keyDown(b, { key: 'ArrowRight' });
+    await waitFor(() => expect(document.activeElement).toBe(c));
+    fireEvent.keyDown(c, { key: 'ArrowLeft' });
+    await waitFor(() => expect(document.activeElement).toBe(b));
+    fireEvent.keyDown(b, { key: 'ArrowLeft' });
+    await waitFor(() => expect(document.activeElement).toBe(a));
+    fireEvent.keyDown(a, { key: 'End' });
+    await waitFor(() => expect(document.activeElement).toBe(c));
+    fireEvent.keyDown(c, { key: 'Home' });
+    await waitFor(() => expect(document.activeElement).toBe(a));
+  });
+
+  it('activating a link tab navigates and never calls onValueChange', () => {
+    const adapter = createMemoryAdapter();
+    const visit = vi.spyOn(adapter, 'visit');
+    const spy = mixed(vi.fn(), adapter);
+    const b = screen.getByRole('tab', { name: '連結乙' });
+    fireEvent.mouseDown(b);
+    fireEvent.keyDown(b, { key: 'Enter' });
+    fireEvent.click(b);
+    expect(spy).not.toHaveBeenCalled();
+    expect(visit).toHaveBeenCalledWith('/b');
+    // Content tabs still work.
+    fireEvent.keyDown(screen.getByRole('tab', { name: '內容甲' }), { key: 'Enter' });
+    expect(spy).toHaveBeenCalledWith('a');
+  });
+
+  it('an unsafe link in a mixed set is a disabled tab, not a link', () => {
+    mixed();
+    const bad = screen.getByRole('tab', { name: '壞連結' });
+    expect(bad.getAttribute('aria-disabled')).toBe('true');
+    expect(bad.tagName).not.toBe('A');
+  });
+});

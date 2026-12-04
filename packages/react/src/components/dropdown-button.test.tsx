@@ -32,7 +32,7 @@ async function open() {
 }
 
 describe('DropdownButton', () => {
-  it('opens a menu with items and a divider; arrow keys move, Esc closes', async () => {
+  it('opens a menu with items and a divider; Esc closes', async () => {
     setup();
     const trigger = await open();
     expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
@@ -47,6 +47,27 @@ describe('DropdownButton', () => {
     });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('ArrowDown and ArrowUp move focus between enabled items', async () => {
+    setup();
+    await open();
+    const menu = screen.getByRole('menu');
+    await act(async () => {
+      fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    });
+    const first = screen.getByRole('menuitem', { name: '內部頁' });
+    await waitFor(() => expect(document.activeElement).toBe(first));
+    await act(async () => {
+      fireEvent.keyDown(first, { key: 'ArrowDown' });
+    });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: /外部/ })),
+    );
+    await act(async () => {
+      fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowUp' });
+    });
+    await waitFor(() => expect(document.activeElement).toBe(first));
   });
 
   it('an internal link visits through the adapter', async () => {
