@@ -209,6 +209,7 @@ export const zhCN: Record<MessageKey, string> = {
   'renderer.page.notAvailable': '这个内容目前还不能显示。',
   'renderer.fragment.error': '无法加载这个内容。',
   'renderer.fragment.empty': '这里没有内容可以显示。',
+  'renderer.fragment.crossOrigin': '这个内容位于其他网站，无法在此加载。',
   'renderer.version.title': '无法显示这个页面',
   'renderer.version.message':
     '页面数据的 schema 版本是 {received}，这个前端只支持 {supported}。请把 Laravel 端与前端包更新到相同的版本。',
@@ -240,6 +241,7 @@ export const zhCN: Record<MessageKey, string> = {
   'http.networkError': '连不上服务器，请检查网络后再试一次。',
   'http.expired': '页面已过期，请刷新后再试一次。',
   'http.unauthorized': '登录已超时，请重新登录。',
+  'http.timeout': '服务器太久没有响应，请再试一次。',
   'richText.loading': '编辑器加载中',
   'richText.loadFailed': '编辑器加载失败，请检查网络后再试一次。',
   'richText.retry': '重试',

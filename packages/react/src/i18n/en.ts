@@ -209,6 +209,7 @@ export const en: Record<MessageKey, string> = {
   'renderer.page.notAvailable': 'This content is not available yet.',
   'renderer.fragment.error': 'Could not load this content.',
   'renderer.fragment.empty': 'There is nothing to show here.',
+  'renderer.fragment.crossOrigin': 'This content is on another site and cannot be loaded here.',
   'renderer.version.title': 'This page cannot be displayed',
   'renderer.version.message':
     'The page data uses schema version {received}, but this frontend only supports {supported}. Update the Laravel package and the frontend packages to the same version.',
@@ -240,6 +241,7 @@ export const en: Record<MessageKey, string> = {
   'http.networkError': "Can't reach the server. Check your connection and try again.",
   'http.expired': 'This page has expired. Refresh and try again.',
   'http.unauthorized': 'Your session has timed out. Please sign in again.',
+  'http.timeout': 'The server took too long to answer. Please try again.',
   'richText.loading': 'Loading editor',
   'richText.loadFailed': "The editor didn't load. Check your connection and try again.",
   'richText.retry': 'Retry',

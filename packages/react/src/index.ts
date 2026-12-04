@@ -192,6 +192,7 @@ export {
   type HttpRequest,
   type HttpResponse,
   isSafeHref,
+  REQUEST_TIMEOUT_MS,
 } from './http';
 export {
   createTranslator,

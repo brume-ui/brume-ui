@@ -17,6 +17,12 @@ export interface HttpRequest {
   headers?: Record<string, string>;
 }
 
+/**
+ * How long a lazy fragment or a dialog form may take to answer before it is shown as failed (with
+ * retry) and its request is aborted. `<BrumeProvider requestTimeoutMs>` overrides it.
+ */
+export const REQUEST_TIMEOUT_MS = 30_000;
+
 const PROTECTED_HEADERS = new Set(['accept', 'x-requested-with', 'x-xsrf-token']);
 
 /** status 0 = 網路錯誤，此時 data = { message }。 */

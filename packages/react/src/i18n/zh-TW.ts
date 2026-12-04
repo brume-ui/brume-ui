@@ -208,6 +208,7 @@ export const zhTW = {
   'renderer.page.notAvailable': '這個內容目前還不能顯示。',
   'renderer.fragment.error': '無法載入這個內容。',
   'renderer.fragment.empty': '這裡沒有內容可以顯示。',
+  'renderer.fragment.crossOrigin': '這個內容位於其他網站，無法在此載入。',
   'renderer.version.title': '無法顯示這個頁面',
   'renderer.version.message':
     '頁面資料的 schema 版本是 {received}，這個前端只支援 {supported}。請把 Laravel 端與前端套件更新到相同的版本。',
@@ -239,6 +240,7 @@ export const zhTW = {
   'http.networkError': '連不上伺服器，請檢查網路後再試一次。',
   'http.expired': '頁面已過期，請重新整理後再試一次。',
   'http.unauthorized': '登入已逾時，請重新登入。',
+  'http.timeout': '伺服器太久沒有回應，請再試一次。',
   'richText.loading': '編輯器載入中',
   'richText.loadFailed': '編輯器載入失敗，請檢查網路後再試一次。',
   'richText.retry': '重試',
