@@ -21,6 +21,44 @@ describe('Tooltip', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  it('stays open when the page scrolls under a keyboard-focused trigger, and closes on blur', async () => {
+    render(
+      <Tooltip text="說明文字">
+        <button type="button">觸發</button>
+      </Tooltip>,
+    );
+    const trigger = screen.getByRole('button', { name: '觸發' });
+    await act(async () => trigger.focus());
+    await screen.findByRole('tooltip');
+    // Tabbing to an off-screen trigger scrolls it into view right after it opens.
+    await act(async () => {
+      fireEvent.scroll(document);
+    });
+    expect(screen.queryByRole('tooltip')).not.toBeNull();
+    expect(trigger.getAttribute('aria-describedby')).toBeTruthy();
+    await act(async () => trigger.blur());
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('a press on the focused trigger hides it, and scrolling does not bring it back', async () => {
+    render(
+      <Tooltip text="說明文字">
+        <button type="button">觸發</button>
+      </Tooltip>,
+    );
+    const trigger = screen.getByRole('button', { name: '觸發' });
+    await act(async () => trigger.focus());
+    await screen.findByRole('tooltip');
+    await act(async () => {
+      fireEvent.pointerDown(trigger);
+    });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    await act(async () => {
+      fireEvent.scroll(document);
+    });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   it('shows on hover', async () => {
     render(
       <Tooltip text="說明">
