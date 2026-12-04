@@ -224,6 +224,26 @@ test.describe('toolbar tools', () => {
     expect(await calls(page, 'visit')).toEqual(['visit /admin/help']);
   });
 
+  test('dropdown link items are real links: <a href>, the new-tab one with target and rel', async ({
+    page,
+  }) => {
+    await openTools(page);
+    await page.locator('main').getByRole('button', { name: '更多工具', exact: true }).click();
+    const help = page.getByRole('menuitem', { name: '使用說明', exact: true });
+    expect(await help.evaluate((el) => el.tagName)).toBe('A');
+    await expect(help).toHaveAttribute('href', '/admin/help');
+    await expect(help).not.toHaveAttribute('target', /.*/);
+    const monthly = page.getByRole('menuitem', { name: /月報/ });
+    expect(await monthly.evaluate((el) => el.tagName)).toBe('A');
+    await expect(monthly).toHaveAttribute('href', '/reports/monthly.pdf');
+    await expect(monthly).toHaveAttribute('target', '_blank');
+    await expect(monthly).toHaveAttribute('rel', 'noopener noreferrer');
+    // The action items stay plain menu items.
+    expect(
+      await page.getByRole('menuitem', { name: '封存已退款訂單' }).evaluate((el) => el.tagName),
+    ).not.toBe('A');
+  });
+
   test('Review Focus 3, keyboard: dropdown → confirm, dropdown → action form; the Grid reloads on the same page with query and hash', async ({
     page,
   }) => {
@@ -252,8 +272,9 @@ test.describe('toolbar tools', () => {
     await expect(currentPage(page)).toHaveAccessibleName('第 2 頁');
     expect(await gridRows(page).allTextContents()).toEqual(firstRows);
 
-    // The action form, still from the keyboard (focus after the confirm: see the test.fail below).
-    await trigger.focus();
+    // The confirm handed focus back to the dropdown's trigger.
+    await expect(trigger).toBeFocused();
+    // The action form, still from the keyboard.
     await page.keyboard.press('Enter');
     menu = page.getByRole('menu');
     await chooseFromMenu(page, menu, '通知客戶');
@@ -280,24 +301,35 @@ test.describe('toolbar tools', () => {
     expect(await calls(page, 'visit')).toEqual([]);
   });
 
-  test.fail(
-    'after a confirmed dropdown action, focus returns to the dropdown trigger',
-    async ({ page }) => {
-      // Known bug (renderer): the confirm opened from a toolbar dropdown's action item restores focus
-      // to the menu item it was opened from, which is gone by then, so focus falls to <body>. (The
-      // action form opened the same way does hand focus back to the trigger.)
+  for (const [answer, button] of [
+    ['confirmed', '封存'],
+    ['cancelled', '取消'],
+  ] as const) {
+    test(`after a ${answer} dropdown action, focus returns to the dropdown trigger`, async ({
+      page,
+    }) => {
       await openTools(page);
       const trigger = page.locator('main').getByRole('button', { name: '更多工具', exact: true });
       await trigger.focus();
       await page.keyboard.press('Enter');
       await chooseFromMenu(page, page.getByRole('menu'), '封存已退款訂單');
       const confirm = page.getByRole('alertdialog', { name: '封存已退款的訂單？' });
-      await confirm.getByRole('button', { name: '封存', exact: true }).focus();
+      await confirm.getByRole('button', { name: button, exact: true }).focus();
       await page.keyboard.press('Enter');
       await expect(confirm).toBeHidden();
-      await expect(trigger).toBeFocused({ timeout: 2000 });
-    },
-  );
+      await expect(trigger).toBeFocused();
+      expect(await page.evaluate(() => document.activeElement?.textContent?.trim())).toBe(
+        '更多工具',
+      );
+      await expect
+        .poll(async () => (await calls(page, 'request')).filter((l) => l.includes('/actions/')))
+        .toEqual(
+          answer === 'confirmed' ? ['request POST /admin/list-tools/_brume/actions/archive'] : [],
+        );
+      // Focus stays on the trigger once the confirmed action has reloaded the Grid.
+      await expect(trigger).toBeFocused();
+    });
+  }
 
   test('a static modal sends nothing and hands focus back on Esc', async ({ page }) => {
     await openTools(page);
@@ -415,27 +447,38 @@ test.describe('row tools', () => {
     }
   });
 
-  test.fail('every row keeps its ⋯ button inside the actions cell', async ({ page }) => {
-    // Known bug (brume-react/renderer): exposed row tools draw icon + label in the fixed 10rem
-    // actions column, so two exposed entries push ⋯ (and part of the second button) out of the
-    // cell, where it is clipped and cannot be clicked.
+  test('every row keeps its ⋯ button inside the actions cell, and it takes a real click', async ({
+    page,
+  }) => {
     await openTools(page);
     const outside: string[] = [];
+    const widths: number[] = [];
     for (const text of await gridRows(page).allTextContents()) {
       const no = /LT-\d+/.exec(text)?.[0] ?? '';
-      const fits = await rowOf(page, no)
-        .locator('td')
-        .last()
-        .evaluate((td) => {
-          const cell = td.getBoundingClientRect();
-          return [...td.querySelectorAll('a, button')].every((el) => {
-            const r = el.getBoundingClientRect();
-            return r.left >= cell.left - 0.5 && r.right <= cell.right + 0.5;
-          });
+      const cell = rowOf(page, no).locator('td').last();
+      const fit = await cell.evaluate((td) => {
+        const box = td.getBoundingClientRect();
+        const inside = [...td.querySelectorAll('a, button')].every((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left >= box.left - 0.5 && r.right <= box.right + 0.5;
         });
-      if (!fits) outside.push(no);
+        // Nothing clipped: the content is no wider than the cell.
+        return { inside, clipped: td.scrollWidth > td.clientWidth, width: box.width };
+      });
+      widths.push(fit.width);
+      if (!fit.inside || fit.clipped) outside.push(no);
     }
     expect(outside).toEqual([]);
+    // Two exposed entries with icon and label need more than 10rem: the whole column grew, evenly.
+    expect(Math.min(...widths)).toBeGreaterThan(160);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
+    // The ⋯ button is hit by a real pointer click (nothing covers it) and opens the menu.
+    const more = moreButton(page, 'LT-1001');
+    const box = await more.boundingBox();
+    expect(box && box.x + box.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+    await more.click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.keyboard.press('Escape');
   });
 
   test('link tools: a plain click visits in-app, Enter on a menu link visits, a new-tab link opens a tab', async ({
@@ -750,13 +793,13 @@ test.describe('fixed columns and column groups (Review Focus 1)', () => {
     await check({ name: true, spans: { 金額: '3', 收件人: '3' } });
     const toggle = grid(page).getByRole('button', { name: '顯示欄位', exact: true });
     await toggle.click();
-    await page.getByRole('treeitem', { name: '品名' }).click();
-    await page.getByRole('treeitem', { name: '總計' }).click();
+    await page.getByRole('checkbox', { name: '品名' }).click();
+    await page.getByRole('checkbox', { name: '總計' }).click();
     await page.keyboard.press('Escape');
     await check({ name: false, spans: { 金額: '2', 收件人: '3' } });
     await toggle.click();
-    await page.getByRole('treeitem', { name: '品名' }).click();
-    await page.getByRole('treeitem', { name: '總計' }).click();
+    await page.getByRole('checkbox', { name: '品名' }).click();
+    await page.getByRole('checkbox', { name: '總計' }).click();
     await page.keyboard.press('Escape');
     await check({ name: true, spans: { 金額: '3', 收件人: '3' } });
   });
@@ -954,24 +997,113 @@ test.describe('fixed columns and column groups (Review Focus 1)', () => {
     expect(overlaps).toEqual([]);
   });
 
-  test.fail(
-    'a narrow container with a thin fixed side: the sticky handle and checkbox never paint over the actions column',
-    async ({ page }) => {
-      // Known bug (brume-react use-fixed-columns): the "at most half the visible width" rule leaves
-      // the actions column (10rem) out. With 單號, 品名 and 狀態 hidden the sticky left side is only the
-      // handle and checkbox (88 px), so fixing stays on in a 180–240 px box, where those two cells
-      // and the 160 px actions column cannot both fit, and the checkbox paints over the actions.
-      await openRoute(page, 'list-layout');
-      await grid(page).getByRole('button', { name: '顯示欄位', exact: true }).click();
-      for (const name of ['單號', '品名', '狀態'])
-        await page.getByRole('treeitem', { name, exact: true }).click();
-      await page.keyboard.press('Escape');
-      await expect(th(page, '單號')).toHaveCount(0);
-      const { overlaps, active } = await overlapsAt(page, [180, 200, 220, 240, 260, 300]);
-      expect(active.length).toBeGreaterThan(0);
-      expect(overlaps).toEqual([]);
-    },
-  );
+  test('a narrow container with a thin fixed side: the sticky handle and checkbox never paint over the actions column', async ({
+    page,
+  }) => {
+    await openRoute(page, 'list-layout');
+    await grid(page).getByRole('button', { name: '顯示欄位', exact: true }).click();
+    for (const name of ['單號', '品名', '狀態'])
+      await page.getByRole('checkbox', { name, exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(th(page, '單號')).toHaveCount(0);
+    // With only the handle and checkbox (88 px) sticking, fixing needs room for them and the
+    // actions column side by side.
+    const sides = await firstRow(page).evaluate((tr: HTMLTableRowElement) => {
+      const cells = [...tr.cells];
+      const width = (td: Element | undefined) => td?.getBoundingClientRect().width ?? 0;
+      return { left: width(cells[0]) + width(cells[1]), actions: width(cells.at(-1)) };
+    });
+    expect(Math.round(sides.left)).toBe(88);
+    const widths = [180, 200, 220, 240, 260, 300, 360, 400, 480, 560];
+    const { overlaps, active } = await overlapsAt(page, widths);
+    expect(overlaps).toEqual([]);
+    // Fixing is on exactly where both fit (and the fixed side is at most half the box).
+    const room = (w: number) => w >= 2 * sides.left && w >= sides.left + sides.actions;
+    expect(active).toEqual(widths.filter(room));
+    expect(active.length).toBeGreaterThan(0);
+    expect(active).not.toContain(240);
+  });
+
+  test('column menu: each group is a labelled heading over its columns, no tree and no inner scroll box; a member hides its column', async ({
+    page,
+  }) => {
+    await openRoute(page, 'list-layout');
+    await grid(page).getByRole('button', { name: '顯示欄位', exact: true }).click();
+    const menu = page.getByRole('group', { name: '顯示欄位', exact: true });
+    await expect(menu).toBeVisible();
+    await expect(page.getByRole('tree')).toHaveCount(0);
+    await expect(page.getByRole('treeitem')).toHaveCount(0);
+    // No select-all or collapse links: only checkboxes.
+    await expect(menu.getByRole('button')).toHaveCount(0);
+    await expect(menu.getByRole('link')).toHaveCount(0);
+    const money = menu.getByRole('group', { name: '金額', exact: true });
+    const recipient = menu.getByRole('group', { name: '收件人', exact: true });
+    await expect(money.getByText('金額', { exact: true })).toBeVisible();
+    await expect(money.getByRole('checkbox')).toHaveCount(3);
+    await expect(recipient.getByRole('checkbox')).toHaveCount(3);
+    // Members sit slightly indented under the heading.
+    const left = async (l: Locator) => (await l.boundingBox())?.x ?? 0;
+    const heading = await left(money.getByText('金額', { exact: true }));
+    const member = await left(money.getByRole('checkbox', { name: '小計' }));
+    expect(member).toBeGreaterThan(heading + 4);
+    expect(await left(menu.getByRole('checkbox', { name: '單號', exact: true }))).toBeLessThan(
+      member,
+    );
+    // Every column once, in column order; nothing inside the popover scrolls or draws a box.
+    const names = await menu.locator('label').allTextContents();
+    expect(names.map((n) => n.trim())).toEqual([
+      '單號',
+      '品名',
+      '小計',
+      '折扣',
+      '總計',
+      '收件人姓名',
+      '電話',
+      '地址',
+      '出貨倉',
+      '物流',
+      '建立時間',
+      '明細',
+      '狀態',
+    ]);
+    const boxed = await menu.evaluate(
+      (root) =>
+        [root, ...root.querySelectorAll<HTMLElement>('div')]
+          .filter((el) => !el.querySelector(':scope > button[role="checkbox"]'))
+          .map((el) => getComputedStyle(el))
+          .filter(
+            (cs) =>
+              /auto|scroll/.test(cs.overflowY) ||
+              (cs.borderTopStyle !== 'none' && Number.parseFloat(cs.borderTopWidth) > 0),
+          ).length,
+    );
+    expect(boxed).toBe(0);
+    await money.getByRole('checkbox', { name: '小計' }).click();
+    await page.keyboard.press('Escape');
+    await expect(th(page, '小計')).toHaveCount(0);
+    await expect(th(page, '金額')).toHaveAttribute('colspan', '2');
+  });
+
+  test('each column group, and each run of ungrouped columns, has its own colgroup', async ({
+    page,
+  }) => {
+    await openRoute(page, 'list-layout');
+    const runs = () =>
+      grid(page)
+        .locator('table')
+        .evaluate((table) =>
+          [...table.querySelectorAll(':scope > colgroup')].map(
+            (g) => g.querySelectorAll('col').length,
+          ),
+        );
+    // [handle, checkbox, 單號, 品名] [小計, 折扣, 總計] [收件人姓名, 電話, 地址] [出貨倉 … 狀態, 操作]
+    expect(await runs()).toEqual([4, 3, 3, 6]);
+    expect((await runs()).reduce((a, b) => a + b, 0)).toBe(await leafCount(page));
+    await grid(page).getByRole('button', { name: '顯示欄位', exact: true }).click();
+    await page.getByRole('checkbox', { name: '總計', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect.poll(runs).toEqual([4, 2, 3, 6]);
+  });
 });
 
 // ─── #/list-unsafe: Review Focus 5 ─────────────────────────────────────────
@@ -1160,15 +1292,17 @@ for (const width of [1440, 390]) {
   });
 }
 
-test('axe: the open column tree and the unsafe-strings page (light, 1440)', async ({ page }) => {
+test('axe: the open column menu with groups and the unsafe-strings page (light, 1440)', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openRoute(page, 'list-layout');
   await page
     .getByTestId('layout-grid')
     .getByRole('button', { name: '顯示欄位', exact: true })
     .click();
-  await expect(page.getByRole('treeitem', { name: '金額' })).toBeVisible();
-  await expectNoViolations(page, 'column tree', {
+  await expect(page.getByRole('group', { name: '金額', exact: true })).toBeVisible();
+  await expectNoViolations(page, 'column menu', {
     exclude: '[aria-hidden="true"], [inert]',
     disableRules: ['landmark-one-main', 'page-has-heading-one', 'region'],
   });
