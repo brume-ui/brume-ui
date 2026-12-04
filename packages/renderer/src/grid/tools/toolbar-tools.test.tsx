@@ -201,6 +201,33 @@ describe('grid toolbar tools', () => {
     expect(adapter.currentUrl()).toBe(url);
   });
 
+  it.each([
+    ['confirmed', '匯入'],
+    ['cancelled', '取消'],
+  ])(
+    'a dropdown action whose confirm is %s hands focus back to the dropdown trigger',
+    async (_, button) => {
+      const { user } = setup({
+        ...base,
+        toolbar: [
+          {
+            type: 'dropdown',
+            trigger: { label: '＋新增' },
+            items: [{ type: 'action', key: 'import-defaults' }],
+          },
+        ],
+      });
+      await user.click(screen.getByRole('button', { name: '＋新增' }));
+      await user.click(screen.getByRole('menuitem', { name: '匯入預設值' }));
+      const confirm = await screen.findByRole('alertdialog', { name: '匯入預設值？' });
+      await user.click(within(confirm).getByRole('button', { name: button }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: '＋新增' })),
+      );
+    },
+  );
+
   it('a dropdown action with a form opens the action form dialog and posts its input', async () => {
     const { user, adapter } = setup({
       ...base,

@@ -17,6 +17,8 @@ export interface ConfirmOptions {
 interface Request {
   id: number;
   opts: ConfirmOptions;
+  /** What had focus when the confirm was asked for: focus goes back to it on close. */
+  opener: HTMLElement | null;
   resolve(value: boolean): void;
 }
 
@@ -30,7 +32,9 @@ function emit(next: Request[]) {
 }
 
 function ask(opts: ConfirmOptions): Promise<boolean> {
-  return new Promise((resolve) => emit([...queue, { id: ++nextId, opts, resolve }]));
+  const active = typeof document === 'undefined' ? null : document.activeElement;
+  const opener = active instanceof HTMLElement && active !== document.body ? active : null;
+  return new Promise((resolve) => emit([...queue, { id: ++nextId, opts, opener, resolve }]));
 }
 
 /** Idempotent per request: only acts while `req` is still the head of the queue. */
@@ -87,6 +91,16 @@ export function ConfirmHost() {
               e.preventDefault();
               action.focus();
             }
+          }}
+          onCloseAutoFocus={(e) => {
+            // There is no Radix trigger to return to: hand focus back to what asked (e.g. the
+            // trigger of the menu the action came from), unless the caller already moved it.
+            const opener = shown.opener;
+            const now = document.activeElement;
+            const lost = !now || now === document.body || contentRef.current?.contains(now);
+            if (!opener?.isConnected || !lost) return;
+            e.preventDefault();
+            opener.focus();
           }}
           className={cn(
             'br:fixed br:top-1/2 br:left-1/2 br:z-[70] br:w-[420px] br:max-w-[calc(100vw-48px)] br:-translate-x-1/2 br:-translate-y-1/2 br:rounded-dialog br:border br:border-border br:bg-surface br:p-6 br:text-text br:shadow-overlay',

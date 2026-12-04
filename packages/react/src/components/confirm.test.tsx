@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createMemoryAdapter } from '../memory-adapter';
@@ -52,6 +52,25 @@ function Two({ results }: { results: string[] }) {
     >
       兩個
     </button>
+  );
+}
+
+/** Moves focus to an input as soon as its confirm is answered. */
+function Mover() {
+  const confirm = useConfirm();
+  return (
+    <>
+      <button
+        type="button"
+        onClick={async () => {
+          await confirm({ title: '移動？', confirmLabel: '移動' });
+          document.getElementById('target')?.focus();
+        }}
+      >
+        開始
+      </button>
+      <input id="target" aria-label="目標" />
+    </>
   );
 }
 
@@ -109,5 +128,33 @@ describe('useConfirm', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: '先不要' }));
     await user.click(screen.getByRole('button', { name: '確認二' }));
     expect(results).toEqual(['1:true', '2:true']);
+  });
+  it.each([
+    ['confirmed', '刪除'],
+    ['cancelled', '取消'],
+  ])('hands focus back to the element that asked once it is %s', async (_, button) => {
+    const user = userEvent.setup();
+    setup({ title: '確定刪除？', confirmLabel: '刪除' });
+    const opener = screen.getByRole('button', { name: '開始' });
+    await user.click(opener);
+    await screen.findByRole('alertdialog');
+    await user.click(screen.getByRole('button', { name: button }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('leaves focus alone when the caller moved it after the answer', async () => {
+    const user = userEvent.setup();
+    render(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <Mover />
+        <ConfirmHost />
+      </BrumeProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: '開始' }));
+    await user.click(await screen.findByRole('button', { name: '移動' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.activeElement).toBe(screen.getByLabelText('目標'));
   });
 });
