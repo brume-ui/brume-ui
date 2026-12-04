@@ -1,10 +1,8 @@
 import { ChevronDown, type LucideIcon } from 'lucide-react';
 import type { Ref } from 'react';
-import { isSafeHref } from '../http';
 import { useBrume } from '../provider';
 import { ActionMenu, type MenuAction } from './action-menu';
 import { Button, type ButtonProps, type ButtonVariant } from './button';
-import { isCrossOrigin } from './link';
 import { Tooltip } from './tooltip';
 
 export type DropdownButtonItem =
@@ -49,8 +47,11 @@ function Trigger({
 }
 
 /**
- * A button that opens a menu of links and actions (each action item brings its own `onSelect`). Arrow keys move, Esc and an outside
- * click close it. Links to another origin, and `newTab` links, open natively (noopener).
+ * A button that opens a menu of links and actions (each action item brings its own `onSelect`).
+ * Arrow keys move, Esc and an outside click close it. Link items are real links (Ctrl/Cmd- and
+ * middle-click open a new tab): a plain click on a same-origin one visits in-app; links to another
+ * origin, and `newTab` links (`target="_blank"`, noopener), open natively; an unsafe URL leaves a
+ * disabled item that is not a link.
  */
 export function DropdownButton({
   label,
@@ -60,12 +61,6 @@ export function DropdownButton({
   items,
 }: DropdownButtonProps) {
   const { adapter } = useBrume();
-
-  function follow(href: string, newTab: boolean | undefined) {
-    if (newTab) window.open(href, '_blank', 'noopener,noreferrer');
-    else if (isCrossOrigin(href)) window.location.assign(href);
-    else adapter.visit(href);
-  }
 
   const actions: MenuAction[] = [];
   let divide = false;
@@ -89,9 +84,12 @@ export function DropdownButton({
             key: `item-${i}`,
             label: item.label,
             icon: item.icon,
-            disabled: item.disabled || !isSafeHref(item.href),
+            disabled: item.disabled,
             separatorBefore: divide,
-            onSelect: () => follow(item.href, item.newTab),
+            // A real link (ActionMenu): only a plain click on a same-origin one gets here.
+            href: item.href,
+            newTab: item.newTab,
+            onSelect: () => adapter.visit(item.href),
           },
     );
     divide = false;

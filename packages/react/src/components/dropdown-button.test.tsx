@@ -70,30 +70,52 @@ describe('DropdownButton', () => {
     await waitFor(() => expect(document.activeElement).toBe(first));
   });
 
-  it('an internal link visits through the adapter', async () => {
+  it('an internal link is a real link; a plain click visits through the adapter', async () => {
     const { visit } = setup();
     await open();
+    const item = screen.getByRole('menuitem', { name: '內部頁' });
+    expect(item.tagName).toBe('A');
+    expect(item.getAttribute('href')).toBe('/orders');
+    expect(item.hasAttribute('target')).toBe(false);
     await act(async () => {
-      fireEvent.click(screen.getByRole('menuitem', { name: '內部頁' }));
+      fireEvent.click(item);
     });
     await waitFor(() => expect(visit).toHaveBeenCalledWith('/orders'));
   });
 
-  it('a newTab link opens a noopener window and does not visit', async () => {
+  it('a modified click on an internal link is left to the browser (new tab), no visit', async () => {
+    const { visit } = setup();
+    await open();
+    const item = screen.getByRole('menuitem', { name: '內部頁' });
+    let prevented = true;
+    item.addEventListener('click', (e) => {
+      prevented = e.defaultPrevented;
+    });
+    await act(async () => {
+      fireEvent.click(item, { ctrlKey: true });
+    });
+    expect(prevented).toBe(false);
+    expect(visit).not.toHaveBeenCalled();
+  });
+
+  it('a newTab link is a target=_blank noopener link the browser opens; no visit', async () => {
     const { visit } = setup();
     const open_ = vi.fn();
     vi.stubGlobal('open', open_);
     await open();
+    const item = screen.getByRole('menuitem', { name: /外部/ });
+    expect(item.tagName).toBe('A');
+    expect(item.getAttribute('href')).toBe('https://example.com/x');
+    expect(item.getAttribute('target')).toBe('_blank');
+    expect(item.getAttribute('rel')).toBe('noopener noreferrer');
     await act(async () => {
-      fireEvent.click(screen.getByRole('menuitem', { name: /外部/ }));
+      fireEvent.click(item);
     });
-    await waitFor(() =>
-      expect(open_).toHaveBeenCalledWith('https://example.com/x', '_blank', 'noopener,noreferrer'),
-    );
     expect(visit).not.toHaveBeenCalled();
+    expect(open_).not.toHaveBeenCalled();
   });
 
-  it('disabled and unsafe items do nothing', async () => {
+  it('disabled and unsafe items are not links and do nothing', async () => {
     const { visit } = setup();
     const open_ = vi.fn();
     vi.stubGlobal('open', open_);
@@ -101,6 +123,11 @@ describe('DropdownButton', () => {
     expect(screen.getByRole('menuitem', { name: '停用' }).getAttribute('aria-disabled')).toBe(
       'true',
     );
+    for (const name of ['停用', '壞連結']) {
+      const item = screen.getByRole('menuitem', { name });
+      expect(item.tagName).not.toBe('A');
+      expect(item.hasAttribute('href')).toBe(false);
+    }
     await act(async () => {
       fireEvent.click(screen.getByRole('menuitem', { name: '壞連結' }));
     });

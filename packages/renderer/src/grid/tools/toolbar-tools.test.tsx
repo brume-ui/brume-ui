@@ -201,6 +201,40 @@ describe('grid toolbar tools', () => {
     expect(adapter.currentUrl()).toBe(url);
   });
 
+  it('dropdown link items are real links: same-origin visits in-app, newTab opens natively', async () => {
+    const { user, adapter } = setup({
+      ...base,
+      toolbar: [
+        {
+          type: 'dropdown',
+          trigger: { label: '＋新增' },
+          items: [
+            { type: 'link', label: '紅利點數', href: '/admin/points/create?type=bonus' },
+            { type: 'link', label: '月報', href: '/admin/reports/monthly', newTab: true },
+            { type: 'link', label: '壞連結', href: 'javascript:alert(1)' },
+          ],
+        },
+      ],
+    });
+    await user.click(screen.getByRole('button', { name: '＋新增' }));
+    const points = screen.getByRole('menuitem', { name: '紅利點數' });
+    expect(points.tagName).toBe('A');
+    expect(points.getAttribute('href')).toBe('/admin/points/create?type=bonus');
+    const report = screen.getByRole('menuitem', { name: '月報' });
+    expect(report.tagName).toBe('A');
+    expect(report.getAttribute('target')).toBe('_blank');
+    expect(report.getAttribute('rel')).toBe('noopener noreferrer');
+    const bad = screen.getByRole('menuitem', { name: '壞連結' });
+    expect(bad.tagName).not.toBe('A');
+    expect(bad.getAttribute('aria-disabled')).toBe('true');
+    await user.click(points);
+    await waitFor(() =>
+      expect(adapter.calls.filter((c) => c.fn === 'visit').map((c) => c.args[0])).toEqual([
+        '/admin/points/create?type=bonus',
+      ]),
+    );
+  });
+
   it.each([
     ['confirmed', '匯入'],
     ['cancelled', '取消'],
