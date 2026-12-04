@@ -19,6 +19,13 @@ export const FRAGMENT_URLS = {
 export const DIALOG_FORM_URL = `${PAGE_DEMO_URL}/dialog-form`;
 export const CREATE_FORM_URL = `${PAGE_DEMO_URL}/forms/create`;
 export const EDIT_FORM_URL = `${PAGE_DEMO_URL}/forms/7`;
+/** The form that follows its own `after` once saved (`followAfter`). */
+export const FOLLOW_FORM_URL = `${PAGE_DEMO_URL}/forms/follow`;
+/**
+ * The demo's request timeout (`<BrumeProvider requestTimeoutMs>`), shortened from the 30 s default
+ * so the route that never answers turns into the error with retry while you watch.
+ */
+export const PAGE_DEMO_TIMEOUT_MS = 3000;
 /** Rows of the table that sits in an inactive tab. */
 export const BIG_TABLE_ROWS = 500;
 export const INVOICE_COUNT = 25;
@@ -149,6 +156,38 @@ function categoryForm(kind: 'create' | 'edit', state: PageDemoState): FormPage {
     presentation: 'page',
     size: 'md',
   };
+}
+
+/** An embedded form whose node sets `followAfter`: once saved it goes to `urls.edit`. */
+function followForm(): FormPage {
+  return {
+    type: 'form',
+    title: '快速建立分類',
+    description: '儲存後照表單的「儲存後前往」直接打開新分類的編輯位址，而不是重新載入此頁。',
+    formId: 'page-demo-follow',
+    name: '分類',
+    mode: 'create',
+    form: {
+      layout: 'stacked',
+      nodes: [
+        {
+          type: 'field',
+          field: { type: 'text', name: 'name', label: '名稱', required: true, maxLength: 20 },
+        },
+      ],
+    },
+    values: { name: '' },
+    submit: { method: 'post', url: FOLLOW_FORM_URL, label: '建立並前往編輯' },
+    after: { options: ['edit'], default: 'edit' },
+    presentation: 'page',
+    size: 'md',
+  };
+}
+
+/** The category a `followAfter` save went to (`?category=N` in the address), if any. */
+function followedCategory(url: string): string | null {
+  const query = (url.split('#')[0] ?? '').split('?')[1] ?? '';
+  return new URLSearchParams(query).get('category');
 }
 
 /** The form a DialogForm opens (answered with the form header, as a resource's modal form is). */
@@ -418,7 +457,7 @@ export function buildPageDemo(url: string, db: OrderDb, state: PageDemoState): C
       {
         type: 'card',
         title: '載入失敗情境',
-        description: '延遲視窗的路由回 404、回傳不合格式的內容，或一直沒有回應。',
+        description: `延遲視窗的路由回 404、回傳不合格式的內容，或一直沒有回應（示範把逾時縮短為 ${PAGE_DEMO_TIMEOUT_MS / 1000} 秒）。`,
         collapsible: true,
         children: [
           {
@@ -467,6 +506,22 @@ export function buildPageDemo(url: string, db: OrderDb, state: PageDemoState): C
                 columns: [
                   { width: 6, children: [{ type: 'form', form: categoryForm('create', state) }] },
                   { width: 6, children: [{ type: 'form', form: categoryForm('edit', state) }] },
+                ],
+              },
+              {
+                type: 'card',
+                title: '儲存後前往',
+                children: [
+                  ...(followedCategory(url) !== null
+                    ? [
+                        {
+                          type: 'alert' as const,
+                          tone: 'success' as const,
+                          text: `已前往分類 #${followedCategory(url)} 的編輯位址（示範頁面以 ?category= 表示）。`,
+                        },
+                      ]
+                    : []),
+                  { type: 'form', form: followForm(), followAfter: true },
                 ],
               },
             ],

@@ -337,30 +337,39 @@ test.describe('lazy dialogs', () => {
     });
   }
 
-  test('a route that never answers shows loading; closing the dialog aborts the request; reopening refetches', async ({
+  test('a route that never answers times out into an error with retry; closing aborts; reopening refetches', async ({
     page,
   }) => {
     await open(page);
     const label = '延遲視窗（沒有回應）';
     const trigger = page.getByRole('button', { name: label, exact: true });
+    const loading = (dialog: Locator) => dialog.getByRole('status', { name: '載入中' });
     await trigger.click();
     const dialog = dialogNamed(page, label);
-    await expect(dialog.getByRole('status', { name: '載入中' })).toBeVisible();
-    await page.waitForTimeout(800);
-    await expect(dialog.getByRole('status', { name: '載入中' })).toBeVisible();
-    await expect(retry(dialog)).toHaveCount(0);
+    await expect(loading(dialog)).toBeVisible();
+    // The demo shortens the timeout (PAGE_DEMO_TIMEOUT_MS, 3 s); then the request is aborted.
+    await expect(dialog.getByRole('alert')).toHaveText('伺服器太久沒有回應，請再試一次。', {
+      timeout: 10_000,
+    });
+    await expect(retry(dialog)).toBeVisible();
+    await expect(loading(dialog)).toHaveCount(0);
     expect(await fragmentCalls(page, 'hang')).toHaveLength(1);
+    await expect.poll(async () => (await calls(page, 'abort')).length).toBe(1);
+    // Retry asks again; closing while it loads aborts that request too.
+    await retry(dialog).click();
+    await expect(loading(dialog)).toBeVisible();
+    await expect.poll(async () => (await fragmentCalls(page, 'hang')).length).toBe(2);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
-    await expect.poll(async () => (await calls(page, 'abort')).length).toBe(1);
+    await expect.poll(async () => (await calls(page, 'abort')).length).toBe(2);
     await trigger.click();
-    await expect(dialog.getByRole('status', { name: '載入中' })).toBeVisible();
-    expect(await fragmentCalls(page, 'hang')).toHaveLength(2);
+    await expect(loading(dialog)).toBeVisible();
+    expect(await fragmentCalls(page, 'hang')).toHaveLength(3);
     // The close button works while it is still loading, and aborts again.
     await dialog.getByRole('button', { name: '關閉' }).click();
     await expect(dialog).toBeHidden();
-    await expect.poll(async () => (await calls(page, 'abort')).length).toBe(2);
+    await expect.poll(async () => (await calls(page, 'abort')).length).toBe(3);
   });
 
   test('a DialogTable pages over three pages and its pager survives a failed page', async ({
@@ -546,6 +555,8 @@ test.describe('Review Focus 2: two embedded forms with the same field name', () 
     await nameField(create).press('Enter');
     await expect(nameField(create)).toHaveValue('');
     expect(await calls(page, 'reload')).toHaveLength(1);
+    // The form started over with focus on its first field, ready for the next entry.
+    await expect(nameField(create)).toBeFocused();
     // The submitted form started over; the other kept its draft.
     await expect(nameField(edit)).toHaveValue('編輯草稿');
     await expect(noteField(edit)).toHaveValue('第一行\n第二行');
@@ -560,6 +571,23 @@ test.describe('Review Focus 2: two embedded forms with the same field name', () 
     expect(await calls(page, 'request')).toContain('request PUT /admin/page-demo/forms/7');
     await expect(nameField(create)).toHaveValue('甲草稿');
     await expect(nameField(edit)).toHaveValue('編輯草稿');
+  });
+});
+
+test.describe('an embedded form with followAfter', () => {
+  test('goes to the edit URL it declares after saving, instead of reloading', async ({ page }) => {
+    await open(page);
+    const follow = page.getByRole('group', { name: '快速建立分類', exact: true });
+    const before = await logOf(page);
+    await follow.getByRole('textbox', { name: '名稱', exact: true }).fill('冬季分類');
+    await follow.getByRole('button', { name: '建立並前往編輯' }).click();
+    await expect(page.getByText('已前往分類 #101 的編輯位址', { exact: false })).toBeVisible();
+    await expect(addressOf(page)).toHaveText('/admin/page-demo?category=101');
+    const added = (await logOf(page)).slice(before.length);
+    expect(added).toEqual([
+      'request POST /admin/page-demo/forms/follow',
+      'visit /admin/page-demo?category=101',
+    ]);
   });
 });
 

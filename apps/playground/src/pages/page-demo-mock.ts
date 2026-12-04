@@ -15,12 +15,14 @@ import {
   CREATE_FORM_URL,
   DIALOG_FORM_URL,
   EDIT_FORM_URL,
+  FOLLOW_FORM_URL,
   FRAGMENT_BASE,
   FRAGMENT_URLS,
   INVOICE_COUNT,
   INVOICE_PAGE_SIZE,
   invoiceTable,
   noticeNodes,
+  PAGE_DEMO_URL,
   type PageDemoState,
 } from './page-demo-data';
 
@@ -127,6 +129,16 @@ async function respondPageForms(req: HttpRequest, state: PageDemoState): Promise
       };
     state.categories.push(String(values.name ?? ''));
     return saved(100 + state.categories.length, EDIT_FORM_URL);
+  }
+  if (path === FOLLOW_FORM_URL && req.method === 'post') {
+    if (nameTaken(values.name))
+      return {
+        status: 422,
+        data: { message: '請修正欄位。', errors: { name: ['此名稱已被使用。'] } },
+      };
+    state.categories.push(String(values.name ?? ''));
+    const id = 100 + state.categories.length;
+    return saved(id, `${PAGE_DEMO_URL}?category=${id}`);
   }
   if (path === EDIT_FORM_URL && req.method === 'put') {
     if (nameTaken(values.name))

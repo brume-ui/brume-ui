@@ -126,7 +126,7 @@ const adapter = createFetchAdapter({
 }
 ```
 
-`page`、`hasMore` 只在你要顯示翻頁時才回。`nodes` 裡不可有 `grid`、`form`、延遲 `modal` 或 `dialogTable`。回應用 `validateFragmentResponse` 檢查，格式不對或 4xx／5xx 時，視窗會顯示錯誤與「重試」，關閉後再打開會重新請求。自己寫 `request` 時，上面的三點照舊，另外要把 `req.headers` 一併送出（上面的範例沒有送，延遲內容會因此一律得到 404）。這些路由要放在你的驗證之內：延遲內容端點回的是資料，不是 HTML。
+`page`、`hasMore` 只在你要顯示翻頁時才回。`nodes` 裡不可有 `grid`、`form`、延遲 `modal` 或 `dialogTable`。回應用 `validateFragmentResponse` 檢查（這個版本不認得的節點類型只在該處顯示提示，其餘照常顯示），格式不對或 4xx／5xx 時，視窗會顯示錯誤與「重試」，關閉後再打開會重新請求。超過 `REQUEST_TIMEOUT_MS`（30 秒，可用 `<BrumeProvider requestTimeoutMs>` 調整）還沒回應的請求會被中止，同樣顯示錯誤與「重試」；`dialogForm` 載入表單也一樣。`lazyUrl` 與 `dialogTable`、`dialogForm` 的 `url` 必須和頁面同源：其他網站的網址一律不請求（避免把 CSRF 標頭送出去），直接顯示錯誤。自己寫 `request` 時，上面的三點照舊，另外要把 `req.headers` 一併送出（上面的範例沒有送，延遲內容會因此一律得到 404）。這些路由要放在你的驗證之內：延遲內容端點回的是資料，不是 HTML。
 
 ### 搭配 React Router 等前端路由
 

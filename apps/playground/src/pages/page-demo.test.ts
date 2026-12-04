@@ -15,6 +15,7 @@ import {
   createPageDemoState,
   DIALOG_FORM_URL,
   EDIT_FORM_URL,
+  FOLLOW_FORM_URL,
   FRAGMENT_URLS,
   PAGE_DEMO_URL,
 } from './page-demo-data';
@@ -154,6 +155,25 @@ describe('page demo fake server', () => {
     expect((await submit('put', EDIT_FORM_URL, '改過的名稱')).status).toBe(200);
     expect(state.categories).toEqual(['新分類']);
     expect(state.edit.name).toBe('改過的名稱');
+  });
+
+  it('the followAfter form answers with an edit URL on this page, which the page then shows', async () => {
+    const { db, respond, state } = setup();
+    const node = JSON.stringify(buildPageDemo(PAGE_DEMO_URL, db, state).body);
+    expect(node).toContain('"formId":"page-demo-follow"');
+    expect(node).toMatch(/"followAfter":true/);
+    const res = await respond({
+      method: 'post',
+      url: FOLLOW_FORM_URL,
+      body: { values: { name: '冬季' }, after: 'edit' },
+    });
+    expect(res.data).toMatchObject({ urls: { edit: `${PAGE_DEMO_URL}?category=101` } });
+    expect(state.categories).toEqual(['冬季']);
+    const followed = buildPageDemo(`${PAGE_DEMO_URL}?category=101`, db, state);
+    expect(validateEnvelope({ schemaVersion: SCHEMA_VERSION, page: followed })).toEqual({
+      ok: true,
+    });
+    expect(JSON.stringify(followed.body)).toContain('已前往分類 #101 的編輯位址');
   });
 
   it('opens the dialog form with the form header and rejects its taken label', async () => {

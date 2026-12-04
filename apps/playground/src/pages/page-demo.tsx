@@ -16,6 +16,7 @@ import { createOrderDb, type OrderDb } from './grid-data';
 import {
   buildPageDemo,
   createPageDemoState,
+  PAGE_DEMO_TIMEOUT_MS,
   PAGE_DEMO_URL,
   type PageDemoState,
 } from './page-demo-data';
@@ -120,7 +121,7 @@ function PageDemoBody({
   // biome-ignore lint/correctness/useExhaustiveDependencies: version re-reads the mutable state
   const page = useMemo(() => buildPageDemo(query, db, state), [query, db, state, server.version]);
   return (
-    <BrumeProvider adapter={server.adapter} locale={locale}>
+    <BrumeProvider adapter={server.adapter} locale={locale} requestTimeoutMs={PAGE_DEMO_TIMEOUT_MS}>
       <AppShell
         appName="Brume"
         menu={MENU}
