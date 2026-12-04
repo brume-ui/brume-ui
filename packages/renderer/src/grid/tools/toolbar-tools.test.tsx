@@ -129,10 +129,10 @@ describe('grid toolbar tools', () => {
     setup({ ...base, toolbar: [{ type: 'action', key: 'sync' }] });
     expect(screen.getByRole('button', { name: '同步庫存' }).outerHTML).toBe(before);
     // Only the actions the toolbar names are drawn.
-    expect(toolbarControls()).toEqual(['同步庫存', '調整順序', '匯出 Excel']);
+    expect(toolbarControls()).toEqual(['調整順序', '同步庫存', '匯出 Excel']);
   });
 
-  it('draws the tools in declared order, with reorder and export after them', () => {
+  it('draws 「調整順序」 first, then the tools in declared order, then export', () => {
     setup({
       ...base,
       toolbar: [
@@ -151,11 +151,11 @@ describe('grid toolbar tools', () => {
       ],
     });
     expect(toolbarControls()).toEqual([
+      '調整順序',
       '新增問答',
       '同步庫存',
       '上傳物流單',
       '＋新增',
-      '調整順序',
       '匯出 Excel',
     ]);
   });

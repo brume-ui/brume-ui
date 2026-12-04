@@ -212,11 +212,10 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
           end={
             <>
               {treeMode ? <TreeToolbarButtons collapse={collapse} /> : null}
-              {/* A declared toolbar comes before 「調整順序」 and export; without one the tool
-                  actions keep their place after 「調整順序」. */}
-              {page.toolbar ? <ToolbarTools tools={page.toolbar} /> : null}
+              {/* 「調整順序」 stays first; then the declared toolbar (or, without one, the tool
+                  actions); export last. */}
               <ReorderDialogButton />
-              {page.toolbar ? null : <ToolActions />}
+              {page.toolbar ? <ToolbarTools tools={page.toolbar} /> : <ToolActions />}
               <ExportMenu />
             </>
           }
