@@ -1,5 +1,7 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { createMemoryAdapter } from '../memory-adapter';
+import { BrumeProvider } from '../provider';
 import { Alert } from './alert';
 
 describe('Alert', () => {
@@ -36,5 +38,39 @@ describe('Alert', () => {
       );
       expect(box().className).toContain(tone === 'danger' ? 'br:text-text' : `br:text-${tone}`);
     }
+  });
+});
+
+describe('Alert dismiss and extra tones', () => {
+  it('dismissible shows a close button; clicking hides the alert and calls onDismiss', () => {
+    const onDismiss = vi.fn();
+    render(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <Alert tone="warning" dismissible onDismiss={onDismiss}>
+          庫存偏低
+        </Alert>
+      </BrumeProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '關閉' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no close button unless dismissible', () => {
+    render(<Alert tone="info">x</Alert>);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('accepts neutral and accent tones', () => {
+    render(
+      <>
+        <Alert tone="neutral">a</Alert>
+        <Alert tone="accent">b</Alert>
+      </>,
+    );
+    expect(screen.getAllByRole('alert').map((n) => n.getAttribute('data-tone'))).toEqual([
+      'neutral',
+      'accent',
+    ]);
   });
 });

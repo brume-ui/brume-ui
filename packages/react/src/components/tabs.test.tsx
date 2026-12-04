@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../memory-adapter';
@@ -86,5 +86,89 @@ describe('Tabs', () => {
     render(<Harness />);
     expect(screen.getByRole('tab', { name: '價格（有錯誤）' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: '庫存' })).toBeTruthy();
+  });
+});
+
+describe('Tabs: badges, tooltips and link items', () => {
+  it('a numeric badge is shown and part of the name', () => {
+    render(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <Tabs
+          label="訂單"
+          items={[
+            { key: 'a', label: '待出貨', badge: 3 },
+            { key: 'b', label: '已出貨' },
+          ]}
+          value="a"
+          onValueChange={() => {}}
+        >
+          {(k) => <p>{k}</p>}
+        </Tabs>
+      </BrumeProvider>,
+    );
+    expect(screen.getByRole('tab', { name: '待出貨3' })).toBeTruthy();
+  });
+
+  it('link items render as links with aria-current, never call onValueChange, and have no panel', () => {
+    const spy = vi.fn();
+    const adapter = createMemoryAdapter();
+    const visit = vi.spyOn(adapter, 'visit');
+    render(
+      <BrumeProvider adapter={adapter}>
+        <Tabs
+          label="訂單"
+          items={[
+            { key: 'a', label: '全部', href: '/orders' },
+            { key: 'b', label: '待處理', href: '/orders?s=1' },
+          ]}
+          value="b"
+          onValueChange={spy}
+        >
+          {() => <p>never</p>}
+        </Tabs>
+      </BrumeProvider>,
+    );
+    const current = screen.getByRole('link', { name: '待處理' });
+    expect(current.getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: '全部' }).getAttribute('aria-current')).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: '全部' }));
+    expect(spy).not.toHaveBeenCalled();
+    expect(visit).toHaveBeenCalledWith('/orders');
+    expect(screen.queryByText('never')).toBeNull();
+    expect(screen.queryAllByRole('tabpanel', { hidden: true })).toHaveLength(0);
+  });
+
+  it('an unsafe link item is not a link', () => {
+    render(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <Tabs
+          label="x"
+          items={[{ key: 'a', label: '壞', href: 'javascript:alert(1)' }]}
+          value="a"
+          onValueChange={() => {}}
+        >
+          {() => null}
+        </Tabs>
+      </BrumeProvider>,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('壞')).toBeTruthy();
+  });
+
+  it('a tab tooltip shows on focus', async () => {
+    render(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <Tabs
+          label="x"
+          items={[{ key: 'a', label: '甲', tooltip: '甲的說明' }]}
+          value="a"
+          onValueChange={() => {}}
+        >
+          {() => null}
+        </Tabs>
+      </BrumeProvider>,
+    );
+    await act(async () => screen.getByRole('tab', { name: '甲' }).focus());
+    expect((await screen.findByRole('tooltip')).textContent).toBe('甲的說明');
   });
 });

@@ -1,9 +1,10 @@
-import { CircleAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { CircleAlert, X } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { cn } from '../cn';
+import { useBrume } from '../provider';
 import { FOCUS_RING } from './focus';
 
-export type AlertTone = 'danger' | 'warning' | 'info' | 'success';
+export type AlertTone = 'neutral' | 'accent' | 'danger' | 'warning' | 'info' | 'success';
 
 export interface AlertProps {
   tone: AlertTone;
@@ -15,9 +16,14 @@ export interface AlertProps {
   id?: string;
   /** -1 lets a script move focus here (an error summary after a failed save). */
   tabIndex?: number;
+  /** Adds a close button. Dismissal is local state (this page view only); not remembered. */
+  dismissible?: boolean;
+  onDismiss?(): void;
 }
 
 const TONES: Record<AlertTone, string> = {
+  neutral: 'br:border-border-strong br:text-text',
+  accent: 'br:border-accent br:text-accent-tint-text',
   danger:
     'br:border-[color-mix(in_oklab,var(--br-danger)_25%,var(--br-danger-tint))] br:bg-danger-tint br:text-text',
   warning: 'br:border-warning br:text-warning',
@@ -26,7 +32,35 @@ const TONES: Record<AlertTone, string> = {
 };
 
 /** A boxed message in a semantic tone: a page-level error, a warning, a summary. */
-export function Alert({ tone, title, children, role = 'alert', id, tabIndex }: AlertProps) {
+function DismissButton({ onClick }: { onClick(): void }) {
+  const { t } = useBrume();
+  return (
+    <button
+      type="button"
+      aria-label={t('common.close')}
+      onClick={onClick}
+      className={cn(
+        'br:-me-1 br:-mt-0.5 br:ms-auto br:inline-flex br:size-6 br:shrink-0 br:items-center br:justify-center br:rounded-input br:text-current br:hover:bg-surface-canvas',
+        FOCUS_RING,
+      )}
+    >
+      <X aria-hidden="true" className="br:size-4" />
+    </button>
+  );
+}
+
+export function Alert({
+  tone,
+  title,
+  children,
+  role = 'alert',
+  id,
+  tabIndex,
+  dismissible = false,
+  onDismiss,
+}: AlertProps) {
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed) return null;
   return (
     <div
       role={role}
@@ -53,6 +87,14 @@ export function Alert({ tone, title, children, role = 'alert', id, tabIndex }: A
           {title ? <p className="br:font-medium">{title}</p> : null}
           {children}
         </div>
+        {dismissible ? (
+          <DismissButton
+            onClick={() => {
+              setDismissed(true);
+              onDismiss?.();
+            }}
+          />
+        ) : null}
       </div>
     </div>
   );

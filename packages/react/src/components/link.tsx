@@ -22,7 +22,7 @@ export interface LinkProps
 }
 
 /** True when `href` leaves this origin (an adapter visit could not load it). */
-function isCrossOrigin(href: string): boolean {
+export function isCrossOrigin(href: string): boolean {
   if (typeof window === 'undefined') return false;
   try {
     return new URL(href, window.location.href).origin !== window.location.origin;

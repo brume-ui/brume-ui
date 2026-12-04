@@ -316,4 +316,9 @@ export const zhTW = {
   'map.scriptFailed': 'Google 地圖載入失敗，仍可直接輸入座標。',
   'map.queryShort': '請輸入至少 2 個字再搜尋。',
   'map.queryLong': '請輸入 200 個字以內再搜尋。',
+  'code.copy': '複製',
+  'code.copyFailed': '無法複製，請手動選取文字後複製。',
+  'code.label': '程式碼',
+  'card.toggle': '展開或收合',
+  'table.scrollRegion': '表格',
 } as const;

@@ -318,4 +318,9 @@ export const en: Record<MessageKey, string> = {
   'map.scriptFailed': "Google Maps didn't load. You can still type the coordinates.",
   'map.queryShort': 'Enter at least 2 characters to search.',
   'map.queryLong': 'Enter 200 characters or fewer to search.',
+  'code.copy': 'Copy',
+  'code.copyFailed': "Couldn't copy. Select the text and copy it manually.",
+  'code.label': 'Code',
+  'card.toggle': 'Expand or collapse',
+  'table.scrollRegion': 'Table',
 };

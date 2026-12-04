@@ -317,4 +317,9 @@ export const zhCN: Record<MessageKey, string> = {
   'map.scriptFailed': 'Google 地图加载失败，仍可直接输入坐标。',
   'map.queryShort': '请输入至少 2 个字再搜索。',
   'map.queryLong': '请输入 200 个字以内再搜索。',
+  'code.copy': '复制',
+  'code.copyFailed': '无法复制，请手动选取文字后复制。',
+  'code.label': '代码',
+  'card.toggle': '展开或收起',
+  'table.scrollRegion': '表格',
 };

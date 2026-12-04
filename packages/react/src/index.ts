@@ -34,6 +34,7 @@ export {
   type ButtonVariant,
   buttonClasses,
 } from './components/button';
+export { Callout, type CalloutProps } from './components/callout';
 export { CaptchaInput, type CaptchaInputProps } from './components/captcha-input';
 export {
   CellEditButton,
@@ -55,6 +56,7 @@ export {
   type TreeOption,
 } from './components/checkbox-tree-model';
 export { Chip, type ChipProps } from './components/chip';
+export { CodeBlock, type CodeBlockProps } from './components/code-block';
 export { ColorChip, ColorInput, type ColorInputProps } from './components/color-input';
 export { Combobox, type ComboboxLoader, type ComboboxProps } from './components/combobox';
 export { CompactTable, type CompactTableProps, formatCell } from './components/compact-table';
@@ -62,6 +64,11 @@ export { ConfirmHost, type ConfirmOptions, useConfirm } from './components/confi
 export { type DataColumn, DataTable, type DataTableProps } from './components/data-table';
 export { DateInput, type DateInputProps } from './components/date-input';
 export { Dialog, type DialogProps } from './components/dialog';
+export {
+  DropdownButton,
+  type DropdownButtonItem,
+  type DropdownButtonProps,
+} from './components/dropdown-button';
 export {
   DualListbox,
   type DualListboxOption,
@@ -106,6 +113,7 @@ export {
 export { MarkdownEditor, type MarkdownEditorProps } from './components/markdown/markdown-editor';
 export { MarkdownView, type MarkdownViewProps } from './components/markdown/markdown-view';
 export { NumberInput, type NumberInputProps } from './components/number-input';
+export { PageGrid, type PageGridColumn, type PageGridProps } from './components/page-grid';
 export { Pagination, type PaginationProps } from './components/pagination';
 export { PasswordInput, type PasswordInputProps } from './components/password-input';
 export {
@@ -147,6 +155,11 @@ export {
   type TreeMove,
   type TreeNode,
 } from './components/sortable-tree';
+export {
+  StaticTable,
+  type StaticTableColumn,
+  type StaticTableProps,
+} from './components/static-table';
 export { StaticValue } from './components/static-value';
 export { Switch, type SwitchProps } from './components/switch';
 export { type TabItem, Tabs, type TabsProps } from './components/tabs';
@@ -156,6 +169,7 @@ export { Textarea, type TextareaProps } from './components/textarea';
 export { Thumbnail, type ThumbnailProps } from './components/thumbnail';
 export { TimeInput, type TimeInputProps } from './components/time-input';
 export { type ToastAction, Toaster, type ToastOptions, toast } from './components/toast';
+export { Tooltip, type TooltipProps } from './components/tooltip';
 export { TreeLabel, type TreeLabelProps } from './components/tree-label';
 export { TreeNodeContent, type TreeNodeContentProps } from './components/tree-node-content';
 export {

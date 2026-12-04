@@ -2,6 +2,7 @@ import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import { type LucideIcon, MoreHorizontal } from 'lucide-react';
 import {
   type ComponentType,
+  Fragment,
   type KeyboardEvent,
   type PointerEventHandler,
   type ReactElement,
@@ -22,6 +23,8 @@ export interface MenuAction {
   shortcut?: string;
   tone?: 'default' | 'danger';
   disabled?: boolean;
+  /** A hairline above this item (a divider between groups), unless it is first. */
+  separatorBefore?: boolean;
   onSelect(): void;
 }
 
@@ -115,37 +118,49 @@ export interface MenuParts {
   origin: string;
 }
 
+function MenuItem({ item, parts }: { item: MenuAction; parts: MenuParts }) {
+  const { Item } = parts;
+  const Icon = item.icon;
+  return (
+    <Item
+      data-menu-key={item.key}
+      disabled={item.disabled}
+      aria-keyshortcuts={keyShortcuts(item.shortcut)}
+      onSelect={() => item.onSelect()}
+      className={cn(
+        MENU_ITEM,
+        'br:pl-3 br:data-[disabled]:opacity-50',
+        item.tone === 'danger' && 'br:text-danger',
+      )}
+    >
+      {Icon ? <Icon aria-hidden="true" className="br:size-4 br:shrink-0" /> : null}
+      <span className="br:min-w-0 br:flex-1 br:truncate">{item.label}</span>
+      {item.shortcut ? (
+        // The glyph (↵, ⌫) is only a visual hint; aria-keyshortcuts carries the keys.
+        <span aria-hidden="true" className="br:ml-4 br:text-xs br:text-text-muted">
+          <kbd className="br:font-sans">{formatShortcut(item.shortcut)}</kbd>
+        </span>
+      ) : null}
+    </Item>
+  );
+}
+
 function MenuItems({ items, parts }: { items: MenuAction[]; parts: MenuParts }) {
-  const { Item, Separator } = parts;
+  const { Separator } = parts;
   return orderMenuItems(items).map((item, index) => {
+    if (item !== 'separator' && item.separatorBefore && index > 0) {
+      return (
+        <Fragment key={item.key}>
+          <Separator className="br:mx-1 br:my-1 br:h-px br:bg-border" />
+          <MenuItem item={item} parts={parts} />
+        </Fragment>
+      );
+    }
     if (item === 'separator') {
       // biome-ignore lint/suspicious/noArrayIndexKey: there is at most one separator.
       return <Separator key={`sep-${index}`} className="br:mx-1 br:my-1 br:h-px br:bg-border" />;
     }
-    const Icon = item.icon;
-    return (
-      <Item
-        key={item.key}
-        data-menu-key={item.key}
-        disabled={item.disabled}
-        aria-keyshortcuts={keyShortcuts(item.shortcut)}
-        onSelect={() => item.onSelect()}
-        className={cn(
-          MENU_ITEM,
-          'br:pl-3 br:data-[disabled]:opacity-50',
-          item.tone === 'danger' && 'br:text-danger',
-        )}
-      >
-        {Icon ? <Icon aria-hidden="true" className="br:size-4 br:shrink-0" /> : null}
-        <span className="br:min-w-0 br:flex-1 br:truncate">{item.label}</span>
-        {item.shortcut ? (
-          // The glyph (↵, ⌫) is only a visual hint; aria-keyshortcuts carries the keys.
-          <span aria-hidden="true" className="br:ml-4 br:text-xs br:text-text-muted">
-            <kbd className="br:font-sans">{formatShortcut(item.shortcut)}</kbd>
-          </span>
-        ) : null}
-      </Item>
-    );
+    return <MenuItem key={item.key} item={item} parts={parts} />;
   });
 }
 
