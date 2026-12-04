@@ -11,6 +11,11 @@ import {
 import type { FieldDef, FormNode, RowContext } from '@brume-ui/brume-schema';
 import { type CSSProperties, type ReactNode, useContext, useState } from 'react';
 import { MissingComponent } from '../../missing-component';
+import { DisplayNode } from '../../page/display-nodes';
+import { isButtonHref } from '../../page/safe-href';
+
+export { isButtonHref };
+
 import { useRegistry } from '../../registry-context';
 import { isPathWithin, scopeErrors } from '../errors';
 import { FieldIdPrefixContext, FieldsetRevealContext } from '../field-navigation';
@@ -21,19 +26,6 @@ import type { FormApi } from '../use-form-state';
 import { collectFields } from '../validate';
 import { Horizontal } from './horizontal';
 import { Stacked } from './stacked';
-/** The server's rule for a button link: an absolute http(s) URL, or a path with a single leading "/". */
-export function isButtonHref(href: string): boolean {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is rejected.
-  if (/[\u0000-\u0020\u007f\\]/.test(href)) return false;
-  if (/^\/(?![/\\])/.test(href)) return true;
-  if (!/^https?:\/\/[^/?#]/i.test(href)) return false;
-  try {
-    return new URL(href).hostname !== '';
-  } catch {
-    return false;
-  }
-}
-
 export function isLongField(def: FieldDef): boolean {
   return (
     def.span === 'full' ||
@@ -302,8 +294,7 @@ export function Nodes(props: NodesProps) {
             case 'markdown':
             case 'code':
             case 'table':
-              // Placeholder until the display nodes are rendered.
-              content = <Alert tone="warning">Unsupported form node: {node.type}</Alert>;
+              content = <DisplayNode node={node} />;
               break;
             case 'embeds':
               content = (

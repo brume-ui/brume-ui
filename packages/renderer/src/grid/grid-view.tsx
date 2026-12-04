@@ -33,6 +33,8 @@ export interface GridViewProps {
   toolbarStart?: ReactNode;
   /** Opens a row for editing (sub-plan 2 swaps in a form dialog). */
   onEdit?(row: GridRow): void;
+  /** Drawn inside a custom page: no title row (the page has its own); everything else is the same. */
+  embedded?: boolean;
 }
 
 /** One list page: toolbar, table and pagination, all driven by the URL (see useGridNavigation). */
@@ -43,7 +45,7 @@ export function GridView(props: GridViewProps) {
   return <OwnedGridView key={owner} {...props} />;
 }
 
-function OwnedGridView({ page, onEdit, toolbarStart }: GridViewProps) {
+function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridViewProps) {
   const [actionForm, setActionForm] = useState<{
     def: ActionDef;
     request: ActionRequest;
@@ -181,7 +183,7 @@ function OwnedGridView({ page, onEdit, toolbarStart }: GridViewProps) {
   return (
     <GridContext.Provider value={grid}>
       <div className="br:flex br:flex-col br:gap-4">
-        <PageHeader title={page.title} description={page.description} />
+        {embedded ? null : <PageHeader title={page.title} description={page.description} />}
         <BatchBar />
         <GridToolbar
           beforeSearch={toolbarStart}

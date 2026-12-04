@@ -29,7 +29,7 @@ const SPAN = [
 /** A 12-column row of a page; below the `md` breakpoint the columns stack into one. */
 export function PageGrid({ columns }: PageGridProps) {
   return (
-    <div className="br:grid br:grid-cols-1 br:gap-4 br:md:grid-cols-12">
+    <div className="br:grid br:max-md:grid-cols-1 br:gap-4 br:md:grid-cols-12">
       {columns.map((col, i) => {
         const width = Math.min(12, Math.max(1, Math.round(col.width) || 1));
         return (

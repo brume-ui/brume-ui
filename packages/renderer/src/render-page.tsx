@@ -4,6 +4,7 @@ import { DashboardPageView } from './dashboard-page';
 import { ErrorPageView } from './error-page';
 import { FormPageView } from './form/form-page';
 import { ListPageView } from './list-page';
+import { CustomPageView } from './page/custom-page';
 
 /** For 0.x releases the "major" is 0 and any 0.y is accepted. */
 function majorOf(version: string): string {
@@ -35,8 +36,7 @@ export function BrumePageView({ envelope }: { envelope: PageEnvelope }) {
     case 'form':
       return <FormPageView page={page} />;
     case 'page':
-      // Placeholder until the custom page is rendered.
-      return <Alert tone="warning">Unsupported page type: {page.type}</Alert>;
+      return <CustomPageView page={page} />;
     default: {
       const unknown: never = page;
       return unknown;

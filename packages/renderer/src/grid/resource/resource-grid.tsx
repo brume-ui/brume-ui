@@ -7,7 +7,13 @@ import { useGridNavigation } from '../use-grid-navigation';
 import { QuickCreate } from './quick-create';
 import { useFormLoader } from './use-form-loader';
 
-export function ResourceGridView({ page }: { page: ListPage }) {
+export function ResourceGridView({
+  page,
+  embedded = false,
+}: {
+  page: ListPage;
+  embedded?: boolean;
+}) {
   const { adapter, t } = useBrume();
   const { refresh } = useGridNavigation();
   const loader = useFormLoader();
@@ -71,6 +77,7 @@ export function ResourceGridView({ page }: { page: ListPage }) {
     <>
       <GridView
         page={page}
+        embedded={embedded}
         onEdit={page.resource?.editUrl ? edit : undefined}
         toolbarStart={
           <>
