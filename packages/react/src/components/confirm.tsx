@@ -4,6 +4,7 @@ import { cn } from '../cn';
 import { MODAL_MOTION, OVERLAY_MOTION } from '../motion/classes';
 import { useBrume } from '../provider';
 import { Button } from './button';
+import { focusIsLost } from './close-focus';
 
 export interface ConfirmOptions {
   title: string;
@@ -100,10 +101,7 @@ export function ConfirmHost() {
             // so judge "focus was lost" against the dialog that is actually closing: the event's
             // own container. Focus inside the next request is not lost.
             const opener = shown.opener;
-            const closing = e.target instanceof Node ? e.target : null;
-            const now = document.activeElement;
-            const lost =
-              !now || now === document.body || !now.isConnected || closing?.contains(now) === true;
+            const lost = focusIsLost(e.target);
             if (!opener?.isConnected || !lost) return;
             e.preventDefault();
             opener.focus();

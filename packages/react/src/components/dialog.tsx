@@ -4,6 +4,7 @@ import { type KeyboardEvent, type ReactNode, type RefObject, useRef, useState } 
 import { cn } from '../cn';
 import { MODAL_MOTION, OVERLAY_MOTION } from '../motion/classes';
 import { useBrume } from '../provider';
+import { focusIsLost } from './close-focus';
 import { useConfirm } from './confirm';
 import { IconButton } from './icon-button';
 
@@ -111,13 +112,9 @@ export function Dialog({
             // Radix runs this a tick after the content unmounted. When this instance was replaced
             // by another dialog (a loading stand-in by the loaded form, one record by the next),
             // that dialog already holds focus: taking it back to the opener would blur its first
-            // field (firing blur validation) before its focus trap pulls focus back in. So only
-            // restore focus that was lost: on the body, or still inside the dialog that closes
-            // (the event's own container, not a ref a later instance may share).
-            const closing = e.target instanceof Node ? e.target : null;
-            const now = document.activeElement;
-            const lost =
-              !now || now === document.body || !now.isConnected || closing?.contains(now) === true;
+            // field (firing blur validation). Restore only focus that was lost (see focusIsLost),
+            // e.g. still on the discard confirm that closed this dialog and is fading out.
+            const lost = focusIsLost(e.target);
             if (lost) (restoreFocusRef?.current ?? returnFocusRef.current)?.focus();
           }}
           onOpenAutoFocus={(e) => {

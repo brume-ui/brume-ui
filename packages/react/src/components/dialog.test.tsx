@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -85,6 +85,42 @@ function Swap({ loaded, onBlur }: { loaded: boolean; onBlur(): void }) {
   );
 }
 
+/** A Dialog beside a confirm that is fading out (data-state=closed) after its answer. */
+function FadingConfirmHost() {
+  const [open, setOpen] = useState(false);
+  return (
+    <BrumeProvider adapter={createMemoryAdapter()}>
+      <button type="button" onClick={() => setOpen(true)}>
+        開啟
+      </button>
+      <div role="alertdialog" aria-label="放棄？" data-state="closed">
+        <button type="button">放棄變更</button>
+      </div>
+      <Dialog open={open} onOpenChange={setOpen} title="編輯文章">
+        <input aria-label="標題" />
+      </Dialog>
+    </BrumeProvider>
+  );
+}
+
+/** A Dialog beside another dialog that is open. */
+function OpenNeighbourHost() {
+  const [open, setOpen] = useState(false);
+  return (
+    <BrumeProvider adapter={createMemoryAdapter()}>
+      <button type="button" onClick={() => setOpen(true)}>
+        開啟
+      </button>
+      <div role="dialog" aria-label="下一個" data-state="open">
+        <input aria-label="下一個欄位" />
+      </div>
+      <Dialog open={open} onOpenChange={setOpen} title="編輯文章">
+        <input aria-label="標題" />
+      </Dialog>
+    </BrumeProvider>
+  );
+}
+
 describe('Dialog', () => {
   it('moves focus inside, is modal, and restores focus to the trigger', async () => {
     const user = userEvent.setup();
@@ -144,6 +180,39 @@ describe('Dialog', () => {
     await user.keyboard('{Escape}');
     await user.click(await screen.findByRole('button', { name: '放棄變更' }));
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  it('closed from its discard confirm, focus returns to the opener even while the confirm is still fading out', async () => {
+    // In a browser the confirm plays its exit animation, so when this dialog's close auto-focus
+    // runs, focus still sits on 放棄變更 inside the closing confirm (role=alertdialog,
+    // data-state=closed), outside this dialog. That focus is about to vanish: it is lost, and the
+    // confirm cannot hand it back either (its opener was inside this dialog).
+    const user = userEvent.setup();
+    render(<FadingConfirmHost />);
+    const opener = screen.getByRole('button', { name: '開啟' });
+    await user.click(opener);
+    const dialog = screen.getByRole('dialog', { name: '編輯文章' });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    // The confirm's button had focus when the dialog was told to close.
+    const discard = screen.getByRole('button', { name: '放棄變更', hidden: true });
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+    discard.focus();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('closing while focus sits in another open dialog leaves it there', async () => {
+    const user = userEvent.setup();
+    render(<OpenNeighbourHost />);
+    await user.click(screen.getByRole('button', { name: '開啟' }));
+    const dialog = screen.getByRole('dialog', { name: '編輯文章' });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    const next = screen.getByRole('textbox', { name: '下一個欄位', hidden: true });
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+    next.focus();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '編輯文章' })).toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(document.activeElement).toBe(next);
   });
 
   it('dirty: the close button also asks first', async () => {
