@@ -488,12 +488,12 @@ describe('applyFeedback', () => {
   });
 });
 
-it('action input dialog submits input, retains 422 errors, skips confirmation', async () => {
+it('action input dialog submits input and retains 422 errors (after its confirm)', async () => {
   const reason: ActionDef = {
     key: 'reason',
     label: 'Explain',
     exposed: true,
-    confirm: { title: 'Must not open', confirmLabel: 'Confirm' },
+    confirm: { title: 'Explain this order?', confirmLabel: 'Confirm' },
     form: { title: 'Reason', fields: [{ type: 'text', name: 'reason', label: 'Reason text' }] },
   };
   let count = 0;
@@ -507,6 +507,9 @@ it('action input dialog submits input, retains 422 errors, skips confirmation', 
     },
   );
   await user.click(within(row('ORD-1')).getByRole('button', { name: 'Explain' }));
+  // An action with both asks its confirm first, then opens its form.
+  const ask = await screen.findByRole('alertdialog', { name: 'Explain this order?' });
+  await user.click(within(ask).getByRole('button', { name: 'Confirm' }));
   await screen.findByRole('dialog', { name: 'Reason' });
   await user.type(screen.getByLabelText('Reason text'), 'because');
   fireEvent.keyDown(screen.getByLabelText('Reason text'), { key: 'Enter', isComposing: true });
@@ -670,4 +673,121 @@ it('settles the open action promise when its endpoint disappears and permits reo
   result.rerender(view(inputOrders));
   fireEvent.click(screen.getByRole('button', { name: 'Open probe' }));
   await screen.findByRole('dialog');
+});
+
+describe('an action with both confirm and form (Defect A)', () => {
+  const explain: ActionDef = {
+    key: 'explain',
+    label: '補充說明',
+    exposed: true,
+    confirm: { title: '補充 {count} 筆的說明？', confirmLabel: '繼續' },
+    form: {
+      title: '說明',
+      fields: [
+        {
+          type: 'text',
+          name: 'reason',
+          label: '原因',
+          required: true,
+          rules: [{ rule: 'required', message: '請填寫原因。' }],
+        },
+      ],
+      submitLabel: '送出',
+    },
+  };
+
+  it('row: cancelling the confirm aborts (no form, nothing sent) and focus returns to the button', async () => {
+    const { user, adapter } = setup({ ...orders, actions: { ...orders.actions, row: [explain] } });
+    const button = within(row('ORD-1')).getByRole('button', { name: '補充說明' });
+    await user.click(button);
+    const ask = await screen.findByRole('alertdialog', { name: '補充 1 筆的說明？' });
+    expect(screen.queryByRole('dialog', { name: '說明' })).toBeNull();
+    await user.click(within(ask).getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.queryByRole('dialog', { name: '說明' })).toBeNull();
+    expect(requests(adapter)).toEqual([]);
+    await waitFor(() => expect(document.activeElement).toBe(button));
+    // Not left "running": the button takes another press.
+    expect(button.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('row: confirming opens the form untouched; it posts the input once and focus returns to the button', async () => {
+    const { user, adapter } = setup({ ...orders, actions: { ...orders.actions, row: [explain] } });
+    const button = within(row('ORD-1')).getByRole('button', { name: '補充說明' });
+    await user.click(button);
+    const ask = await screen.findByRole('alertdialog', { name: '補充 1 筆的說明？' });
+    await user.click(within(ask).getByRole('button', { name: '繼續' }));
+    const dialog = await screen.findByRole('dialog', { name: '說明' });
+    const field = within(dialog).getByLabelText(/^原因/);
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(document.activeElement).toBe(field);
+    expect(dialog.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+    expect(requests(adapter)).toEqual([]);
+    await user.type(field, '補件');
+    await user.click(within(dialog).getByRole('button', { name: '送出' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '說明' })).toBeNull());
+    expect(requests(adapter)).toEqual([
+      expect.objectContaining({
+        url: '/admin/orders/_brume/actions/explain',
+        body: { target: 'row', ids: [1], input: { reason: '補件' } },
+      }),
+    ]);
+    await waitFor(() => expect(document.activeElement).toBe(button));
+  });
+
+  it('row: closing the form after confirming sends nothing and returns focus to the button', async () => {
+    const { user, adapter } = setup({ ...orders, actions: { ...orders.actions, row: [explain] } });
+    const button = within(row('ORD-1')).getByRole('button', { name: '補充說明' });
+    await user.click(button);
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '繼續' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: '說明' });
+    await user.click(within(dialog).getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '說明' })).toBeNull());
+    expect(requests(adapter)).toEqual([]);
+    await waitFor(() => expect(document.activeElement).toBe(button));
+  });
+
+  it('batch: the confirm counts the selection, then the form posts the ids with the input', async () => {
+    const { user, adapter } = setup({
+      ...orders,
+      actions: { ...orders.actions, batch: [explain] },
+    });
+    await user.click(within(row('ORD-1')).getByRole('checkbox'));
+    await user.click(within(row('ORD-3')).getByRole('checkbox'));
+    const button = screen.getByRole('button', { name: '補充說明' });
+    await user.click(button);
+    const ask = await screen.findByRole('alertdialog', { name: '補充 2 筆的說明？' });
+    expect(screen.queryByRole('dialog', { name: '說明' })).toBeNull();
+    await user.click(within(ask).getByRole('button', { name: '繼續' }));
+    const dialog = await screen.findByRole('dialog', { name: '說明' });
+    await user.type(within(dialog).getByLabelText(/^原因/), '盤點');
+    await user.click(within(dialog).getByRole('button', { name: '送出' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '說明' })).toBeNull());
+    expect(requests(adapter)).toEqual([
+      expect.objectContaining({
+        url: '/admin/orders/_brume/actions/explain',
+        body: { target: 'batch', ids: [1, 3], input: { reason: '盤點' } },
+      }),
+    ]);
+  });
+
+  it('batch: cancelling the confirm sends nothing and keeps the selection', async () => {
+    const { user, adapter } = setup({
+      ...orders,
+      actions: { ...orders.actions, batch: [explain] },
+    });
+    await user.click(within(row('ORD-1')).getByRole('checkbox'));
+    const button = screen.getByRole('button', { name: '補充說明' });
+    await user.click(button);
+    const ask = await screen.findByRole('alertdialog', { name: '補充 1 筆的說明？' });
+    await user.click(within(ask).getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.queryByRole('dialog', { name: '說明' })).toBeNull();
+    expect(requests(adapter)).toEqual([]);
+    expect(within(row('ORD-1')).getByRole('checkbox').getAttribute('aria-checked')).toBe('true');
+    await waitFor(() => expect(document.activeElement).toBe(button));
+  });
 });

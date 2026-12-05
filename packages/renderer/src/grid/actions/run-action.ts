@@ -27,7 +27,12 @@ export interface RunActionDeps {
   refresh(): void;
   /** `page.endpoints.action`, with its `{action}` placeholder. */
   endpoint: string;
-  runFormAction?(def: ActionDef, request: ActionRequest): Promise<boolean>;
+  /** Opens the action's form; `opener` gets focus back when it closes. */
+  runFormAction?(
+    def: ActionDef,
+    request: ActionRequest,
+    opener?: HTMLElement | null,
+  ): Promise<boolean>;
   /**
    * Called once the request is about to go out (after any confirmation). Returning false stops
    * it (the same run is already in flight).
@@ -41,7 +46,8 @@ function withCount(text: string, count: number): string {
 }
 
 /**
- * Asks for confirmation when the action has one, then posts the request. A 2xx plays the
+ * Asks for confirmation when the action has one (cancelling aborts), then opens the action's form
+ * when it has one (the form posts the request) or else posts the request. A 2xx plays the
  * feedback (the server's default when it sends none); anything else is an error toast.
  * Resolves true only when the action ran.
  */
@@ -50,10 +56,11 @@ export async function runAction(
   req: ActionRequest,
   deps: RunActionDeps,
 ): Promise<boolean> {
-  if (def.form) {
-    if (!deps.runFormAction || deps.onRequest?.() === false) return false;
-    return deps.runFormAction(def, req);
-  }
+  if (def.form && !deps.runFormAction) return false;
+  // What started the run (the button, or the menu's trigger the menu handed focus back to): an
+  // action form opened after a confirm returns focus here, not to the confirm that came between.
+  const active = typeof document === 'undefined' ? null : document.activeElement;
+  const opener = active instanceof HTMLElement && active !== document.body ? active : null;
   if (def.confirm) {
     const count = req.ids.length;
     const ok = await deps.confirm({
@@ -63,6 +70,10 @@ export async function runAction(
       tone: def.tone === 'danger' ? 'danger' : 'default',
     });
     if (!ok) return false;
+  }
+  if (def.form) {
+    if (!deps.runFormAction || deps.onRequest?.() === false) return false;
+    return deps.runFormAction(def, req, opener);
   }
   if (deps.onRequest?.() === false) return false;
   let res: HttpResponse<Partial<ActionResponse & ErrorResponse>>;

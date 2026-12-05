@@ -248,6 +248,30 @@ export function buildToolsGrid(url: string, db: ToolsDb): Omit<ListPage, 'type'>
             submitLabel: '送出通知',
           },
         },
+        {
+          // Both: the confirm comes first, then the form (cancelling the confirm aborts).
+          key: 'reissue',
+          label: '補發收據',
+          icon: 'receipt',
+          confirm: {
+            title: '補發本月的電子收據？',
+            description: '確認後填寫補發原因。',
+            confirmLabel: '繼續',
+          },
+          form: {
+            title: '補發原因',
+            fields: [
+              {
+                type: 'text',
+                name: 'reason',
+                label: '原因',
+                required: true,
+                rules: [{ rule: 'required', message: '請填寫補發原因。' }],
+              },
+            ],
+            submitLabel: '補發',
+          },
+        },
       ],
     },
     toolbar: [
@@ -261,6 +285,7 @@ export function buildToolsGrid(url: string, db: ToolsDb): Omit<ListPage, 'type'>
           { type: 'divider' },
           { type: 'action', key: 'archive' },
           { type: 'action', key: 'notify' },
+          { type: 'action', key: 'reissue' },
         ],
       },
       {

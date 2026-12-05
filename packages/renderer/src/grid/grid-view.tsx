@@ -52,6 +52,7 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
     def: ActionDef;
     request: ActionRequest;
     endpoint: string;
+    opener: HTMLElement | null;
   } | null>(null);
   const actionOwner = useRef<((value: boolean) => void) | null>(null);
   useEffect(
@@ -63,11 +64,11 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
   );
   const endpoint = page.endpoints?.action;
   const runFormAction = useCallback(
-    (def: ActionDef, request: ActionRequest) => {
+    (def: ActionDef, request: ActionRequest, opener: HTMLElement | null = null) => {
       if (!endpoint || actionOwner.current) return Promise.resolve(false);
       return new Promise<boolean>((resolve) => {
         actionOwner.current = resolve;
-        setActionForm({ def, request, endpoint });
+        setActionForm({ def, request, endpoint, opener });
       });
     },
     [endpoint],
@@ -236,6 +237,7 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
             def={actionForm.def}
             request={actionForm.request}
             endpoint={actionForm.endpoint}
+            opener={actionForm.opener}
             onDone={finishActionForm}
           />
         ) : null}

@@ -318,6 +318,50 @@ test.describe('toolbar tools', () => {
     expect(await calls(page, 'visit')).toEqual([]);
   });
 
+  test('Defect A: a dropdown action with confirm and form asks first; cancel aborts, confirm opens the form; focus ends on the trigger', async ({
+    page,
+  }) => {
+    await openTools(page);
+    const trigger = page.locator('main').getByRole('button', { name: '更多工具', exact: true });
+    await trigger.focus();
+    // Cancel the confirm: no form, nothing sent, focus back on the trigger.
+    await page.keyboard.press('Enter');
+    await chooseFromMenu(page, page.getByRole('menu'), '補發收據');
+    let confirm = page.getByRole('alertdialog', { name: '補發本月的電子收據？' });
+    await expect(confirm).toBeVisible();
+    await expect(dialogNamed(page, '補發原因')).toHaveCount(0);
+    await confirm.getByRole('button', { name: '取消', exact: true }).click();
+    await expect(confirm).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(dialogNamed(page, '補發原因')).toHaveCount(0);
+    expect((await calls(page, 'request')).filter((line) => line.includes('reissue'))).toEqual([]);
+    // Confirm: the form opens on its empty required field, untouched, then posts.
+    await page.keyboard.press('Enter');
+    await chooseFromMenu(page, page.getByRole('menu'), '補發收據');
+    confirm = page.getByRole('alertdialog', { name: '補發本月的電子收據？' });
+    await recordFocusMoves(page);
+    await confirm.getByRole('button', { name: '繼續', exact: true }).click();
+    const form = dialogNamed(page, '補發原因');
+    const reason = form.getByRole('textbox', { name: '原因' });
+    await expect(reason).toBeFocused();
+    await animationsIdle(page);
+    await expect(reason).toBeFocused();
+    // The closing confirm never takes focus back out of the form.
+    const id = await reason.getAttribute('id');
+    expect((await focusMoves(page)).filter((move) => move.endsWith(` #${id}`))).toEqual([
+      `focusin #${id}`,
+    ]);
+    await expect(form.locator('[aria-invalid="true"]')).toHaveCount(0);
+    await page.keyboard.type('客戶遺失');
+    await form.getByRole('button', { name: '補發', exact: true }).click();
+    await expect(form).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(page.getByText('最近執行：補發收據：客戶遺失')).toBeVisible();
+    expect((await calls(page, 'request')).filter((line) => line.includes('reissue'))).toEqual([
+      'request POST /admin/list-tools/_brume/actions/reissue',
+    ]);
+  });
+
   for (const [answer, button] of [
     ['confirmed', '封存'],
     ['cancelled', '取消'],

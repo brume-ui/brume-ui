@@ -107,6 +107,11 @@ function runToolsAction(db: ToolsDb, key: string, req: ActionRequest): HttpRespo
       db.lastRun = `通知客戶：${message}`;
       return ok({ feedback: { toast: { type: 'success', message: '通知已送出' }, refresh: true } });
     }
+    case 'reissue': {
+      const reason = String(req.input?.reason ?? '').trim();
+      db.lastRun = `補發收據：${reason}`;
+      return ok({ feedback: { toast: { type: 'success', message: '收據已補發' }, refresh: true } });
+    }
     case 'remind':
       if (!one) return notFound();
       return ok({

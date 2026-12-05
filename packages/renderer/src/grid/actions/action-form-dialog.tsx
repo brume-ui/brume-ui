@@ -25,11 +25,14 @@ export function ActionFormDialog({
   def,
   request,
   endpoint,
+  opener = null,
   onDone,
 }: {
   def: ActionDef;
   request: ActionRequest;
   endpoint: string;
+  /** What started the action; focus returns to it on close (a confirm may have come between). */
+  opener?: HTMLElement | null;
   onDone(ran: boolean): void;
 }) {
   const { adapter, t } = useBrume();
@@ -41,6 +44,7 @@ export function ActionFormDialog({
   };
   const api = useFormState(form, {}, t);
   const view = useRef<FormViewHandle>(null);
+  const openerRef = useRef(opener);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -101,6 +105,7 @@ export function ActionFormDialog({
       title={input.title ?? def.label}
       description={input.description}
       busy={api.submitting}
+      restoreFocusRef={opener ? openerRef : undefined}
       onOpenChange={(open) => {
         if (!open && !api.submitting) onDone(false);
       }}

@@ -286,6 +286,70 @@ describe('grid toolbar tools', () => {
     });
   });
 
+  it('a dropdown action with confirm and form asks first: cancel aborts, confirm opens the form; focus ends on the trigger', async () => {
+    const remark: ActionDef = {
+      key: 'remark',
+      label: '寫給客戶',
+      confirm: { title: '要通知客戶嗎？', confirmLabel: '繼續' },
+      form: {
+        title: '通知內容',
+        fields: [
+          {
+            type: 'text',
+            name: 'body',
+            label: '內容',
+            required: true,
+            rules: [{ rule: 'required', message: '請填寫內容。' }],
+          },
+        ],
+        submitLabel: '送出',
+      },
+    };
+    const { user, adapter } = setup({
+      ...base,
+      actions: { ...base.actions, tools: [...base.actions.tools, remark] },
+      toolbar: [
+        {
+          type: 'dropdown',
+          trigger: { label: '更多' },
+          items: [{ type: 'action', key: 'remark' }],
+        },
+      ],
+    });
+    const trigger = screen.getByRole('button', { name: '更多' });
+    // Cancel the confirm: no form, nothing sent, focus back on the trigger.
+    await user.click(trigger);
+    await user.click(screen.getByRole('menuitem', { name: '寫給客戶' }));
+    let confirm = await screen.findByRole('alertdialog', { name: '要通知客戶嗎？' });
+    expect(screen.queryByRole('dialog', { name: '通知內容' })).toBeNull();
+    await user.click(within(confirm).getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.queryByRole('dialog', { name: '通知內容' })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(requests(adapter)).toEqual([]);
+    // Confirm: the form opens on its first field, untouched, and stays there.
+    await user.click(trigger);
+    await user.click(screen.getByRole('menuitem', { name: '寫給客戶' }));
+    confirm = await screen.findByRole('alertdialog', { name: '要通知客戶嗎？' });
+    await user.click(within(confirm).getByRole('button', { name: '繼續' }));
+    const dialog = await screen.findByRole('dialog', { name: '通知內容' });
+    const field = within(dialog).getByLabelText(/^內容/);
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(document.activeElement).toBe(field);
+    expect(dialog.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+    await user.type(field, 'hi');
+    await user.click(within(dialog).getByRole('button', { name: '送出' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '通知內容' })).toBeNull());
+    expect(requests(adapter)).toEqual([
+      expect.objectContaining({
+        url: '/admin/orders/_brume/actions/remark',
+        body: { target: 'tool', ids: [], input: { body: 'hi' } },
+      }),
+    ]);
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
   it('an action key the page does not have, or a page without an action endpoint, draws nothing for it', () => {
     setup({
       ...base,
