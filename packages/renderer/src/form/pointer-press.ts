@@ -6,46 +6,68 @@
  * moves out from under the pointer before it is released, so the click is lost. Deferring the
  * blur's validation until the press has ended (after its click) keeps the layout still for the
  * whole press. A blur without a press (Tab, programmatic focus) runs at once.
+ *
+ * Only a primary-button press by the primary pointer counts, and only that pointer's release
+ * ends it. A release the document never sees (a native select's popup, a context menu, the window
+ * losing focus) must not keep validation waiting: a key press, a context menu, a pointer moving or
+ * going down with no button held, and window blur also end the press.
  */
 
-let pressed = false;
+/** The pointerId of the press in progress, or null. */
+let pressId: number | null = null;
 let pending: Array<() => void> = [];
 let installed = false;
 
 function release() {
-  if (!pressed) return;
-  pressed = false;
+  if (pressId === null) return;
+  pressId = null;
   // pointerup, mouseup and click of one press are dispatched in the same task: run after them.
   setTimeout(() => {
-    if (pressed) return;
+    if (pressId !== null) return;
     const run = pending;
     pending = [];
     for (const fn of run) fn();
   }, 0);
 }
 
+function onPointerDown(event: PointerEvent) {
+  if (event.buttons === 0) release();
+  // A new primary press replaces any earlier one whose release went unseen.
+  if (event.isPrimary && event.button === 0) pressId = event.pointerId;
+}
+
+function onPointerEnd(event: PointerEvent) {
+  if (event.pointerId === pressId) release();
+}
+
+function onPointerMove(event: PointerEvent) {
+  if (event.buttons === 0) release();
+}
+
 /** Starts watching pointer presses (idempotent; a no-op without a document). */
 export function watchPointerPresses(): void {
   if (installed || typeof document === 'undefined') return;
   installed = true;
-  document.addEventListener(
-    'pointerdown',
-    (event) => {
-      if (event.isPrimary) pressed = true;
-    },
-    true,
-  );
-  document.addEventListener('pointerup', release, true);
-  document.addEventListener('pointercancel', release, true);
-  // A press whose pointerup never reaches the document (window lost focus) must not hold work.
+  document.addEventListener('pointerdown', onPointerDown, true);
+  document.addEventListener('pointerup', onPointerEnd, true);
+  document.addEventListener('pointercancel', onPointerEnd, true);
+  document.addEventListener('pointermove', onPointerMove, true);
+  document.addEventListener('keydown', release, true);
+  document.addEventListener('contextmenu', release, true);
   window.addEventListener('blur', release);
 }
 
 /** Runs `fn` now, or after the current pointer press (and its click) when one is in progress. */
 export function afterPointerPress(fn: () => void): void {
-  if (!pressed) {
+  if (pressId === null) {
     fn();
     return;
   }
   pending.push(fn);
+}
+
+/** Tests only: forget any press in progress and drop work waiting for it. */
+export function resetPointerPressForTests(): void {
+  pressId = null;
+  pending = [];
 }
