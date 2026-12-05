@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createMemoryAdapter } from '../memory-adapter';
@@ -128,6 +128,44 @@ describe('useConfirm', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: '先不要' }));
     await user.click(screen.getByRole('button', { name: '確認二' }));
     expect(results).toEqual(['1:true', '2:true']);
+  });
+
+  it('queued confirms: focus never leaves the second while it is open (the first closes behind it)', async () => {
+    const user = userEvent.setup();
+    const results: string[] = [];
+    render(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <Two results={results} />
+        <ConfirmHost />
+      </BrumeProvider>,
+    );
+    const opener = screen.getByRole('button', { name: '兩個' });
+    await user.click(opener);
+    // Focus leaving the second confirm for anything outside it (its trap may pull it straight
+    // back, so watch the focusout, not where focus ends up).
+    const outside: string[] = [];
+    const watch = (e: FocusEvent) => {
+      const second = screen.queryByRole('alertdialog', { name: '第二個' });
+      const to = e.relatedTarget;
+      if (second?.contains(e.target as Node) && to instanceof Node && !second.contains(to))
+        outside.push(to.textContent ?? '');
+    };
+    document.addEventListener('focusout', watch, true);
+    try {
+      await user.click(screen.getByRole('button', { name: '確認一' }));
+      const second = await screen.findByRole('alertdialog', { name: '第二個' });
+      // Past the first request's deferred close auto-focus.
+      await new Promise((r) => setTimeout(r, 20));
+      expect(outside).toEqual([]);
+      expect(document.activeElement).toBe(within(second).getByRole('button', { name: '先不要' }));
+      await user.click(within(second).getByRole('button', { name: '先不要' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      // Once the last one closes, focus goes back to what asked.
+      await waitFor(() => expect(document.activeElement).toBe(opener));
+      expect(results).toEqual(['1:true', '2:false']);
+    } finally {
+      document.removeEventListener('focusout', watch, true);
+    }
   });
   it.each([
     ['confirmed', '刪除'],

@@ -105,8 +105,8 @@ export function Dialog({
           aria-modal="true"
           aria-busy={busy || undefined}
           onCloseAutoFocus={(e) => {
-            // The dialog is controlled (no Radix Trigger), so return focus ourselves; Radix's own
-            // fallback (what had focus when this instance opened) is never right either.
+            // The dialog is controlled (no Radix Trigger for Radix to refocus), so return focus
+            // ourselves.
             e.preventDefault();
             // Radix runs this a tick after the content unmounted. When this instance was replaced
             // by another dialog (a loading stand-in by the loaded form, one record by the next),

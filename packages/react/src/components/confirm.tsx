@@ -95,9 +95,15 @@ export function ConfirmHost() {
           onCloseAutoFocus={(e) => {
             // There is no Radix trigger to return to: hand focus back to what asked (e.g. the
             // trigger of the menu the action came from), unless the caller already moved it.
+            // Radix runs this a tick after this request's dialog unmounted. With queued confirms
+            // the next request is already open by then (and `contentRef` already points at it),
+            // so judge "focus was lost" against the dialog that is actually closing: the event's
+            // own container. Focus inside the next request is not lost.
             const opener = shown.opener;
+            const closing = e.target instanceof Node ? e.target : null;
             const now = document.activeElement;
-            const lost = !now || now === document.body || contentRef.current?.contains(now);
+            const lost =
+              !now || now === document.body || !now.isConnected || closing?.contains(now) === true;
             if (!opener?.isConnected || !lost) return;
             e.preventDefault();
             opener.focus();

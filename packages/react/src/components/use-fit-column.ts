@@ -28,6 +28,11 @@ function contentWidth(cell: HTMLElement): number {
  * widest content (whole px) when it does not. `cell(id)` is the ref callback for each body cell.
  * The content is measured on the cells' children, so it should shrink to fit (inline-flex, inline
  * or inline-block); nothing is measured without a layout (all boxes empty: the declared width).
+ *
+ * Measuring reads layout, so it happens only when something may have changed it: before paint when
+ * cells come or go (rows changed) or a cell's content elements are replaced, and whenever a
+ * ResizeObserver on that content reports a new size (fonts loading, a hidden tab shown, a label
+ * changing). Without ResizeObserver every commit measures, as nothing else would notice.
  */
 export function useFitColumn(declaredRem: number): {
   width: string;
@@ -36,13 +41,23 @@ export function useFitColumn(declaredRem: number): {
   const cells = useRef(new Map<string, HTMLElement>());
   const refs = useRef(new Map<string, (el: HTMLElement | null) => void>());
   const [needed, setNeeded] = useState(0);
+  // Set when the cells or their content elements changed since the last measurement.
+  const dirty = useRef(true);
 
   const cell = useCallback((id: string) => {
     let ref = refs.current.get(id);
     if (!ref) {
+      let attached: HTMLElement | null = null;
       ref = (el: HTMLElement | null) => {
-        if (el) cells.current.set(id, el);
-        else cells.current.delete(id);
+        if (el) {
+          attached = el;
+          cells.current.set(id, el);
+        } else {
+          // A remounted row may already have put its new cell here.
+          if (cells.current.get(id) === attached) cells.current.delete(id);
+          attached = null;
+        }
+        dirty.current = true;
       };
       refs.current.set(id, ref);
     }
@@ -50,6 +65,7 @@ export function useFitColumn(declaredRem: number): {
   }, []);
 
   const measure = useCallback(() => {
+    dirty.current = false;
     let widest = 0;
     for (const [id, el] of cells.current) {
       if (!el.isConnected) {
@@ -58,33 +74,48 @@ export function useFitColumn(declaredRem: number): {
       }
       widest = Math.max(widest, contentWidth(el));
     }
-    // Sub-pixel rounding is not overflow: only clearly wider content grows the column.
-    const next = widest > declaredRem * remPx() + 0.5 ? Math.ceil(widest) : 0;
+    // Sub-pixel rounding is not overflow: only clearly wider content grows the column. The root
+    // font size is read only when there is content to compare with it.
+    const next = widest > 0 && widest > declaredRem * remPx() + 0.5 ? Math.ceil(widest) : 0;
     setNeeded((prev) => (prev === next ? prev : next));
   }, [declaredRem]);
+  const latestMeasure = useRef(measure);
+  const measuredRem = useRef(declaredRem);
 
-  // Every render may have changed the content: measure before paint.
-  useLayoutEffect(() => {
-    measure();
-  });
-
-  // Later size changes of the content (fonts loading, a hidden tab shown) re-measure too.
   const observer = useRef<ResizeObserver | null>(null);
   const observed = useRef(new Set<Element>());
-  useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = observer.current ?? new ResizeObserver(() => measure());
-    observer.current = ro;
-    const now = new Set<Element>();
-    for (const el of cells.current.values()) {
-      for (const child of Array.from(el.children)) now.add(child);
+  useLayoutEffect(() => {
+    latestMeasure.current = measure;
+    if (measuredRem.current !== declaredRem) {
+      measuredRem.current = declaredRem;
+      dirty.current = true;
     }
-    // (Test doubles of ResizeObserver may lack unobserve.)
-    if (typeof ro.unobserve === 'function') {
-      for (const child of observed.current) if (!now.has(child)) ro.unobserve(child);
+    // Rows that left take their ref callbacks with them.
+    for (const id of refs.current.keys()) if (!cells.current.has(id)) refs.current.delete(id);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = observer.current ?? new ResizeObserver(() => latestMeasure.current());
+      observer.current = ro;
+      // Watch every cell's content elements (walking children reads no layout).
+      const now = new Set<Element>();
+      for (const el of cells.current.values()) {
+        for (const child of Array.from(el.children)) now.add(child);
+      }
+      // (Test doubles of ResizeObserver may lack unobserve.)
+      for (const child of observed.current) {
+        if (now.has(child)) continue;
+        dirty.current = true;
+        if (typeof ro.unobserve === 'function') ro.unobserve(child);
+      }
+      for (const child of now) {
+        if (observed.current.has(child)) continue;
+        dirty.current = true;
+        ro.observe(child);
+      }
+      observed.current = now;
     }
-    for (const child of now) if (!observed.current.has(child)) ro.observe(child);
-    observed.current = now;
+    // Before paint, so a new row never shows the old width for a frame.
+    if (dirty.current || !ro) measure();
   });
   useEffect(
     () => () => {
