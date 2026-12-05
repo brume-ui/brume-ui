@@ -472,6 +472,35 @@ test.describe('toolbar tools', () => {
     await expect(dialog.getByText('請填寫標籤名稱。', { exact: true }).first()).toBeVisible();
   });
 
+  for (const control of ['取消', '關閉'] as const) {
+    test(`cancel after a clean open: ${control} closes the form dialog at the first click, no error ever shown`, async ({
+      page,
+    }) => {
+      await openTools(page);
+      const trigger = page.locator('main').getByRole('button', { name: '新增標籤', exact: true });
+      await trigger.click();
+      const dialog = dialogNamed(page, '新增標籤');
+      const label = dialog.getByRole('textbox', { name: '標籤名稱' });
+      await expect(label).toBeFocused();
+      await animationsIdle(page);
+      // Remember any moment an error or the error summary shows in the dialog.
+      await page.evaluate(() => {
+        const box = document.querySelector('[role="dialog"]') as Element;
+        const flag = window as { __errorSeen?: boolean };
+        flag.__errorSeen = false;
+        new MutationObserver(() => {
+          if (/個欄位需要修正|請填寫標籤名稱/.test(box.textContent ?? '')) flag.__errorSeen = true;
+        }).observe(box, { subtree: true, childList: true, characterData: true, attributes: true });
+      });
+      await dialog.getByRole('button', { name: control, exact: true }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect(await page.evaluate(() => (window as { __errorSeen?: boolean }).__errorSeen)).toBe(
+        false,
+      );
+      await expect(trigger).toBeFocused();
+    });
+  }
+
   test('the table dialog pages with ?page=N', async ({ page }) => {
     await openTools(page);
     const trigger = page.locator('main').getByRole('button', { name: '發票清單', exact: true });

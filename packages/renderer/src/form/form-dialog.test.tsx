@@ -1,9 +1,9 @@
 import { ConfirmHost, type HttpResponse } from '@brume-ui/brume-react';
 import type { FormPage } from '@brume-ui/brume-schema';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderWithBrume } from '../test-utils';
 import { FormDialog } from './form-dialog';
 
@@ -401,4 +401,97 @@ it('opening a create form (loading stand-in, then the form) shows no error until
   expect(document.activeElement).toBe(screen.getByLabelText('Code'));
   await waitFor(() => expect(name.getAttribute('aria-invalid')).toBe('true'));
   expect(screen.getAllByText('Fill in a name.').length).toBeGreaterThan(0);
+});
+
+describe('leaving a field for 取消 or close (cancel after a clean open)', () => {
+  const required: FormPage = {
+    ...page,
+    title: 'New item',
+    mode: 'create',
+    values: { name: '', code: '' },
+    form: {
+      layout: 'stacked',
+      nodes: [
+        {
+          type: 'field',
+          field: {
+            type: 'text',
+            name: 'name',
+            label: 'Name',
+            required: true,
+            rules: [{ rule: 'required', message: 'Fill in a name.' }],
+          },
+        },
+        { type: 'field', field: { type: 'text', name: 'code', label: 'Code' } },
+      ],
+    },
+  };
+  async function openClean() {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    renderWithBrume(
+      <>
+        <ConfirmHost />
+        <LoadingThenForm
+          create={required}
+          onFinish={(f) => {
+            finish = f;
+          }}
+        />
+      </>,
+    );
+    await user.click(screen.getByRole('button', { name: 'New' }));
+    await screen.findByRole('dialog', { name: '載入中' });
+    await act(async () => finish());
+    const name = await screen.findByLabelText(/^Name/);
+    await waitFor(() => expect(document.activeElement).toBe(name));
+    const dialog = screen.getByRole('dialog', { name: 'New item' });
+    // Records whether the error ever showed, however briefly.
+    const seen = { error: false };
+    const watch = new MutationObserver(() => {
+      if (dialog.textContent?.includes('Fill in a name.')) seen.error = true;
+    });
+    watch.observe(dialog, { subtree: true, childList: true, characterData: true });
+    return { user, name, dialog, seen, stop: () => watch.disconnect() };
+  }
+
+  it.each([
+    ['取消', '取消'],
+    ['the close button', '關閉'],
+  ])('a click on %s closes the dialog without ever showing an error', async (_, label) => {
+    const { user, dialog, seen, stop, name } = await openClean();
+    await user.click(within(dialog).getByRole('button', { name: label }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New item' })).toBeNull());
+    stop();
+    expect(seen.error).toBe(false);
+    expect(name.getAttribute('aria-invalid')).not.toBe('true');
+  });
+
+  it('focus moving to 取消 (keyboard) does not validate the field it left; Enter then closes', async () => {
+    const { user, dialog, seen, stop, name } = await openClean();
+    const cancel = within(dialog).getByRole('button', { name: '取消' });
+    act(() => cancel.focus());
+    expect(document.activeElement).toBe(cancel);
+    expect(name.getAttribute('aria-invalid')).not.toBe('true');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New item' })).toBeNull());
+    stop();
+    expect(seen.error).toBe(false);
+  });
+
+  it('a real blur to another field, or to the save button, still validates', async () => {
+    const { user, dialog, stop, name } = await openClean();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByLabelText('Code'));
+    await waitFor(() => expect(name.getAttribute('aria-invalid')).toBe('true'));
+    stop();
+    void dialog;
+  });
+
+  it('focus moving from the field to 儲存 validates it', async () => {
+    const { dialog, stop, name } = await openClean();
+    act(() => within(dialog).getByRole('button', { name: 'Save' }).focus());
+    await waitFor(() => expect(name.getAttribute('aria-invalid')).toBe('true'));
+    stop();
+  });
 });

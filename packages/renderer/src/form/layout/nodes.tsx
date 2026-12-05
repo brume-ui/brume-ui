@@ -9,7 +9,14 @@ import {
   Link,
 } from '@brume-ui/brume-react';
 import type { FieldDef, FormNode, RowContext } from '@brume-ui/brume-schema';
-import { type CSSProperties, type ReactNode, useContext, useState } from 'react';
+import {
+  type CSSProperties,
+  type FocusEvent,
+  type ReactNode,
+  useContext,
+  useRef,
+  useState,
+} from 'react';
 import { MissingComponent } from '../../missing-component';
 import { DisplayNode } from '../../page/display-nodes';
 import { isButtonHref } from '../../page/safe-href';
@@ -113,9 +120,21 @@ function Fieldset(props: {
     </FormCollapsible>
   );
 }
+/**
+ * True when focus leaves for a control that dismisses the form (a dialog's close or 取消, marked
+ * `data-dialog-dismiss`): the field just left is not validated on that blur.
+ */
+function leavingToDismiss(event: FocusEvent): boolean {
+  const to = event.relatedTarget;
+  return to instanceof Element && to.closest('[data-dialog-dismiss]') !== null;
+}
+
 export function Nodes(props: NodesProps) {
   const { nodes, api, idPrefix, layout, prefix = '', uploadUrl, row, cell } = props;
   const registry = useRegistry();
+  // Set by the field cell for the duration of one blur (capture, then the field's own handler,
+  // then the cell's bubbling handler clears it): whether that blur goes to a dismiss control.
+  const dismissing = useRef(false);
   const Grid = row ? 'div' : layout === 'horizontal' ? Horizontal : Stacked;
   const children = (items: FormNode[], childPrefix = prefix) => (
     <Nodes {...props} nodes={items} prefix={childPrefix} row={false} cell={false} />
@@ -177,6 +196,10 @@ export function Nodes(props: NodesProps) {
                     api.setValue(current, value);
                 }}
                 onBlur={() => {
+                  // Leaving for 取消 or close is not "done with this field": validating here would
+                  // show an error the user is walking away from (and move the control under the
+                  // pointer). Saving still validates every field.
+                  if (dismissing.current) return;
                   const current = livePath();
                   if (current !== undefined) api.touch(current);
                 }}
@@ -198,9 +221,16 @@ export function Nodes(props: NodesProps) {
             // A captcha answer is never shown back, so a read-only form has no cell for it.
             if (def.type === 'captcha' && (activity?.readOnly || def.readOnly)) return null;
             return (
+              // biome-ignore lint/a11y/noStaticElementInteractions: focus handlers only observe where a field's blur goes; the controls inside keep their own semantics.
               <div
                 key={ownership}
                 data-field-path={path}
+                onBlurCapture={(event) => {
+                  dismissing.current = leavingToDismiss(event);
+                }}
+                onBlur={() => {
+                  dismissing.current = false;
+                }}
                 className={row ? 'br:min-w-0' : cellClass(def, layout)}
                 style={
                   row && !cell

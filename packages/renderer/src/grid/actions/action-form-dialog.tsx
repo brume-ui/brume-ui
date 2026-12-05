@@ -111,7 +111,12 @@ export function ActionFormDialog({
       }}
       footer={
         <>
-          <Button variant="secondary" disabled={api.submitting} onClick={() => onDone(false)}>
+          <Button
+            data-dialog-dismiss=""
+            variant="secondary"
+            disabled={api.submitting}
+            onClick={() => onDone(false)}
+          >
             {t('form.cancel')}
           </Button>
           <Button loading={api.submitting} onClick={() => void save()}>

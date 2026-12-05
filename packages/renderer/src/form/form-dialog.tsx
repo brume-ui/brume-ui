@@ -188,7 +188,12 @@ function LoadedFormDialog({
             </div>
           </div>
           <div className="br:flex br:shrink-0 br:items-center br:gap-3">
-            <Button variant="secondary" disabled={submitting} onClick={() => void close()}>
+            <Button
+              data-dialog-dismiss=""
+              variant="secondary"
+              disabled={submitting}
+              onClick={() => void close()}
+            >
               {t('form.cancel')}
             </Button>
             <Button data-dialog-primary loading={submitting} onClick={() => void save()}>

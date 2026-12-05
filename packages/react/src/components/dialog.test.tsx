@@ -302,3 +302,59 @@ describe('Dialog', () => {
     }
   });
 });
+
+describe('Dialog dismiss controls', () => {
+  it('pressing close or a footer control marked data-dialog-dismiss keeps focus where it was; the click still closes', async () => {
+    const user = userEvent.setup();
+    for (const name of ['關閉', '放棄']) {
+      const onOpenChange = vi.fn();
+      const { unmount } = render(
+        <BrumeProvider adapter={createMemoryAdapter()}>
+          <Dialog
+            open
+            onOpenChange={onOpenChange}
+            title="編輯"
+            footer={
+              <button type="button" data-dialog-dismiss="" onClick={() => onOpenChange(false)}>
+                放棄
+              </button>
+            }
+          >
+            <input aria-label="名稱" />
+          </Dialog>
+        </BrumeProvider>,
+      );
+      const field = screen.getByLabelText('名稱');
+      await waitFor(() => expect(document.activeElement).toBe(field));
+      const onBlur = vi.fn();
+      field.addEventListener('blur', onBlur);
+      const control =
+        name === '關閉'
+          ? screen.getByRole('button', { name: '關閉' })
+          : screen.getByRole('button', { name: '放棄' });
+      // The press itself does not move focus (no blur, so no blur validation and no layout shift).
+      expect(fireEvent.mouseDown(control)).toBe(false);
+      await user.click(control);
+      expect(onBlur).not.toHaveBeenCalled();
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+      unmount();
+    }
+  });
+
+  it('other footer controls take focus on press as usual', async () => {
+    render(
+      <BrumeProvider adapter={createMemoryAdapter()}>
+        <Dialog
+          open
+          onOpenChange={() => {}}
+          title="編輯"
+          footer={<button type="button">儲存</button>}
+        >
+          <input aria-label="名稱" />
+        </Dialog>
+      </BrumeProvider>,
+    );
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('名稱')));
+    expect(fireEvent.mouseDown(screen.getByRole('button', { name: '儲存' }))).toBe(true);
+  });
+});

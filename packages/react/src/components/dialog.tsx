@@ -19,7 +19,12 @@ export interface DialogProps {
   dirty?: boolean;
   footer?: ReactNode;
   headerActions?: ReactNode;
-  /** Preserve an external opener when a loading or record change replaces this Dialog instance. */
+  /**
+   * Preserve an external opener when a loading or record change replaces this Dialog instance.
+   * (A footer control that dismisses the dialog, such as 取消, carries `data-dialog-dismiss`, as the
+   * close button does: pressing it does not take focus first, and forms do not blur-validate the
+   * field focus leaves for it.)
+   */
   restoreFocusRef?: RefObject<HTMLElement | null>;
   busy?: boolean;
   onKeyDown?(event: KeyboardEvent<HTMLDivElement>): void;
@@ -94,6 +99,18 @@ export function Dialog({
         <RadixDialog.Content
           ref={contentRef}
           onKeyDown={handleKeyDown}
+          onMouseDown={(event) => {
+            // Pressing a control that dismisses the dialog (close, a footer 取消 marked
+            // `data-dialog-dismiss`) must not first take focus from the field being edited: that
+            // blur would validate it, the error would push the controls down, and the release
+            // would miss the control that was pressed. The click still runs.
+            if (
+              event.button === 0 &&
+              event.target instanceof Element &&
+              event.target.closest('[data-dialog-dismiss]:not(:disabled)')
+            )
+              event.preventDefault();
+          }}
           onEscapeKeyDown={(event) => {
             // Radix listens in document capture, before inline controls can handle Escape.
             // Let the inline region's bubbling handler (or its child popup) own this key.
@@ -158,7 +175,12 @@ export function Dialog({
                 />
               ) : null}
               <RadixDialog.Close asChild>
-                <IconButton icon={X} label={t('common.close')} disabled={busy} />
+                <IconButton
+                  icon={X}
+                  label={t('common.close')}
+                  disabled={busy}
+                  data-dialog-dismiss=""
+                />
               </RadixDialog.Close>
             </div>
           </div>
