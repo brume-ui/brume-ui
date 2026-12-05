@@ -14,6 +14,7 @@ import {
   type FocusEvent,
   type ReactNode,
   useContext,
+  useEffect,
   useRef,
   useState,
 } from 'react';
@@ -25,6 +26,7 @@ import { useRegistry } from '../../registry-context';
 import { isPathWithin, scopeErrors } from '../errors';
 import { FieldIdPrefixContext, FieldsetRevealContext } from '../field-navigation';
 import { fieldOwnershipKey } from '../field-ownership';
+import { afterPointerPress, watchPointerPresses } from '../pointer-press';
 import { resolveField } from '../registry';
 import { groupVisible } from '../use-field-conditions';
 import type { FormApi } from '../use-form-state';
@@ -135,6 +137,7 @@ export function Nodes(props: NodesProps) {
   // Set by the field cell for the duration of one blur (capture, then the field's own handler,
   // then the cell's bubbling handler clears it): whether that blur goes to a dismiss control.
   const dismissing = useRef(false);
+  useEffect(() => watchPointerPresses(), []);
   const Grid = row ? 'div' : layout === 'horizontal' ? Horizontal : Stacked;
   const children = (items: FormNode[], childPrefix = prefix) => (
     <Nodes {...props} nodes={items} prefix={childPrefix} row={false} cell={false} />
@@ -200,8 +203,13 @@ export function Nodes(props: NodesProps) {
                   // show an error the user is walking away from (and move the control under the
                   // pointer). Saving still validates every field.
                   if (dismissing.current) return;
-                  const current = livePath();
-                  if (current !== undefined) api.touch(current);
+                  // A blur caused by pressing a button (儲存, 取消, …) validates only after that
+                  // press's click: the error would otherwise move the button from under the pointer
+                  // and the click would be lost. 儲存's own validation then covers every field.
+                  afterPointerPress(() => {
+                    const current = livePath();
+                    if (current !== undefined) api.touch(current);
+                  });
                 }}
                 errors={errors}
                 invalid={Object.values(errors).some((v) => v.length > 0)}

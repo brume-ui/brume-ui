@@ -432,6 +432,7 @@ test.describe('toolbar tools', () => {
     await trigger.click();
     const dialog = dialogNamed(page, '新增標籤');
     const label = dialog.getByRole('textbox', { name: '標籤名稱' });
+    await dialog.getByRole('textbox', { name: '標籤代碼' }).fill('SP');
     await label.fill('error');
     await dialog.getByRole('button', { name: '儲存標籤' }).click();
     await expect(dialog.getByText('這個標籤已經存在。', { exact: true })).toBeVisible();
@@ -470,6 +471,26 @@ test.describe('toolbar tools', () => {
     await expect(label).not.toBeFocused();
     await expect(label).toHaveAttribute('aria-invalid', 'true');
     await expect(dialog.getByText('請填寫標籤名稱。', { exact: true }).first()).toBeVisible();
+  });
+
+  test('save after a clean open: one click on 儲存標籤 validates both required fields, focuses the first, sends nothing', async ({
+    page,
+  }) => {
+    await openTools(page);
+    await page.locator('main').getByRole('button', { name: '新增標籤', exact: true }).click();
+    const dialog = dialogNamed(page, '新增標籤');
+    const label = dialog.getByRole('textbox', { name: '標籤名稱' });
+    const code = dialog.getByRole('textbox', { name: '標籤代碼' });
+    await expect(label).toBeFocused();
+    await animationsIdle(page);
+    const before = (await calls(page, 'request')).length;
+    await dialog.getByRole('button', { name: '儲存標籤', exact: true }).click();
+    await expect(dialog.getByText('有 2 個欄位需要修正', { exact: false })).toBeVisible();
+    await expect(label).toHaveAttribute('aria-invalid', 'true');
+    await expect(code).toHaveAttribute('aria-invalid', 'true');
+    await expect(label).toBeFocused();
+    const sent = (await calls(page, 'request')).slice(before);
+    expect(sent.filter((line) => line.startsWith('request POST'))).toEqual([]);
   });
 
   for (const control of ['取消', '關閉'] as const) {
@@ -531,6 +552,9 @@ test.describe('row tools', () => {
       const names = (await menu.getByRole('menuitem').allTextContents()).map((t) => t.trim());
       await page.keyboard.press('Escape');
       await expect(menu).toBeHidden();
+      // Radix hands focus back to this row's ⋯ a tick after the menu unmounts. Wait for it, or
+      // the next row's focus() can be taken back and Enter reopens this row's menu.
+      await expect(moreButton(page, no)).toBeFocused();
       return names;
     };
     // Paid: every tool, actions in between, as rowOrder says.

@@ -423,3 +423,50 @@ describe('embedded forms', () => {
     });
   });
 });
+
+describe('embedded form: a click on its save button of an untouched form', () => {
+  it('lands (nothing moves between press and click), validates both required fields, sends nothing', async () => {
+    const user = userEvent.setup();
+    const required = (name: string, label: string): FieldDef => ({
+      type: 'text',
+      name,
+      label,
+      required: true,
+      rules: [{ rule: 'required', message: `Fill in ${label}.` }],
+    });
+    const { adapter } = renderWithBrume(
+      <CustomPageView
+        page={pageOf([
+          node(form('a', [required('customer', 'Customer'), required('amount', 'Amount')])),
+        ])}
+      />,
+      { respond: () => ok() },
+    );
+    const group = screen.getByRole('group', { name: 'Form a' });
+    const customer = within(group).getByLabelText(/^Customer/);
+    await user.click(customer);
+    const save = within(group).getByRole('button', { name: 'Save a' });
+    let atPress = '';
+    let atClick = '';
+    save.addEventListener('pointerdown', () => {
+      atPress = group.innerHTML;
+    });
+    save.addEventListener(
+      'click',
+      () => {
+        atClick = group.innerHTML;
+      },
+      { capture: true },
+    );
+    await user.click(save);
+    expect(atClick).toBe(atPress);
+    await waitFor(() => expect(customer.getAttribute('aria-invalid')).toBe('true'));
+    expect(
+      within(group)
+        .getByLabelText(/^Amount/)
+        .getAttribute('aria-invalid'),
+    ).toBe('true');
+    await waitFor(() => expect(document.activeElement).toBe(customer));
+    expect(requests(adapter.calls)).toEqual([]);
+  });
+});

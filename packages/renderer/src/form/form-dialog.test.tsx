@@ -495,3 +495,108 @@ describe('leaving a field for 取消 or close (cancel after a clean open)', () =
     stop();
   });
 });
+
+describe('a click on 儲存 of an untouched form (save after a clean open)', () => {
+  const twoRequired: FormPage = {
+    ...page,
+    title: 'New order',
+    mode: 'create',
+    values: { customer: '', amount: '' },
+    form: {
+      layout: 'stacked',
+      nodes: [
+        {
+          type: 'field',
+          field: {
+            type: 'text',
+            name: 'customer',
+            label: 'Customer',
+            required: true,
+            rules: [{ rule: 'required', message: 'Fill in the customer.' }],
+          },
+        },
+        {
+          type: 'field',
+          field: {
+            type: 'text',
+            name: 'amount',
+            label: 'Amount',
+            required: true,
+            rules: [{ rule: 'required', message: 'Fill in the amount.' }],
+          },
+        },
+      ],
+    },
+  };
+
+  it('nothing moves between the press and the click; the click validates both fields and focuses the first', async () => {
+    const user = userEvent.setup();
+    const respond = vi.fn();
+    let finish!: () => void;
+    renderWithBrume(
+      <>
+        <ConfirmHost />
+        <LoadingThenForm
+          create={twoRequired}
+          onFinish={(f) => {
+            finish = f;
+          }}
+        />
+      </>,
+      { respond },
+    );
+    await user.click(screen.getByRole('button', { name: 'New' }));
+    await screen.findByRole('dialog', { name: '載入中' });
+    await act(async () => finish());
+    const customer = await screen.findByLabelText(/^Customer/);
+    await waitFor(() => expect(document.activeElement).toBe(customer));
+    const dialog = screen.getByRole('dialog', { name: 'New order' });
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    // In a browser any error drawn during the press moves 儲存 from under the pointer and the click
+    // is lost. So: at the click, the form must still look exactly as it did at the press.
+    let atPress = '';
+    let atClick = '';
+    save.addEventListener('pointerdown', () => {
+      atPress = dialog.innerHTML;
+    });
+    save.addEventListener(
+      'click',
+      () => {
+        atClick = dialog.innerHTML;
+      },
+      { capture: true },
+    );
+    await user.click(save);
+    expect(atClick).toBe(atPress);
+    // The click itself validated every field: both errors, focus on the first invalid one.
+    await waitFor(() => expect(customer.getAttribute('aria-invalid')).toBe('true'));
+    expect(screen.getByLabelText(/^Amount/).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getAllByText('Fill in the customer.').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Fill in the amount.').length).toBeGreaterThan(0);
+    await waitFor(() => expect(document.activeElement).toBe(customer));
+    expect(respond).not.toHaveBeenCalled();
+  });
+
+  it('a mouse press on another field still validates the field left, once the press is over', async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    renderWithBrume(
+      <>
+        <ConfirmHost />
+        <LoadingThenForm
+          create={twoRequired}
+          onFinish={(f) => {
+            finish = f;
+          }}
+        />
+      </>,
+    );
+    await user.click(screen.getByRole('button', { name: 'New' }));
+    await act(async () => finish());
+    const customer = await screen.findByLabelText(/^Customer/);
+    await waitFor(() => expect(document.activeElement).toBe(customer));
+    await user.click(screen.getByLabelText(/^Amount/));
+    await waitFor(() => expect(customer.getAttribute('aria-invalid')).toBe('true'));
+    expect(screen.getByLabelText(/^Amount/).getAttribute('aria-invalid')).not.toBe('true');
+  });
+});

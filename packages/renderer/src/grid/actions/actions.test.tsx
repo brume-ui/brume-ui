@@ -750,6 +750,35 @@ describe('an action with both confirm and form (Defect A)', () => {
     await waitFor(() => expect(document.activeElement).toBe(button));
   });
 
+  it('the form: a first click on 送出 of the untouched form lands and validates; nothing is sent', async () => {
+    const { user, adapter } = setup({ ...orders, actions: { ...orders.actions, row: [explain] } });
+    await user.click(within(row('ORD-1')).getByRole('button', { name: '補充說明' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '繼續' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: '說明' });
+    const field = within(dialog).getByLabelText(/^原因/);
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    const send = within(dialog).getByRole('button', { name: '送出' });
+    let atPress = '';
+    let atClick = '';
+    send.addEventListener('pointerdown', () => {
+      atPress = dialog.innerHTML;
+    });
+    send.addEventListener(
+      'click',
+      () => {
+        atClick = dialog.innerHTML;
+      },
+      { capture: true },
+    );
+    await user.click(send);
+    expect(atClick).toBe(atPress);
+    await waitFor(() => expect(field.getAttribute('aria-invalid')).toBe('true'));
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(requests(adapter)).toEqual([]);
+  });
+
   it('batch: the confirm counts the selection, then the form posts the ids with the input', async () => {
     const { user, adapter } = setup({
       ...orders,

@@ -1,6 +1,7 @@
 import { ConfirmHost, type HttpResponse } from '@brume-ui/brume-react';
 import type { FormPage } from '@brume-ui/brume-schema';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { BrumePageView } from '../render-page';
 import { renderWithBrume } from '../test-utils';
@@ -348,4 +349,54 @@ it('a completed old record request cannot unlock a newer record save', async () 
   expect(adapter.calls.filter((call) => call.fn === 'visit')).toHaveLength(0);
   await act(async () => pending[1]?.({ status: 200, data: { id: 2, urls: { edit: '/second' } } }));
   expect(adapter.currentUrl()).toBe('/second');
+});
+
+it('full-page form: a first click on the save bar of an untouched form lands and validates both required fields', async () => {
+  const user = userEvent.setup();
+  const respond = vi.fn();
+  const required = (name: string, label: string) => ({
+    type: 'field' as const,
+    field: {
+      type: 'text' as const,
+      name,
+      label,
+      required: true,
+      rules: [{ rule: 'required' as const, message: `Fill in ${label}.` }],
+    },
+  });
+  renderWithBrume(
+    <FormPageView
+      page={{
+        ...page,
+        mode: 'create',
+        values: { customer: '', amount: '' },
+        form: {
+          layout: 'stacked',
+          nodes: [required('customer', 'Customer'), required('amount', 'Amount')],
+        },
+      }}
+    />,
+    { respond },
+  );
+  const customer = screen.getByLabelText(/^Customer/);
+  await user.click(customer);
+  const save = screen.getByRole('button', { name: 'Save' });
+  let atPress = '';
+  let atClick = '';
+  save.addEventListener('pointerdown', () => {
+    atPress = document.body.innerHTML;
+  });
+  save.addEventListener(
+    'click',
+    () => {
+      atClick = document.body.innerHTML;
+    },
+    { capture: true },
+  );
+  await user.click(save);
+  expect(atClick).toBe(atPress);
+  await waitFor(() => expect(customer.getAttribute('aria-invalid')).toBe('true'));
+  expect(screen.getByLabelText(/^Amount/).getAttribute('aria-invalid')).toBe('true');
+  await waitFor(() => expect(document.activeElement).toBe(customer));
+  expect(respond).not.toHaveBeenCalled();
 });
