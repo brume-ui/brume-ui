@@ -317,3 +317,88 @@ it('omits unavailable navigation on edit instead of rendering disabled controls'
   expect(screen.queryByRole('button', { name: '上一筆' })).toBeNull();
   expect(screen.getByRole('button', { name: '下一筆' })).toBeTruthy();
 });
+
+/** A FormDialog whose page arrives after opening (the loading stand-in first), as a Grid's is. */
+function LoadingThenForm({
+  create,
+  onFinish,
+}: {
+  create: FormPage;
+  onFinish(finish: () => void): void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState<FormPage | null>(null);
+  onFinish(() => setLoaded(create));
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        New
+      </button>
+      <FormDialog
+        open={open}
+        page={loaded}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setLoaded(null);
+        }}
+        onSaved={() => {}}
+      />
+    </>
+  );
+}
+
+it('opening a create form (loading stand-in, then the form) shows no error until a real blur', async () => {
+  // Defect C: the stand-in's close auto-focus ran after the loaded dialog focused its first field,
+  // took focus to the opener and back, and the blur marked the required field as touched.
+  const user = userEvent.setup();
+  const create: FormPage = {
+    ...page,
+    title: 'New item',
+    mode: 'create',
+    values: { name: '', code: '' },
+    form: {
+      layout: 'stacked',
+      nodes: [
+        {
+          type: 'field',
+          field: {
+            type: 'text',
+            name: 'name',
+            label: 'Name',
+            required: true,
+            rules: [{ rule: 'required', message: 'Fill in a name.' }],
+          },
+        },
+        { type: 'field', field: { type: 'text', name: 'code', label: 'Code' } },
+      ],
+    },
+  };
+  let finish!: () => void;
+  renderWithBrume(
+    <>
+      <ConfirmHost />
+      <LoadingThenForm
+        create={create}
+        onFinish={(f) => {
+          finish = f;
+        }}
+      />
+    </>,
+  );
+  await user.click(screen.getByRole('button', { name: 'New' }));
+  await screen.findByRole('dialog', { name: '載入中' });
+  await act(async () => finish());
+  const name = await screen.findByLabelText(/^Name/);
+  await waitFor(() => expect(document.activeElement).toBe(name));
+  // Past the stand-in's deferred close auto-focus.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(document.activeElement).toBe(name);
+  const dialog = screen.getByRole('dialog', { name: 'New item' });
+  expect(dialog.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+  expect(screen.queryByText('Fill in a name.')).toBeNull();
+  // A real blur still validates.
+  await user.tab();
+  expect(document.activeElement).toBe(screen.getByLabelText('Code'));
+  await waitFor(() => expect(name.getAttribute('aria-invalid')).toBe('true'));
+  expect(screen.getAllByText('Fill in a name.').length).toBeGreaterThan(0);
+});

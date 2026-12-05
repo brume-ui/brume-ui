@@ -342,7 +342,16 @@ export function buildTagForm(): FormPage {
       nodes: [
         {
           type: 'field',
-          field: { type: 'text', name: 'label', label: '標籤名稱', required: true, maxLength: 12 },
+          field: {
+            type: 'text',
+            name: 'label',
+            label: '標籤名稱',
+            required: true,
+            maxLength: 12,
+            // The server sends its rules too: an untouched empty name is an error only after a
+            // real blur or a save (Defect C).
+            rules: [{ rule: 'required', message: '請填寫標籤名稱。' }],
+          },
         },
       ],
     },

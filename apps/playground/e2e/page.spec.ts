@@ -426,6 +426,25 @@ test.describe('lazy dialogs', () => {
     await expect(page.getByText('已新增的標籤：1')).toBeVisible();
     expect(await calls(page, 'reload')).toHaveLength(1);
   });
+
+  test('Defect C: the opened form dialog shows no error until its empty required field is left', async ({
+    page,
+  }) => {
+    await open(page);
+    await page.getByRole('button', { name: '預設收合', exact: true }).click();
+    await page.getByRole('button', { name: '新增標籤', exact: true }).click();
+    const dialog = dialogNamed(page, '新增標籤');
+    const label = dialog.getByRole('textbox', { name: '標籤名稱' });
+    await expect(label).toBeFocused();
+    await animationsIdle(page);
+    await expect(label).toBeFocused();
+    await expect(dialog.locator('[aria-invalid="true"]')).toHaveCount(0);
+    await expect(dialog.getByText(/個欄位需要修正/)).toHaveCount(0);
+    await expect(dialog.getByText('請填寫標籤名稱。', { exact: true })).toHaveCount(0);
+    await page.keyboard.press('Tab');
+    await expect(label).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByText('請填寫標籤名稱。', { exact: true }).first()).toBeVisible();
+  });
 });
 
 test.describe('Review Focus 1: the Grid in the second tab', () => {

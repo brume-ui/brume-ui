@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createMemoryAdapter } from '../memory-adapter';
 import { BrumeProvider } from '../provider';
@@ -54,6 +54,33 @@ function Wrapped({
         <input aria-label="標題" />
       </Dialog>
       <ConfirmHost />
+    </BrumeProvider>
+  );
+}
+
+/** A loading stand-in dialog, then (`loaded`) the loaded one: two Dialog instances. */
+function Swap({ loaded, onBlur }: { loaded: boolean; onBlur(): void }) {
+  const opener = useRef<HTMLButtonElement>(null);
+  return (
+    <BrumeProvider adapter={createMemoryAdapter()}>
+      <button ref={opener} type="button">
+        新增
+      </button>
+      {loaded ? (
+        <Dialog key="form" open onOpenChange={() => {}} title="新增訂單" restoreFocusRef={opener}>
+          <input aria-label="客戶" onBlur={onBlur} />
+        </Dialog>
+      ) : (
+        <Dialog
+          key="loading"
+          open
+          onOpenChange={() => {}}
+          title="新增訂單"
+          restoreFocusRef={opener}
+        >
+          <p>載入中</p>
+        </Dialog>
+      )}
     </BrumeProvider>
   );
 }
@@ -175,5 +202,34 @@ describe('Dialog', () => {
     await waitFor(() => expect(document.activeElement).toBe(dialog));
     await user.keyboard('{Escape}');
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('a stand-in replaced by the loaded dialog never pulls focus out of it (no blur on the first field)', async () => {
+    // A loading dialog is swapped for the loaded one (a new instance). The stand-in's close
+    // auto-focus runs a tick later, after the new dialog has focused its first field: it must not
+    // hand focus back to the opener, or the field blurs (and blur validation fires) untouched.
+    const onBlur = vi.fn();
+    const { rerender } = render(<Swap loaded={false} onBlur={onBlur} />);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog')));
+    const moves: string[] = [];
+    const log = (e: FocusEvent) =>
+      moves.push(
+        `${e.type} ${(e.target as HTMLElement).getAttribute('aria-label') ?? (e.target as HTMLElement).tagName}`,
+      );
+    document.addEventListener('focusin', log, true);
+    document.addEventListener('focusout', log, true);
+    try {
+      rerender(<Swap loaded onBlur={onBlur} />);
+      const field = screen.getByLabelText('客戶');
+      await waitFor(() => expect(document.activeElement).toBe(field));
+      // Let the stand-in's deferred close auto-focus run.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(document.activeElement).toBe(field);
+      expect(onBlur).not.toHaveBeenCalled();
+      expect(moves.filter((m) => m.startsWith('focusin'))).toEqual(['focusin 客戶']);
+    } finally {
+      document.removeEventListener('focusin', log, true);
+      document.removeEventListener('focusout', log, true);
+    }
   });
 });

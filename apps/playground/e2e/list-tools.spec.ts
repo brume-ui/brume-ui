@@ -155,6 +155,23 @@ async function chooseFromMenu(page: Page, menu: Locator, name: string): Promise<
   await page.keyboard.press('Enter');
 }
 
+/** Starts recording every focusin/focusout (with the target's id) in the page. */
+async function recordFocusMoves(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const moves: string[] = [];
+    (window as { __focusMoves?: string[] }).__focusMoves = moves;
+    for (const type of ['focusin', 'focusout'] as const)
+      document.addEventListener(
+        type,
+        (e) => moves.push(`${type} #${(e.target as Element).id}`),
+        true,
+      );
+  });
+}
+
+const focusMoves = (page: Page): Promise<string[]> =>
+  page.evaluate(() => [...((window as { __focusMoves?: string[] }).__focusMoves ?? [])]);
+
 /** True when every element in `locators` follows the previous one in document order. */
 async function inDocumentOrder(locators: Locator[]): Promise<boolean> {
   const handles = await Promise.all(locators.map((l) => l.elementHandle()));
@@ -381,6 +398,34 @@ test.describe('toolbar tools', () => {
     await expect(addressOf(page)).toHaveText(GRID_TAB);
     await page.locator('main').getByRole('button', { name: '本月摘要', exact: true }).click();
     await expect(dialogNamed(page, '本月摘要').getByText('已新增的標籤：春季')).toBeVisible();
+  });
+
+  test('Defect C: opening the form dialog focuses the empty required field once and shows no error until it is left', async ({
+    page,
+  }) => {
+    await openTools(page);
+    await recordFocusMoves(page);
+    const trigger = page.locator('main').getByRole('button', { name: '新增標籤', exact: true });
+    await trigger.click();
+    const dialog = dialogNamed(page, '新增標籤');
+    const label = dialog.getByRole('textbox', { name: '標籤名稱' });
+    await expect(label).toBeFocused();
+    await animationsIdle(page);
+    await expect(label).toBeFocused();
+    // The field takes focus once and keeps it: no blur-and-refocus while the form replaces the
+    // loading stand-in (that blur used to mark the untouched field as left).
+    const id = await label.getAttribute('id');
+    expect((await focusMoves(page)).filter((move) => move.endsWith(` #${id}`))).toEqual([
+      `focusin #${id}`,
+    ]);
+    await expect(dialog.locator('[aria-invalid="true"]')).toHaveCount(0);
+    await expect(dialog.getByText(/個欄位需要修正/)).toHaveCount(0);
+    await expect(dialog.getByText('請填寫標籤名稱。', { exact: true })).toHaveCount(0);
+    // A real blur (Tab away from the empty required field) still validates.
+    await page.keyboard.press('Tab');
+    await expect(label).not.toBeFocused();
+    await expect(label).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByText('請填寫標籤名稱。', { exact: true }).first()).toBeVisible();
   });
 
   test('the table dialog pages with ?page=N', async ({ page }) => {

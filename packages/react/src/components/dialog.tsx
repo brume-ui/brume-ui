@@ -105,9 +105,20 @@ export function Dialog({
           aria-modal="true"
           aria-busy={busy || undefined}
           onCloseAutoFocus={(e) => {
-            // The dialog is controlled (no Radix Trigger), so return focus ourselves.
+            // The dialog is controlled (no Radix Trigger), so return focus ourselves; Radix's own
+            // fallback (what had focus when this instance opened) is never right either.
             e.preventDefault();
-            (restoreFocusRef?.current ?? returnFocusRef.current)?.focus();
+            // Radix runs this a tick after the content unmounted. When this instance was replaced
+            // by another dialog (a loading stand-in by the loaded form, one record by the next),
+            // that dialog already holds focus: taking it back to the opener would blur its first
+            // field (firing blur validation) before its focus trap pulls focus back in. So only
+            // restore focus that was lost: on the body, or still inside the dialog that closes
+            // (the event's own container, not a ref a later instance may share).
+            const closing = e.target instanceof Node ? e.target : null;
+            const now = document.activeElement;
+            const lost =
+              !now || now === document.body || !now.isConnected || closing?.contains(now) === true;
+            if (lost) (restoreFocusRef?.current ?? returnFocusRef.current)?.focus();
           }}
           onOpenAutoFocus={(e) => {
             returnFocusRef.current =
