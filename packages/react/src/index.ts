@@ -8,6 +8,8 @@ export { BarChart, type BarChartProps } from './charts/bar-chart';
 export type { ChartDatum, ChartSeries, DateFormat, ValueFormat } from './charts/data';
 export { DonutChart, type DonutChartProps, type DonutSlice } from './charts/donut-chart';
 export { LineChart, type LineChartProps } from './charts/line-chart';
+export { MetricCard, type MetricCardProps, type MetricRangeOption } from './charts/metric-card';
+export { RadialChart, type RadialChartProps, type RadialRing } from './charts/radial-chart';
 export { Sparkline, type SparklineProps } from './charts/sparkline';
 export { StatCard, type StatCardProps, type StatDelta } from './charts/stat-card';
 export { cn } from './cn';
