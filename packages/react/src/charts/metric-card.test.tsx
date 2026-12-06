@@ -136,4 +136,21 @@ describe('MetricCard', () => {
     expect(document.body.querySelector('script')).toBeNull();
     expect(container.textContent).toContain(evil);
   });
+
+  it('caps a long range label so the title keeps its room', () => {
+    renderCard(
+      <MetricCard
+        title="營收"
+        ranges={[{ value: 'a', label: '<script>window.__pwned = 4</script>7 天' }]}
+        range="a"
+        onRangeChange={() => {}}
+      >
+        x
+      </MetricCard>,
+    );
+    const cls = screen.getByRole('combobox', { name: '統計區間' }).className;
+    expect(cls).toContain('max-w-36');
+    expect(cls).toContain('[&>span:first-child]:truncate');
+    expect(cls).toContain('[&>span:first-child]:min-w-0');
+  });
 });

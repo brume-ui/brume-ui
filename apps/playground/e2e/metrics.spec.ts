@@ -113,6 +113,14 @@ test.describe('cards', () => {
     await open(page);
     const unsafe = page.locator('[data-metric-card]').filter({ hasText: 'window.__pwned = 1' });
     await expect(unsafe).toBeVisible();
+    // A long range label must not squeeze the title to a sliver beside it.
+    const titleBox = await unsafe.getByRole('heading', { level: 2 }).boundingBox();
+    expect(titleBox?.width ?? 0).toBeGreaterThanOrEqual(100);
+    const cardBox = await unsafe.boundingBox();
+    const triggerBox = await selector(unsafe).boundingBox();
+    expect(triggerBox?.width ?? 0).toBeLessThanOrEqual(
+      Math.min(144, (cardBox?.width ?? 0) / 2) + 1,
+    );
     await expect(unsafe).toContainText('<script>window.__pwned = 1</script>營收');
     await expect(unsafe).toContainText('<b>提示</b>');
     await selector(unsafe).click();

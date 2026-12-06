@@ -29,6 +29,13 @@ export interface MetricCardProps {
   className?: string;
 }
 
+/**
+ * The selector never takes more than 9rem of the title bar (its visible label truncates), so
+ * the title keeps the rest instead of wrapping a character per line.
+ */
+const RANGE_TRIGGER =
+  'br:w-auto br:min-w-32 br:max-w-36 br:[&>span:first-child]:min-w-0 br:[&>span:first-child]:truncate';
+
 /** Card frame for a metric: title bar with the range selector at the right, body or error state. */
 export function MetricCard({
   title,
@@ -51,7 +58,7 @@ export function MetricCard({
         options={ranges}
         value={range}
         onValueChange={(v) => onRangeChange?.(v)}
-        className="br:w-auto br:min-w-32"
+        className={RANGE_TRIGGER}
       />
     ) : undefined;
 
