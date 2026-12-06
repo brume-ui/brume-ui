@@ -5,8 +5,14 @@ import {
   type HttpRequest,
   type HttpResponse,
 } from '@brume-ui/brume-react';
-import type { PageEnvelope } from '@brume-ui/brume-schema';
+import {
+  METRIC_HEADER,
+  type MetricNode,
+  type PageEnvelope,
+  SCHEMA_VERSION,
+} from '@brume-ui/brume-schema';
 import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRegistry } from './registry';
 import { RegistryProvider } from './registry-context';
@@ -115,6 +121,46 @@ describe('BrumeRemotePage', () => {
     expect(await screen.findByRole('heading', { name: 'Fast' })).toBeTruthy();
     await act(async () => releaseSlow({ status: 200, data: dashboard('Slow') }));
     expect(screen.queryByRole('heading', { name: 'Slow' })).toBeNull();
+  });
+
+  it('a metric card switches through the mapped page url and replaces the browser address', async () => {
+    window.history.replaceState(null, '', '/admin/report?q=a#tabs=x');
+    const card = (range: string, value: number): MetricNode => ({
+      type: 'metric',
+      kind: 'stat',
+      key: 'revenue',
+      title: '營收',
+      ranges: [
+        { value: '7', label: '近 7 天' },
+        { value: '30', label: '近 30 天' },
+      ],
+      range,
+      props: { value },
+    });
+    const { request } = mount(
+      (req) =>
+        req.headers?.[METRIC_HEADER]
+          ? { status: 200, data: { schemaVersion: SCHEMA_VERSION, node: card('30', 480) } }
+          : {
+              status: 200,
+              data: {
+                schemaVersion: SCHEMA_VERSION,
+                page: { type: 'page', title: '報表', body: [card('7', 120)] },
+              },
+            },
+      { pageUrl: (url) => `/api${url}` },
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('combobox', { name: '統計區間' }));
+    await user.click(await screen.findByRole('option', { name: '近 30 天' }));
+    expect(await screen.findByText('480')).toBeTruthy();
+    const sent = request.mock.calls.map(([req]) => req);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.url).toBe('/api/admin/report?q=a&metric[revenue]=30');
+    expect(sent[1]?.headers).toEqual({ [METRIC_HEADER]: 'revenue' });
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe(
+      '/admin/report?q=a&metric[revenue]=30#tabs=x',
+    );
   });
 
   it('refuses an adapter without subscribe', () => {

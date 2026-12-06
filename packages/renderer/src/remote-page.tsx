@@ -6,7 +6,8 @@ import {
   useBrume,
 } from '@brume-ui/brume-react';
 import { type PageEnvelope, validateEnvelope } from '@brume-ui/brume-schema';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { PageUrlContext } from './page/page-url';
 import { BrumePageView } from './render-page';
 
 export interface BrumeRemotePageProps {
@@ -49,6 +50,8 @@ export function BrumeRemotePage({ pageUrl, loading = null, onPage }: BrumeRemote
   const [shown, setShown] = useState<Shown>({ kind: 'loading' });
   const latest = useRef({ pageUrl, onPage, t });
   latest.current = { pageUrl, onPage, t };
+  // A request for "this page" (a metric range switch) goes where the envelope came from.
+  const toPageUrl = useCallback((url: string) => latest.current.pageUrl?.(url) ?? url, []);
 
   useEffect(() => {
     let controller: AbortController | null = null;
@@ -88,5 +91,9 @@ export function BrumeRemotePage({ pageUrl, loading = null, onPage }: BrumeRemote
       </Alert>
     );
   }
-  return <BrumePageView key={shown.generation} envelope={shown.envelope} />;
+  return (
+    <PageUrlContext.Provider value={toPageUrl}>
+      <BrumePageView key={shown.generation} envelope={shown.envelope} />
+    </PageUrlContext.Provider>
+  );
 }

@@ -36,7 +36,7 @@ describe('GridView navigation', () => {
   it('cycles a sortable header through asc, desc and unsorted via the URL', async () => {
     const user = userEvent.setup();
     const { adapter, rerender } = renderWithBrume(<GridView page={orders} />, {
-      url: '/admin/orders?page=3',
+      url: '/admin/orders?page=3&metric[revenue]=30',
     });
     // The server answers each visit with a page whose query reflects the new URL.
     const serve = () => {
@@ -49,6 +49,8 @@ describe('GridView navigation', () => {
     await user.click(sortButton());
     expect(lastUrl(adapter).searchParams.get('sort')).toBe('amount');
     expect(lastUrl(adapter).searchParams.has('page')).toBe(false);
+    // A metric card's range on the same page rides along.
+    expect(lastUrl(adapter).searchParams.get('metric[revenue]')).toBe('30');
     expect(lastVisit(adapter)?.args[1]).toEqual(ENVELOPE_ONLY);
     serve();
     expect(screen.getByRole('columnheader', { name: /金額/ }).getAttribute('aria-sort')).toBe(
@@ -61,6 +63,7 @@ describe('GridView navigation', () => {
 
     await user.click(sortButton());
     expect(lastUrl(adapter).searchParams.has('sort')).toBe(false);
+    expect(lastUrl(adapter).searchParams.get('metric[revenue]')).toBe('30');
     expect(visits(adapter)).toHaveLength(3);
   });
 
@@ -73,10 +76,11 @@ describe('GridView navigation', () => {
   it('quick search submits q and drops page', async () => {
     const user = userEvent.setup();
     const { adapter } = renderWithBrume(<GridView page={orders} />, {
-      url: '/admin/orders?page=4&per_page=50',
+      url: '/admin/orders?page=4&per_page=50&metric[revenue]=30',
     });
     await user.type(screen.getByRole('searchbox', { name: '搜尋' }), 'ada{Enter}');
     expect(lastUrl(adapter).searchParams.get('q')).toBe('ada');
+    expect(lastUrl(adapter).searchParams.get('metric[revenue]')).toBe('30');
     expect(lastUrl(adapter).searchParams.has('page')).toBe(false);
     expect(lastUrl(adapter).searchParams.get('per_page')).toBe('50');
     expect(lastVisit(adapter)?.args[1]).toEqual(ENVELOPE_ONLY);
@@ -116,11 +120,11 @@ describe('GridView navigation', () => {
       <GridView
         page={{ ...orders, pagination: { page: 1, perPage: 20, total: 60, lastPage: 3 } }}
       />,
-      { url: '/admin/orders?q=ada&filter[status]=paid' },
+      { url: '/admin/orders?q=ada&filter[status]=paid&metric[revenue]=30' },
     );
     await user.click(screen.getByRole('link', { name: '第 2 頁' }));
     expect(String(lastVisit(adapter)?.args[0])).toBe(
-      '/admin/orders?page=2&q=ada&filter[status]=paid',
+      '/admin/orders?metric[revenue]=30&page=2&q=ada&filter[status]=paid',
     );
     expect(lastVisit(adapter)?.args[1]).toEqual(ENVELOPE_ONLY);
   });

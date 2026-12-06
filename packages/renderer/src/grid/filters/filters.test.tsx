@@ -319,6 +319,16 @@ describe('applied-filter chips', () => {
     expect(href).toContain('scope=vip');
   });
 
+  it('keeps a metric card range when a filter is removed', async () => {
+    const user = userEvent.setup();
+    const { adapter } = renderWithBrume(<GridView page={applied} />, {
+      url: `${url}&metric[revenue]=30#tabs=second`,
+    });
+    await user.click(screen.getByRole('button', { name: '移除篩選：狀態' }));
+    expect(lastHref(adapter)).toContain('metric[revenue]=30');
+    expect(lastHref(adapter)).not.toContain('filter[status]');
+  });
+
   it('removing the only filter, applied by a default, sends a bare filter=', async () => {
     const user = userEvent.setup();
     const defaulted: ListPage = {

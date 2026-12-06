@@ -26,6 +26,7 @@ import { DialogFormNode } from './dialog-form-node';
 import { DialogTableNode } from './dialog-table-node';
 import { DisplayNode } from './display-nodes';
 import { EmbeddedForm } from './embedded-form';
+import { MetricNodeView } from './metric-node';
 import { ModalNode } from './modal-node';
 import { NotAvailable } from './not-available';
 import { checkedHref, isButtonHref } from './safe-href';
@@ -231,6 +232,8 @@ export function PageNodeView({ node, context }: { node: PageNode; context: PageN
         : null;
     case 'divider':
       return <FormDivider label={node.label} />;
+    case 'metric':
+      return <MetricNodeView node={node} />;
     case 'component':
       return <ComponentSlot ref={node} />;
     case 'grid':
