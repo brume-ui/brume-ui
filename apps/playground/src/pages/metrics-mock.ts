@@ -10,6 +10,7 @@ import {
   buildMetric,
   DEFAULT_RANGE,
   FAIL_RANGE,
+  METRIC_BUILDERS,
   METRICS_URL,
   SLOW_MS,
   SLOW_RANGE,
@@ -39,8 +40,7 @@ export function createMetricsResponder() {
     if (range === FAIL_RANGE) return { status: 500, data: { message: '伺服器發生錯誤。' } };
     const node = range === null ? undefined : buildMetric(key, range);
     if (!node) {
-      const known = buildMetric(key, '7') ?? buildMetric(key, '30');
-      return known
+      return METRIC_BUILDERS[key]
         ? { status: 422, data: { message: '不支援這個區間。' } }
         : { status: 404, data: { message: '找不到這張卡片。' } };
     }

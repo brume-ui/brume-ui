@@ -50,9 +50,12 @@ async function noHorizontalScroll(page: Page): Promise<boolean> {
   );
 }
 
-async function expectNoViolations(page: Page, label: string): Promise<void> {
+/** Axe over the page, or only over `include` (an open Radix listbox hides the rest of the page). */
+async function expectNoViolations(page: Page, label: string, include?: string): Promise<void> {
   await animationsIdle(page);
-  const { violations } = await new AxeBuilder({ page }).analyze();
+  const builder = new AxeBuilder({ page });
+  if (include) builder.include(include);
+  const { violations } = await builder.analyze();
   expect(
     violations.map((v) => ({
       id: v.id,
@@ -85,7 +88,7 @@ test.describe('cards', () => {
     await expect(card(page, '付款方式').locator('svg').first()).toBeVisible();
     await expect(card(page, '本月目標').locator('svg').first()).toBeVisible();
     await expect(card(page, '服務水準').locator('svg').first()).toBeVisible();
-    // Only the three ranged cards (and the two hand-written ones) have a selector.
+    // Ranged cards have a selector; the static donut and radial cards have none.
     await expect(selector(card(page, '營收'))).toHaveText('近 7 天');
     await expect(selector(card(page, '訂單趨勢'))).toHaveText('近 30 天');
     await expect(selector(card(page, '付款方式'))).toHaveCount(0);
@@ -299,20 +302,22 @@ test.describe('with the embedded Grid', () => {
     expect(url).toContain('page=2');
   });
 
-  test('malformed metric parameters render the defaults', async ({ page }) => {
-    for (const bad of [
-      'metric=7',
-      'metric[revenue][]=30',
-      'metric[revenue]=999',
-      'metric[unknown]=7',
-      'metric[REVENUE]=7',
-    ]) {
+  // One test per input: each is a fresh document load, so the page really reads that query.
+  for (const bad of [
+    'metric=7',
+    'metric[revenue][]=30',
+    'metric[revenue]=999',
+    'metric[unknown]=7',
+    'metric[REVENUE]=7',
+  ]) {
+    test(`malformed ?${bad} renders the defaults`, async ({ page }) => {
       await open(page, `${METRICS}?${bad}`);
       await expect(selector(card(page, '營收'))).toHaveText('近 7 天');
       await expect(selector(card(page, '訂單趨勢'))).toHaveText('近 30 天');
       await expect(card(page, '營收')).toContainText('$128,400');
-    }
-  });
+      expect(await calls(page, 'request')).toEqual([]);
+    });
+  }
 });
 
 const SHOTS: Array<[Scheme, number]> = [
@@ -327,8 +332,11 @@ for (const scheme of SCHEMES) {
       test(`axe finds no violations (${scheme}, ${width})`, async ({ page }) => {
         await open(page, METRICS, scheme);
         await expectNoViolations(page, `cards ${scheme} ${width}`);
-        // And with the selector open and a card in a switched state.
-        await choose(page, card(page, '營收'), '近 1 年');
+        // With the selector's listbox open, then with a card in a switched state.
+        await selector(card(page, '營收')).click();
+        await expect(page.getByRole('listbox')).toBeVisible();
+        await expectNoViolations(page, `selector open ${scheme} ${width}`, '[role="listbox"]');
+        await page.getByRole('option', { name: '近 1 年', exact: true }).click();
         await expect(card(page, '營收')).toContainText('$6,676,800');
         await expectNoViolations(page, `switched ${scheme} ${width}`);
       });

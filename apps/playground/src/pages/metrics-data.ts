@@ -329,12 +329,12 @@ function buildGrid(url: string): NonNullable<CustomPage['grid']> {
 // ─── The page ─────────────────────────────────────────────────────────────
 
 /** The page the server answers for `url` (path, query and hash): each card at the range it asks. */
-export function buildMetricsPage(url: string): CustomPage {
+export function buildMetricsPage(url: string, options: { firstLoad?: boolean } = {}): CustomPage {
   const ranged = (key: string) => {
     const builder = METRIC_BUILDERS[key] as (range: string) => MetricNode;
     const node = builder(rangeFor(url, key));
     // A closure that throws on the first load leaves only its card in the error state.
-    if (key === 'broken' && node.range === '7') {
+    if (options.firstLoad && key === 'broken' && node.range === '7') {
       const { props: _props, ...rest } = node;
       return card({ ...rest, error: true });
     }

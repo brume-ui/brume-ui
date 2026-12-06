@@ -67,7 +67,13 @@ function MetricsBody({ initialUrl, onRemount }: { initialUrl: string; onRemount(
     window.history.replaceState(null, '', `#/metrics?at=${encodeURIComponent(url)}`);
   }, [url]);
   const query = url.split('#')[0] ?? url;
-  const page = useMemo(() => buildMetricsPage(query), [query]);
+  // The `broken` card's closure throws on the first load only; later builds answer it with data.
+  const served = useRef(false);
+  const page = useMemo(() => {
+    const built = buildMetricsPage(query, { firstLoad: !served.current });
+    served.current = true;
+    return built;
+  }, [query]);
   return (
     <BrumeProvider adapter={adapter} locale={locale}>
       <AppShell
