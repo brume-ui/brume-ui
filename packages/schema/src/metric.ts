@@ -105,6 +105,8 @@ export const RadialMetricPropsSchema = Type.Object({
     { minItems: 1, maxItems: 4 },
   ),
   valueFormat: Type.Optional(IntlOptions),
+  /** Height (and width) of the plot in px; RadialChart's default is 200. */
+  height: Type.Optional(Type.Number({ exclusiveMinimum: 0 })),
 });
 export type RadialMetricProps = Static<typeof RadialMetricPropsSchema>;
 

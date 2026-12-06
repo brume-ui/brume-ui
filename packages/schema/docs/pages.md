@@ -97,7 +97,7 @@ JSON Schema（`schema/v0.json`）只表達形狀。下面「跨節點規則」JS
 | `line`   | `data`、`xKey`、`xType?: time｜category`、`xFormat?`、`series: { key, label, color? }[]`、`area?`、`curve?: smooth｜linear`、`includeZero?`、`valueFormat?`、`axisFormat?`、`height?`、`emptyMessage?` |
 | `bar`    | `data`、`categoryKey`、`series`、`orientation?: vertical｜horizontal`、`layout?: grouped｜stacked`、`valueFormat?`、`axisFormat?`、`height?`、`emptyMessage?`                                          |
 | `donut`  | `data: { label, value, key?, color? }[]`、`centerLabel?`、`maxSlices?`、`valueFormat?`、`size?`、`emptyMessage?`                                                                                       |
-| `radial` | `rings: { label, value, max? }[]`（1–4 圈，`max` 預設 100）、`valueFormat?`                                                                                                                            |
+| `radial` | `rings: { label, value, max? }[]`（1–4 圈，`max` 預設 100）、`valueFormat?`、`height?`                                                                                                                 |
 
 各 `props` 與 brume-react 同名圖表的屬性一致，只是沒有 `title`、`description`、`loading`、`animate`、`className`。
 

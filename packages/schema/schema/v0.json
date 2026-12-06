@@ -7989,6 +7989,10 @@
                           ]
                         }
                       }
+                    },
+                    "height": {
+                      "exclusiveMinimum": 0,
+                      "type": "number"
                     }
                   }
                 }
@@ -10421,6 +10425,10 @@
                           ]
                         }
                       }
+                    },
+                    "height": {
+                      "exclusiveMinimum": 0,
+                      "type": "number"
                     }
                   }
                 }

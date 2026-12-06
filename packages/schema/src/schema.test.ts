@@ -1295,6 +1295,21 @@ describe('metric node', () => {
     expect(checkEnvelope(bad)).toBe(false);
   });
 
+  it('takes RadialChart height on a radial card, positive only', () => {
+    const radial = (height: number) =>
+      metricPage({
+        type: 'metric',
+        kind: 'radial',
+        key: 'q',
+        title: 'q',
+        props: { rings: [{ label: 'CPU', value: 40 }], height },
+      });
+    expect(validateEnvelope(radial(160))).toEqual({ ok: true });
+    expect(checkEnvelope(radial(160))).toBe(true);
+    expect(validateEnvelope(radial(0)).ok).toBe(false);
+    expect(checkEnvelope(radial(0))).toBe(false);
+  });
+
   it('rejects an unknown key pattern in JSON Schema too', () => {
     const bad = metricPage({ ...stat, key: 'Bad Key' });
     expect(validateEnvelope(bad).ok).toBe(false);
