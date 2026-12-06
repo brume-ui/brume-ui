@@ -86,6 +86,10 @@
 
 載入中、失敗（可重試；重新開啟會重新請求）、空內容（`nodes` 為空陣列）三種狀態都要處理；失敗時視窗仍可關閉。
 
+## 統計卡片切換（Metric）
+
+`metric` 節點（見 [pages.md](./pages.md#統計卡片metric)）有 `ranges` 時，切換區間 `GET` 目前頁面網址，帶 `metric[<key>]=<range>` 與標頭 `X-Brume-Metric: <key>`（`METRIC_QUERY`、`METRIC_HEADER`）。200 回應 `MetricResponse`：`{ schemaVersion: string; node: MetricNode }`；未知 `key` 或沒有 `ranges` 的卡片 404，`range` 不在選項內 422，計算失敗 500。頁面回應帶 `Vary: X-Brume-Metric`。
+
 ## 挑選器
 
 `PickerSearchResponse` 的 `columns` 與 `sections` 供挑選器顯示欄位與分區。挑選器搜尋打的是同一個 `endpoints.options`（`{source}` 為挑選器的來源鍵），多帶 `section=<key>` 選分區，`key` 取自 `sections[].key`；搜尋省略時為第一個分區；帶 `value[]` 解析已選標籤且未指定 section 時使用授權 base scope，明確指定 section 時仍限於該分區。參數名稱定義在 `OPTIONS_PARAMS`。挑選器 UI 在子計畫 3 實作。

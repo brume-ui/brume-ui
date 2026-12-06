@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "0.4.0",
+  "node": {
+    "type": "metric",
+    "kind": "stat",
+    "key": "revenue",
+    "title": "營收",
+    "error": true,
+    "ranges": [
+      {
+        "value": "7",
+        "label": "近 7 日"
+      },
+      {
+        "value": "30",
+        "label": "近 30 日"
+      }
+    ],
+    "range": "30"
+  }
+}

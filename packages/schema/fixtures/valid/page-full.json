@@ -293,6 +293,15 @@
       },
       {
         "type": "grid"
+      },
+      {
+        "type": "metric",
+        "kind": "stat",
+        "key": "full-revenue",
+        "title": "營收",
+        "props": {
+          "value": 1200
+        }
       }
     ],
     "grid": {

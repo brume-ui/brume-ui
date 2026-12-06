@@ -21,6 +21,7 @@ import {
   CellUpdateResponseSchema,
   ErrorResponseSchema,
 } from './protocol/http';
+import { MetricResponseSchema } from './protocol/metric';
 import { OptionsResponseSchema, PickerSearchResponseSchema } from './protocol/options';
 import {
   ReorderItemsResponseSchema,
@@ -90,6 +91,7 @@ export function emitJsonSchema(): string {
       ReorderResponse: plain(ReorderResponseSchema),
       ReorderItemsResponse: plain(ReorderItemsResponseSchema),
       FragmentResponse: hoist(plain(FragmentResponseSchema)),
+      MetricResponse: hoist(plain(MetricResponseSchema)),
       FormNode: recursiveDef(FormNodeSchema),
       PageNode: recursiveDef(PageNodeSchema),
       FieldDef: recursiveDef(FieldDefSchema),

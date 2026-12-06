@@ -1,3 +1,6 @@
+import { TypeCompiler } from '@sinclair/typebox/compiler';
+import { METRIC_KEY_PATTERN, METRIC_PROPS_SCHEMAS, type MetricKind } from './metric';
+
 /**
  * Cross-node rules of the `page` type that JSON Schema cannot express, so only this hand-written
  * layer enforces them (v0.json does not). Every error reads `<json pointer>: <message>`.
@@ -17,8 +20,59 @@ type State = {
   grids: number;
   formIds: Map<string, string>;
   tabsKeys: Map<string, string>;
+  metricKeys: Map<string, string>;
   forms: { path: string; form: Rec }[];
 };
+
+const metricProps = new Map<MetricKind, ReturnType<typeof TypeCompiler.Compile>>();
+const metricKey = new RegExp(METRIC_KEY_PATTERN);
+
+/**
+ * The rules of one `metric` node that do not depend on where it sits: key pattern, `ranges` and
+ * `range` come together (at least two unique values, `range` among them), exactly one of `props`
+ * / `error`, and `props` match `kind`. Used for page nodes and for a `MetricResponse`.
+ */
+export function validateMetricRules(node: unknown, at: string): string[] {
+  if (!isRecord(node)) return [];
+  const errors: string[] = [];
+  const err = (message: string, path = at) => errors.push(`${path}: ${message}`);
+
+  if (typeof node.key === 'string' && !metricKey.test(node.key))
+    err(`metric key "${node.key}" must match ${METRIC_KEY_PATTERN}`, `${at}/key`);
+
+  const hasRanges = node.ranges !== undefined;
+  const hasRange = node.range !== undefined;
+  if (hasRanges && !hasRange) err('ranges needs range (the selected value)', `${at}/range`);
+  if (hasRange && !hasRanges) err('range needs ranges', `${at}/range`);
+  if (Array.isArray(node.ranges)) {
+    const values = new Set<string>();
+    node.ranges.forEach((option, i) => {
+      if (!isRecord(option) || typeof option.value !== 'string') return;
+      if (values.has(option.value))
+        err(`duplicate range value "${option.value}"`, `${at}/ranges/${i}/value`);
+      values.add(option.value);
+    });
+    if (typeof node.range === 'string' && !values.has(node.range))
+      err(`range "${node.range}" is not one of ranges`, `${at}/range`);
+  }
+
+  const hasProps = node.props !== undefined;
+  const hasError = node.error !== undefined;
+  if (hasProps && hasError) err('a metric has either props or error, not both');
+  else if (!hasProps && !hasError) err('a metric needs props or error');
+
+  if (hasProps && typeof node.kind === 'string' && node.kind in METRIC_PROPS_SCHEMAS) {
+    const kind = node.kind as MetricKind;
+    let check = metricProps.get(kind);
+    if (!check) {
+      check = TypeCompiler.Compile(METRIC_PROPS_SCHEMAS[kind]);
+      metricProps.set(kind, check);
+    }
+    for (const e of check.Errors(node.props))
+      err(`props do not match kind "${kind}": ${e.message}`, `${at}/props${e.path}`);
+  }
+  return errors;
+}
 
 function walkNode(node: unknown, at: string, place: Place, state: State): void {
   if (!isRecord(node)) return;
@@ -86,6 +140,21 @@ function walkNode(node: unknown, at: string, place: Place, state: State): void {
     case 'dialogTable':
       if (place.fragment) err('a dialogTable is not allowed inside a fragment');
       break;
+    case 'metric': {
+      state.errors.push(...validateMetricRules(node, at));
+      if (typeof node.key === 'string') {
+        const first = state.metricKeys.get(node.key);
+        if (first !== undefined)
+          err(`duplicate metric key "${node.key}" (first at ${first})`, `${at}/key`);
+        else state.metricKeys.set(node.key, at);
+      }
+      if (node.ranges !== undefined) {
+        if (place.inModal) err('a ranged metric is not allowed inside a modal', `${at}/ranges`);
+        else if (place.fragment)
+          err('a ranged metric is not allowed inside a fragment', `${at}/ranges`);
+      }
+      break;
+    }
     case 'grid':
       state.grids++;
       if (place.inModal) err('a grid is not allowed inside a modal');
@@ -112,6 +181,7 @@ function walk(nodes: unknown, path: string, fragment: boolean): State {
     grids: 0,
     formIds: new Map(),
     tabsKeys: new Map(),
+    metricKeys: new Map(),
     forms: [],
   };
   list(nodes).forEach((node, i) => {
@@ -160,7 +230,14 @@ function toolbarErrors(g: Rec, path: string, errors: string[]): void {
       errors.push(`${at}/key: action "${node.key}" is already used at ${first}`);
     else used.set(node.key, at);
   };
-  const state: State = { errors, grids: 0, formIds: new Map(), tabsKeys: new Map(), forms: [] };
+  const state: State = {
+    errors,
+    grids: 0,
+    formIds: new Map(),
+    tabsKeys: new Map(),
+    metricKeys: new Map(),
+    forms: [],
+  };
   g.toolbar.forEach((node, i) => {
     if (!isRecord(node)) return;
     const at = `${path}/toolbar/${i}`;

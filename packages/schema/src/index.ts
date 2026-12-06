@@ -90,6 +90,26 @@ export {
   RowToolDefSchema,
 } from './list';
 export {
+  type BarMetricProps,
+  BarMetricPropsSchema,
+  type DonutMetricProps,
+  DonutMetricPropsSchema,
+  type LineMetricProps,
+  LineMetricPropsSchema,
+  METRIC_KEY_PATTERN,
+  METRIC_KINDS,
+  type MetricKind,
+  MetricKindSchema,
+  type MetricNode,
+  MetricNodeSchema,
+  type MetricRange,
+  MetricRangeSchema,
+  type RadialMetricProps,
+  RadialMetricPropsSchema,
+  type StatMetricProps,
+  StatMetricPropsSchema,
+} from './metric';
+export {
   type BrumePage,
   BrumePageSchema,
   findTreeOptionErrors,
@@ -114,6 +134,7 @@ export {
   MAX_ROW_DEPTH,
   validateFragmentRules,
   validateListRules,
+  validateMetricRules,
   validatePageRules,
 } from './page-rules';
 export { type ActionDef, ActionDefSchema } from './protocol/action';
@@ -176,6 +197,15 @@ export {
   type ToastType,
   ToastTypeSchema,
 } from './protocol/http';
+export {
+  METRIC_HEADER,
+  METRIC_QUERY,
+  type MetricResponse,
+  MetricResponseSchema,
+  metricRangeUrl,
+  readMetricRange,
+  validateMetricResponse,
+} from './protocol/metric';
 export {
   OPTIONS_PARAMS,
   type OptionAncestorSourceContext,

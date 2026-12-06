@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "page",
+    "title": "統計",
+    "body": [
+      {
+        "type": "card",
+        "title": "卡",
+        "children": [
+          {
+            "type": "metric",
+            "kind": "stat",
+            "key": "revenue",
+            "title": "revenue",
+            "props": {
+              "value": "1200.50",
+              "format": {
+                "style": "currency",
+                "currency": "TWD"
+              },
+              "delta": {
+                "value": 0.124,
+                "good": "up",
+                "period": "上月"
+              },
+              "trend": [1, 2, "3"]
+            }
+          },
+          {
+            "type": "tabs",
+            "key": "t",
+            "tabs": [
+              {
+                "key": "one",
+                "label": "一",
+                "children": [
+                  {
+                    "type": "metric",
+                    "kind": "line",
+                    "key": "in-tab",
+                    "title": "visits",
+                    "props": {
+                      "data": [
+                        {
+                          "d": "一",
+                          "a": 1
+                        },
+                        {
+                          "d": "二",
+                          "a": 3
+                        }
+                      ],
+                      "xKey": "d",
+                      "series": [
+                        {
+                          "key": "a",
+                          "label": "A"
+                        }
+                      ],
+                      "area": true
+                    },
+                    "ranges": [
+                      {
+                        "value": "7",
+                        "label": "近 7 日"
+                      },
+                      {
+                        "value": "30",
+                        "label": "近 30 日"
+                      }
+                    ],
+                    "range": "7"
+                  }
+                ]
+              },
+              {
+                "key": "two",
+                "label": "二",
+                "children": [
+                  {
+                    "type": "row",
+                    "columns": [
+                      {
+                        "width": 6,
+                        "children": [
+                          {
+                            "type": "metric",
+                            "kind": "bar",
+                            "key": "in-row",
+                            "title": "orders",
+                            "props": {
+                              "data": [
+                                {
+                                  "d": "一",
+                                  "a": 1
+                                },
+                                {
+                                  "d": "二",
+                                  "a": 3
+                                }
+                              ],
+                              "categoryKey": "d",
+                              "series": [
+                                {
+                                  "key": "a",
+                                  "label": "A"
+                                }
+                              ],
+                              "layout": "stacked"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "width": 6,
+                        "children": [
+                          {
+                            "type": "row",
+                            "columns": [
+                              {
+                                "width": 12,
+                                "children": [
+                                  {
+                                    "type": "metric",
+                                    "kind": "donut",
+                                    "key": "deep",
+                                    "title": "share",
+                                    "props": {
+                                      "data": [
+                                        {
+                                          "label": "甲",
+                                          "value": 3
+                                        },
+                                        {
+                                          "label": "乙",
+                                          "value": "2"
+                                        }
+                                      ],
+                                      "centerLabel": "總計"
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

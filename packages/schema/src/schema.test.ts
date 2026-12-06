@@ -841,6 +841,18 @@ describe('custom page', () => {
     'page-card-tool-modal-with-grid.json': /grid is not allowed inside a modal/,
     'page-grid-tools-unknown-action.json':
       /\/page\/grid\/toolbar\/0\/key: .*"nope".*actions\.tools/,
+    'page-metric-duplicate-key.json':
+      /\/page\/body\/1\/children\/0\/key: duplicate metric key "revenue"/,
+    'page-metric-ranges-without-range.json': /\/page\/body\/0\/range: ranges needs range/,
+    'page-metric-range-without-ranges.json': /\/page\/body\/0\/range: range needs ranges/,
+    'page-metric-range-not-in-ranges.json':
+      /\/page\/body\/0\/range: range "90" is not one of ranges/,
+    'page-metric-duplicate-range-values.json':
+      /\/page\/body\/0\/ranges\/1\/value: duplicate range value "7"/,
+    'page-metric-props-and-error.json': /\/page\/body\/0: a metric has either props or error/,
+    'page-metric-neither-props-nor-error.json': /\/page\/body\/0: a metric needs props or error/,
+    'page-metric-props-kind-mismatch.json': /\/page\/body\/0\/props.*do not match kind "line"/,
+    'page-metric-ranged-in-modal.json': /ranges: a ranged metric is not allowed inside a modal/,
   };
 
   it('has a named rule for every page-* semantic fixture', () => {
@@ -1205,5 +1217,92 @@ describe('list tools (toolbar, row tools, fixed columns, column groups)', () => 
     env.page.toolbar[1].variant = 'huge';
     expect(validateEnvelope(env).ok).toBe(false);
     expect(checkEnvelope(env)).toBe(false);
+  });
+});
+
+describe('metric node', () => {
+  const metricPage = (...body: unknown[]) => ({
+    schemaVersion: SCHEMA_VERSION,
+    page: { type: 'page', title: 'T', body },
+  });
+  const stat = { type: 'metric', kind: 'stat', key: 'revenue', title: '營收', props: { value: 1 } };
+  const ranges = [
+    { value: '7', label: '7' },
+    { value: '30', label: '30' },
+  ];
+  it('names the node in the PageNode union', () => {
+    const def = (v0.$defs as Record<string, unknown>).PageNode;
+    expect(variantTypes(def)).toContain('metric');
+  });
+
+  it('rejects ranged metrics in a modal and reports a path', () => {
+    const bad = metricPage({
+      type: 'modal',
+      trigger: { label: 'o' },
+      title: 'm',
+      children: [{ ...stat, ranges, range: '7' }],
+    });
+    expect(errorsOf(bad)).toEqual([
+      expect.stringMatching(
+        /^\/page\/body\/0\/children\/0\/ranges: a ranged metric is not allowed inside a modal/,
+      ),
+    ]);
+  });
+
+  it('allows a static metric in a modal', () => {
+    const ok = metricPage({
+      type: 'modal',
+      trigger: { label: 'o' },
+      title: 'm',
+      children: [stat],
+    });
+    expect(validateEnvelope(ok)).toEqual({ ok: true });
+  });
+
+  it('names the offending metric in messages', () => {
+    const e = errorsOf(
+      metricPage(
+        stat,
+        { ...stat, key: 'x' },
+        { ...stat, ranges, range: '9' },
+        { ...stat, key: 'revenue' },
+      ),
+    );
+    expect(e.some((m) => m.startsWith('/page/body/2/range: range "9" is not one of ranges'))).toBe(
+      true,
+    );
+    expect(e.some((m) => m.startsWith('/page/body/3/key: duplicate metric key "revenue"'))).toBe(
+      true,
+    );
+  });
+
+  it('checks props against kind with a props path', () => {
+    const e = errorsOf(metricPage({ ...stat, kind: 'line' }));
+    expect(e.some((m) => m.startsWith('/page/body/0/props') && m.includes('kind "line"'))).toBe(
+      true,
+    );
+  });
+
+  it('rejects radial with 0 rings', () => {
+    const bad = metricPage({
+      type: 'metric',
+      kind: 'radial',
+      key: 'q',
+      title: 'q',
+      props: { rings: [] },
+    });
+    expect(validateEnvelope(bad).ok).toBe(false);
+    expect(checkEnvelope(bad)).toBe(false);
+  });
+
+  it('rejects an unknown key pattern in JSON Schema too', () => {
+    const bad = metricPage({ ...stat, key: 'Bad Key' });
+    expect(validateEnvelope(bad).ok).toBe(false);
+    expect(checkEnvelope(bad)).toBe(false);
+  });
+
+  it('accepts a missing ranges as a static card', () => {
+    expect(validateEnvelope(metricPage(stat))).toEqual({ ok: true });
+    expect(checkEnvelope(metricPage(stat))).toBe(true);
   });
 });

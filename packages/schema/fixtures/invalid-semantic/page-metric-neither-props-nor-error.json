@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "page",
+    "title": "統計",
+    "body": [
+      {
+        "type": "metric",
+        "kind": "stat",
+        "key": "x",
+        "title": "x"
+      }
+    ]
+  }
+}

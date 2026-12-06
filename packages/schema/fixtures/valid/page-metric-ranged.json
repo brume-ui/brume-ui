@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "page",
+    "title": "統計",
+    "body": [
+      {
+        "type": "metric",
+        "kind": "stat",
+        "key": "revenue",
+        "title": "revenue",
+        "props": {
+          "value": "1200.50",
+          "format": {
+            "style": "currency",
+            "currency": "TWD"
+          },
+          "delta": {
+            "value": 0.124,
+            "good": "up",
+            "period": "上月"
+          },
+          "trend": [1, 2, "3"]
+        },
+        "ranges": [
+          {
+            "value": "7",
+            "label": "近 7 日"
+          },
+          {
+            "value": "30",
+            "label": "近 30 日"
+          },
+          {
+            "value": "365",
+            "label": "一年"
+          }
+        ],
+        "range": "30",
+        "hint": "統計至 10/28"
+      }
+    ]
+  }
+}

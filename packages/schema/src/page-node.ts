@@ -13,6 +13,7 @@ import {
   type TableNode,
   TableNodeSchema,
 } from './form/layout';
+import { type MetricNode, MetricNodeSchema } from './metric';
 import { type Tone, ToneSchema } from './protocol/display';
 
 export const ButtonVariantSchema = Type.Union([
@@ -124,6 +125,8 @@ export type PageNode =
   | { type: 'html'; html: string }
   | ButtonNode
   | { type: 'divider'; label?: string }
+  /** A statistic card; see `MetricNode`. */
+  | MetricNode
   | ComponentRef
   /** Marks where `page.grid` is drawn; at most one per page. */
   | { type: 'grid' }
@@ -250,6 +253,7 @@ export const PageNodeRaw = Type.Recursive(
       Type.Object({ type: Type.Literal('html'), html: Type.String() }),
       buttonNode,
       Type.Object({ type: Type.Literal('divider'), label: Type.Optional(Type.String()) }),
+      MetricNodeSchema,
       ComponentRefSchema,
       Type.Object({ type: Type.Literal('grid') }),
       Type.Object({

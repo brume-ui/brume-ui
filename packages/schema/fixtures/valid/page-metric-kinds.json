@@ -1,0 +1,129 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "page",
+    "title": "統計",
+    "body": [
+      {
+        "type": "metric",
+        "kind": "stat",
+        "key": "revenue",
+        "title": "revenue",
+        "props": {
+          "value": "1200.50",
+          "format": {
+            "style": "currency",
+            "currency": "TWD"
+          },
+          "delta": {
+            "value": 0.124,
+            "good": "up",
+            "period": "上月"
+          },
+          "trend": [1, 2, "3"]
+        }
+      },
+      {
+        "type": "metric",
+        "kind": "line",
+        "key": "visits",
+        "title": "visits",
+        "props": {
+          "data": [
+            {
+              "d": "一",
+              "a": 1
+            },
+            {
+              "d": "二",
+              "a": 3
+            }
+          ],
+          "xKey": "d",
+          "series": [
+            {
+              "key": "a",
+              "label": "A"
+            }
+          ],
+          "area": true
+        },
+        "ranges": [
+          {
+            "value": "7",
+            "label": "近 7 日"
+          },
+          {
+            "value": "30",
+            "label": "近 30 日"
+          }
+        ],
+        "range": "7"
+      },
+      {
+        "type": "metric",
+        "kind": "bar",
+        "key": "orders",
+        "title": "orders",
+        "props": {
+          "data": [
+            {
+              "d": "一",
+              "a": 1
+            },
+            {
+              "d": "二",
+              "a": 3
+            }
+          ],
+          "categoryKey": "d",
+          "series": [
+            {
+              "key": "a",
+              "label": "A"
+            }
+          ],
+          "layout": "stacked"
+        }
+      },
+      {
+        "type": "metric",
+        "kind": "donut",
+        "key": "share",
+        "title": "share",
+        "props": {
+          "data": [
+            {
+              "label": "甲",
+              "value": 3
+            },
+            {
+              "label": "乙",
+              "value": "2"
+            }
+          ],
+          "centerLabel": "總計"
+        }
+      },
+      {
+        "type": "metric",
+        "kind": "radial",
+        "key": "quota",
+        "title": "quota",
+        "props": {
+          "rings": [
+            {
+              "label": "CPU",
+              "value": 40
+            },
+            {
+              "label": "記憶體",
+              "value": "70",
+              "max": 200
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

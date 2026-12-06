@@ -30,6 +30,7 @@ const KNOWN_NODE_TYPES: Record<PageNode['type'], true> = {
   html: true,
   button: true,
   divider: true,
+  metric: true,
   component: true,
   grid: true,
   form: true,

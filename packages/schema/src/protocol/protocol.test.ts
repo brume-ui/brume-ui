@@ -28,6 +28,7 @@ const PROTOCOL_DEFS = [
   'ReorderResponse',
   'ReorderItemsResponse',
   'FragmentResponse',
+  'MetricResponse',
 ];
 /** 表單的具名型別，由 PageEnvelope 的 fixtures 涵蓋。 */
 const FORM_DEFS = ['FormNode', 'PageNode', 'FieldDef', 'PlainFieldDef'];
@@ -107,6 +108,7 @@ describe('fragment protocol', () => {
     'dialog-table.json': /dialogTable is not allowed inside a fragment/,
     'card-tool-dialog-table.json': /dialogTable is not allowed inside a fragment/,
     'card-tool-lazy-modal.json': /lazy modal is not allowed inside a fragment/,
+    'ranged-metric.json': /ranged metric is not allowed inside a fragment/,
   };
 
   it('has a named rule for every semantic fixture', () => {
