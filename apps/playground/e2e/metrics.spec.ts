@@ -9,7 +9,6 @@ import { animationsIdle, expect, SCHEMES, type Scheme, storeScheme, test } from 
  */
 
 const METRICS = '/admin/metrics';
-const GRID_TAB = `${METRICS}#tabs=second`;
 
 async function settle(page: Page, scheme: Scheme): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
@@ -134,16 +133,16 @@ test.describe('switching', () => {
     await page.goto('/#/');
     await open(page);
     const before = {
-      orders: await card(page, '訂單趨勢').innerText(),
-      channels: await card(page, '各通路營收').innerText(),
+      orders: await card(page, '訂單趨勢').textContent(),
+      channels: await card(page, '各通路營收').textContent(),
     };
     const lengthBefore = await page.evaluate(() => history.length);
     const revenue = card(page, '營收');
     await choose(page, revenue, '近 1 年');
     await expect(revenue).toContainText('$6,676,800');
     await expect(selector(revenue)).toHaveText('近 1 年');
-    expect(await card(page, '訂單趨勢').innerText()).toBe(before.orders);
-    expect(await card(page, '各通路營收').innerText()).toBe(before.channels);
+    expect(await card(page, '訂單趨勢').textContent()).toBe(before.orders);
+    expect(await card(page, '各通路營收').textContent()).toBe(before.channels);
     expect(await calls(page, 'request')).toEqual([`request GET ${METRICS}?metric[revenue]=365`]);
     expect(await calls(page, 'replaceUrl')).toEqual([`replaceUrl ${METRICS}?metric[revenue]=365`]);
     await expect(addressOf(page)).toHaveText(`${METRICS}?metric[revenue]=365`);
@@ -218,12 +217,12 @@ test.describe('switching', () => {
   }) => {
     await open(page);
     const channels = card(page, '各通路營收');
-    const before = await channels.innerText();
+    const before = await channels.textContent();
     await choose(page, channels, '會失敗的區間');
     await expect(page.getByText('伺服器發生錯誤。').first()).toBeVisible();
     await expect(selector(channels)).toHaveText('近 7 天');
     await expect(channels).not.toHaveAttribute('aria-busy', /.*/);
-    expect(await channels.innerText()).toBe(before);
+    expect(await channels.textContent()).toBe(before);
     await expect(addressOf(page)).toHaveText(METRICS);
     expect(await calls(page, 'replaceUrl')).toEqual([]);
     // Still usable afterwards.
