@@ -32,7 +32,8 @@
             "label": "同"
           }
         ],
-        "range": "7"
+        "range": "7",
+        "defaultRange": "7"
       }
     ]
   }

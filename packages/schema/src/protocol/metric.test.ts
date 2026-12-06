@@ -70,6 +70,12 @@ describe('metricRangeUrl', () => {
     expect(metricRangeUrl('/p?metric[revenue]=30#h', 'revenue', '7', '7')).toBe('/p#h');
     expect(metricRangeUrl('/p?a=1&metric[revenue]=30', 'revenue', '7', '7')).toBe('/p?a=1');
   });
+  it('with no default always writes the range', () => {
+    expect(metricRangeUrl('/p?a=1#h', 'revenue', '7', null)).toBe('/p?a=1&metric[revenue]=7#h');
+    expect(metricRangeUrl('/p?metric[revenue]=30', 'revenue', '7', null)).toBe(
+      '/p?metric[revenue]=7',
+    );
+  });
   it('round-trips through readMetricRange', () => {
     const url = metricRangeUrl('/p?q=a%20b', 'rev-1', '30', '7');
     expect(url).toBe('/p?q=a+b&metric[rev-1]=30');

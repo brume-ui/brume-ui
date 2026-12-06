@@ -28,8 +28,8 @@ const metricProps = new Map<MetricKind, ReturnType<typeof TypeCompiler.Compile>>
 const metricKey = new RegExp(METRIC_KEY_PATTERN);
 
 /**
- * The rules of one `metric` node that do not depend on where it sits: key pattern, `ranges` and
- * `range` come together (at least two unique values, `range` among them), exactly one of `props`
+ * The rules of one `metric` node that do not depend on where it sits: key pattern, `ranges`,
+ * `range` and `defaultRange` come together (at least two unique values, both among them), exactly one of `props`
  * / `error`, and `props` match `kind`. Used for page nodes and for a `MetricResponse`.
  */
 export function validateMetricRules(node: unknown, at: string): string[] {
@@ -44,6 +44,9 @@ export function validateMetricRules(node: unknown, at: string): string[] {
   const hasRange = node.range !== undefined;
   if (hasRanges && !hasRange) err('ranges needs range (the selected value)', `${at}/range`);
   if (hasRange && !hasRanges) err('range needs ranges', `${at}/range`);
+  const hasDefault = node.defaultRange !== undefined;
+  if (hasRanges && !hasDefault) err('ranges needs defaultRange', `${at}/defaultRange`);
+  if (hasDefault && !hasRanges) err('defaultRange needs ranges', `${at}/defaultRange`);
   if (Array.isArray(node.ranges)) {
     const values = new Set<string>();
     node.ranges.forEach((option, i) => {
@@ -54,6 +57,8 @@ export function validateMetricRules(node: unknown, at: string): string[] {
     });
     if (typeof node.range === 'string' && !values.has(node.range))
       err(`range "${node.range}" is not one of ranges`, `${at}/range`);
+    if (typeof node.defaultRange === 'string' && !values.has(node.defaultRange))
+      err(`defaultRange "${node.defaultRange}" is not one of ranges`, `${at}/defaultRange`);
   }
 
   const hasProps = node.props !== undefined;

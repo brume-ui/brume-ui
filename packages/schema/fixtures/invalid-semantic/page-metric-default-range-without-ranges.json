@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "page",
+    "title": "統計",
+    "body": [
+      {
+        "type": "metric",
+        "kind": "stat",
+        "key": "revenue",
+        "title": "revenue",
+        "props": {
+          "value": 12
+        },
+        "defaultRange": "7"
+      }
+    ]
+  }
+}

@@ -126,9 +126,15 @@ export const MetricNodeSchema = Type.Object({
   title: Type.String(),
   description: Type.Optional(Type.String()),
   hint: Type.Optional(Type.String()),
-  /** At least two options with unique values (hand-written rule); `range` is then required. */
+  /**
+   * At least two options with unique values (hand-written rule); `range` and `defaultRange` are
+   * then required and must be among them.
+   */
   ranges: Type.Optional(Type.Array(MetricRangeSchema, { minItems: 2 })),
+  /** The range shown. */
   range: Type.Optional(Type.String()),
+  /** The declared default: left out of the URL (`metric[<key>]`) when selected. */
+  defaultRange: Type.Optional(Type.String()),
   /** Exactly one of `props` / `error` (hand-written rule), and `props` must match `kind`. */
   props: Type.Optional(
     Type.Union([
@@ -151,6 +157,7 @@ export type MetricNode = {
   hint?: string;
   ranges?: MetricRange[];
   range?: string;
+  defaultRange?: string;
   props?: StatMetricProps | LineMetricProps | BarMetricProps | DonutMetricProps | RadialMetricProps;
   error?: true;
 };

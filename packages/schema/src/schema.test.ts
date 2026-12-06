@@ -853,6 +853,12 @@ describe('custom page', () => {
     'page-metric-neither-props-nor-error.json': /\/page\/body\/0: a metric needs props or error/,
     'page-metric-props-kind-mismatch.json': /\/page\/body\/0\/props.*do not match kind "line"/,
     'page-metric-ranged-in-modal.json': /ranges: a ranged metric is not allowed inside a modal/,
+    'page-metric-ranges-without-default-range.json':
+      /\/page\/body\/0\/defaultRange: ranges needs defaultRange/,
+    'page-metric-default-range-without-ranges.json':
+      /\/page\/body\/0\/defaultRange: defaultRange needs ranges/,
+    'page-metric-default-range-not-in-ranges.json':
+      /\/page\/body\/0\/defaultRange: defaultRange "90" is not one of ranges/,
   };
 
   it('has a named rule for every page-* semantic fixture', () => {
@@ -1240,7 +1246,7 @@ describe('metric node', () => {
       type: 'modal',
       trigger: { label: 'o' },
       title: 'm',
-      children: [{ ...stat, ranges, range: '7' }],
+      children: [{ ...stat, ranges, range: '7', defaultRange: '7' }],
     });
     expect(errorsOf(bad)).toEqual([
       expect.stringMatching(
@@ -1264,7 +1270,7 @@ describe('metric node', () => {
       metricPage(
         stat,
         { ...stat, key: 'x' },
-        { ...stat, ranges, range: '9' },
+        { ...stat, ranges, range: '9', defaultRange: '7' },
         { ...stat, key: 'revenue' },
       ),
     );

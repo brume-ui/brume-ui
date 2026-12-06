@@ -46,14 +46,14 @@ function split(url: string): { path: string; query: string; hash: string } {
 
 /**
  * The page URL after switching card `key` to `range`: sets `metric[<key>]`, or removes it when
- * `range` is the card's default. Other parameters (including other cards' `metric[...]`) and the
+ * `range` is the card's default (`defaultRange` null: no default known, the range is always set). Other parameters (including other cards' `metric[...]`) and the
  * hash are kept; the brackets stay literal in the result.
  */
 export function metricRangeUrl(
   currentUrl: string,
   key: string,
   range: string,
-  defaultRange: string,
+  defaultRange: string | null,
 ): string {
   const { path, query, hash } = split(currentUrl);
   const params = new URLSearchParams(query);

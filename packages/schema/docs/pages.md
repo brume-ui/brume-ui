@@ -42,7 +42,7 @@ JSON Schema（`schema/v0.json`）只表達形狀。下面「跨節點規則」JS
 | `html`        | `html`                                                                                                                                        | 經淨化的 HTML                                                                                   |
 | `button`      | `label`、`href`、`newTab?`、`variant?`、`tooltip?`、`icon?`（lucide 圖示，kebab-case）                                                        | 連結按鈕                                                                                        |
 | `divider`     | `label?`                                                                                                                                      | 分隔線                                                                                          |
-| `metric`      | `kind`、`key`、`title`、`description?`、`hint?`、`ranges?`、`range?`、`props?`｜`error?`                                                      | 統計卡片，見下方「統計卡片」                                                                    |
+| `metric`      | `kind`、`key`、`title`、`description?`、`hint?`、`ranges?`、`range?`、`defaultRange?`、`props?`｜`error?`                                     | 統計卡片，見下方「統計卡片」                                                                    |
 | `component`   | `name`、`props?`                                                                                                                              | 自訂元件參照（同 `ComponentRef`）                                                               |
 | `grid`        | —                                                                                                                                             | 標出嵌入 Grid 的位置，Grid 的 schema 在 `page.grid`                                             |
 | `form`        | `form: FormPage`、`followAfter?: boolean`                                                                                                     | 內嵌的完整表單，送出走表單自己的 `submit.url`（XHR／JSON）；儲存後見下方                        |
@@ -79,7 +79,7 @@ JSON Schema（`schema/v0.json`）只表達形狀。下面「跨節點規則」JS
 9. **內容分頁不可同時有 `children` 與 `href`。**
 10. **內嵌表單的 `tree` 欄位選項**照一般表單的規則檢查。
 11. **`metric` 的 `key` 符合 `^[a-z0-9-]+$`，整頁不可重複**（含 card、tabs、巢狀列裡的）。
-12. **`ranges` 與 `range` 同時出現**：`ranges` 至少 2 個、`value` 不可重複，`range` 必須是其中一個 `value`。
+12. **`ranges`、`range`、`defaultRange` 同時出現**：`ranges` 至少 2 個、`value` 不可重複，`range` 與 `defaultRange` 都必須是其中一個 `value`。
 13. **`props` 與 `error` 恰有一個**，且 `props` 要符合 `kind`（`stat` 的 props 放在 `line` 就不合法）。
 14. **有 `ranges` 的 `metric` 不可在 `modal` 的 `children` 裡，也不可在 `FragmentResponse` 裡**；沒有 `ranges` 的靜態卡片可以。
 
@@ -101,7 +101,7 @@ JSON Schema（`schema/v0.json`）只表達形狀。下面「跨節點規則」JS
 
 各 `props` 與 brume-react 同名圖表的屬性一致，只是沒有 `title`、`description`、`loading`、`animate`、`className`。
 
-- `ranges?: { value: string; label: string }[]` 加 `range?: string` 讓卡片有區間切換器；`range` 是目前（預設）選項。`value` 一律是字串。沒有 `ranges` 就是靜態卡片。
+- `ranges?: { value: string; label: string }[]` 加 `range?: string`、`defaultRange?: string` 讓卡片有區間切換器；`range` 是目前選項，`defaultRange` 是宣告的預設選項（選到它時網址不寫 `metric[<key>]`）。`value` 一律是字串。沒有 `ranges` 就是靜態卡片。
 - `error: true`（沒有 `props`）表示伺服器端算這張卡失敗：卡片顯示「資料載入失敗」，仍可切換區間。
 - JSON Schema 寫不出「`props` 要符合 `kind`」「`props` 與 `error` 擇一」與 `ranges`／`range` 的關聯，由 `validatePageRules`（`validateMetricRules`）檢查，錯誤路徑形如 `/page/body/0/range`。
 
@@ -110,7 +110,7 @@ JSON Schema（`schema/v0.json`）只表達形狀。下面「跨節點規則」JS
 切換區間時前端 `GET` 目前頁面網址，加查詢參數 `metric[<key>]=<range>` 與標頭 `X-Brume-Metric: <key>`（常數 `METRIC_QUERY`、`METRIC_HEADER`）。回應 `MetricResponse`：`{ schemaVersion, node }`，`node` 與頁面裡的 `metric` 同形（`validateMetricResponse` 檢查）。頁面回應帶 `Vary: X-Brume-Metric`。
 
 - 未知的 `key` 或沒有 `ranges` 的卡片：404；`range` 不在該卡的選項內：422；伺服器計算失敗：500。
-- 預設區間不寫進網址。`metricRangeUrl(currentUrl, key, range, defaultRange)` 回傳切換後的網址（設定或移除 `metric[<key>]`，其他參數與 hash 保留，`[`、`]` 不編碼）；`readMetricRange(url, key)` 讀回區間，缺少或格式不對（`?metric=7`、`metric[key][]=7`）回傳 `null`，同一參數重複時取最後一個。
+- 預設區間不寫進網址。`metricRangeUrl(currentUrl, key, range, defaultRange)` 回傳切換後的網址（設定或移除 `metric[<key>]`；`defaultRange` 為 `null` 時一律寫入，其他參數與 hash 保留，`[`、`]` 不編碼）；`readMetricRange(url, key)` 讀回區間，缺少或格式不對（`?metric=7`、`metric[key][]=7`）回傳 `null`，同一參數重複時取最後一個。
 
 ## 列表工具（`list` 與 `page.grid`）
 

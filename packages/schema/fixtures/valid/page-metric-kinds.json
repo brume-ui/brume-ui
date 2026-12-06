@@ -58,7 +58,8 @@
             "label": "近 30 日"
           }
         ],
-        "range": "7"
+        "range": "7",
+        "defaultRange": "7"
       },
       {
         "type": "metric",

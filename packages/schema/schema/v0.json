@@ -7505,6 +7505,9 @@
             "range": {
               "type": "string"
             },
+            "defaultRange": {
+              "type": "string"
+            },
             "props": {
               "anyOf": [
                 {
@@ -9939,6 +9942,9 @@
               }
             },
             "range": {
+              "type": "string"
+            },
+            "defaultRange": {
               "type": "string"
             },
             "props": {

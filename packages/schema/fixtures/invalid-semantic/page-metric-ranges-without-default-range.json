@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "page",
+    "title": "統計",
+    "body": [
+      {
+        "type": "metric",
+        "kind": "stat",
+        "key": "revenue",
+        "title": "revenue",
+        "props": {
+          "value": 12
+        },
+        "ranges": [
+          {
+            "value": "7",
+            "label": "近 7 日"
+          },
+          {
+            "value": "30",
+            "label": "近 30 日"
+          }
+        ],
+        "range": "7"
+      }
+    ]
+  }
+}

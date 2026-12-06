@@ -35,6 +35,7 @@
         "label": "近 30 日"
       }
     ],
-    "range": "90"
+    "range": "90",
+    "defaultRange": "7"
   }
 }
