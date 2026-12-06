@@ -88,9 +88,14 @@ export function useMetricRange(node: MetricNode): MetricRangeState {
 
   const latest = useRef({ current, pending, toPageUrl, t, requestTimeoutMs });
   latest.current = { current, pending, toPageUrl, t, requestTimeoutMs };
-  const inflight = useRef<{ controller: AbortController; timer: ReturnType<typeof setTimeout> }>(
-    null,
-  );
+  /** `byUser`: a pick from the selector, as opposed to a catch-up switch (below). */
+  const inflight = useRef<{
+    controller: AbortController;
+    timer: ReturnType<typeof setTimeout>;
+    byUser: boolean;
+  }>(null);
+  /** A catch-up was skipped for a pick in flight; owed if that pick fails. */
+  const owed = useRef(false);
   const cancel = useCallback(() => {
     if (!inflight.current) return;
     clearTimeout(inflight.current.timer);
@@ -99,8 +104,11 @@ export function useMetricRange(node: MetricNode): MetricRangeState {
   }, []);
   useEffect(() => cancel, [cancel]);
 
-  const select = useCallback(
-    (range: string) => {
+  // Reached through a ref: a failed pick may owe the catch-up, which is itself a switch.
+  const catchUpRef = useRef<() => void>(() => {});
+
+  const switchTo = useCallback(
+    (range: string, byUser: boolean) => {
       const {
         current: from,
         pending: asked,
@@ -109,30 +117,44 @@ export function useMetricRange(node: MetricNode): MetricRangeState {
         requestTimeoutMs: ms,
       } = latest.current;
       if (range === (asked ?? from.node.range)) return;
-      cancel();
-      if (range === from.node.range) {
-        // Back to what is shown while a switch was in flight: nothing to ask.
-        setPending(null);
-        return;
-      }
       const { key } = from.node;
       // The declared default stays out of the address (a ranged node always has one).
       const defaultRange = from.node.defaultRange ?? null;
+      const wasInflight = inflight.current !== null;
+      cancel();
+      if (range === from.node.range) {
+        // Back to what is shown while a switch was in flight: nothing to ask. A catch-up in
+        // flight may already have the address naming its range: make it name the card's again.
+        setPending(null);
+        latest.current.pending = null;
+        if (byUser) owed.current = false;
+        if (wasInflight) {
+          const next = metricRangeUrl(adapter.currentUrl(), key, range, defaultRange);
+          if (next !== adapter.currentUrl()) adapter.replaceUrl?.(next);
+        }
+        return;
+      }
       const controller = new AbortController();
       const stale = () => controller.signal.aborted;
       const fail = (message: string) => {
         if (stale()) return;
         inflight.current = null;
         setPending(null);
+        latest.current.pending = null;
         toast.error(message, { id: `metric-${key}` });
+        if (byUser && owed.current) {
+          owed.current = false;
+          catchUpRef.current();
+        }
       };
       // `fail` before `abort`: once aborted the request counts as stale and is dropped.
       const timer = setTimeout(() => {
         fail(tr('http.timeout'));
         controller.abort();
       }, ms);
-      inflight.current = { controller, timer };
+      inflight.current = { controller, timer, byUser };
       setPending(range);
+      latest.current.pending = range;
       adapter
         .request<unknown>({
           method: 'get',
@@ -146,8 +168,10 @@ export function useMetricRange(node: MetricNode): MetricRangeState {
           if (res.status < 200 || res.status >= 300) return fail(failureMessage(res, tr));
           if (!answers(res.data, from.node, range)) return fail(failureMessage(res, tr));
           inflight.current = null;
+          if (byUser) owed.current = false;
           setShown((prev) => ({ ...prev, node: (res.data as MetricResponse).node }));
           setPending(null);
+          latest.current.pending = null;
           // Built from the address as it is now: a tab switched meanwhile keeps its hash. A
           // catch-up switch (below) finds the address already saying so: nothing to replace.
           const next = metricRangeUrl(adapter.currentUrl(), key, range, defaultRange);
@@ -161,17 +185,32 @@ export function useMetricRange(node: MetricNode): MetricRangeState {
     [adapter, cancel],
   );
 
+  const select = useCallback((range: string) => switchTo(range, true), [switchTo]);
+
   // A node can disagree with the address it is shown at: Inertia restores a history entry (Back)
   // with the props of its first load, while `replaceUrl` already rewrote its address. When a node
   // arrives, the range the address names (or the default when it names none) wins, if the card
   // offers it: the same switch as a pick, so a failure puts the node's range back with a toast.
-  // Only on a new node, and `select` asks nothing when the range is already shown: no loop.
+  // A pick in flight wins over it (the address does not carry the pick until it lands); should
+  // the pick fail, the catch-up runs then. Only on a new node, and a switch asks nothing when
+  // the range is already shown: no loop.
+  const catchUp = useCallback(() => {
+    const { base } = latest.current.current;
+    if (!base.ranges) return;
+    const wanted = readMetricRange(adapter.currentUrl(), base.key) ?? base.defaultRange;
+    if (wanted === undefined || !base.ranges.some((r) => r.value === wanted)) return;
+    switchTo(wanted, false);
+  }, [adapter, switchTo]);
+  catchUpRef.current = catchUp;
+
   useEffect(() => {
     if (!node.ranges) return;
-    const wanted = readMetricRange(adapter.currentUrl(), node.key) ?? node.defaultRange;
-    if (wanted === undefined || !node.ranges.some((r) => r.value === wanted)) return;
-    select(wanted);
-  }, [adapter, node, select]);
+    if (inflight.current?.byUser) {
+      owed.current = true;
+      return;
+    }
+    catchUp();
+  }, [node, catchUp]);
 
   return {
     node: pending === null ? current.node : { ...current.node, range: pending },

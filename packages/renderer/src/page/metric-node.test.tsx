@@ -488,6 +488,75 @@ describe('metric node', () => {
     expect(requests(adapter)).toHaveLength(1);
   });
 
+  it('a pick in flight survives a reload of the page envelope (Grid paging) and lands', async () => {
+    const held = new Map<string, (res: HttpResponse) => void>();
+    const { adapter, rerender } = renderWithBrume(<CustomPageView page={page([revenue()])} />, {
+      url: '/admin/report',
+      respond: (req) =>
+        new Promise<HttpResponse>((resolve) => {
+          held.set(/metric\[revenue\]=(\d+)/.exec(req.url)?.[1] ?? '7', resolve);
+        }),
+    });
+    await pick('近 30 天');
+    // The Grid visits page 2 before the pick answers; the address does not carry the pick yet.
+    act(() => adapter.visit('/admin/report?page=2'));
+    rerender(<CustomPageView page={page([revenue('7', { props: { value: 121 } })])} />);
+    await act(async () => {});
+    expect(requests(adapter)).toHaveLength(1);
+    expect(requests(adapter)[0]?.signal?.aborted).toBe(false);
+    expect(selected()).toContain('近 30 天');
+    expect(card().getAttribute('aria-busy')).toBe('true');
+    await act(async () => held.get('30')?.(answer(revenue('30'))));
+    expect(shows('480')).toBe(true);
+    expect(selected()).toContain('近 30 天');
+    expect(replaced(adapter)).toEqual(['/admin/report?page=2&metric[revenue]=30']);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('a pick that fails after a reload it outlived runs the catch-up it held back', async () => {
+    const held = new Map<string, (res: HttpResponse) => void>();
+    const { adapter, rerender } = renderWithBrume(<CustomPageView page={page([revenue()])} />, {
+      url: '/admin/report',
+      respond: (req) =>
+        new Promise<HttpResponse>((resolve) => {
+          held.set(/metric\[revenue\]=(\d+)/.exec(req.url)?.[1] ?? '7', resolve);
+        }),
+    });
+    await pick('近 30 天');
+    // Back to an entry whose address says 365 but whose props are the first load's.
+    act(() => adapter.visit('/admin/report?metric[revenue]=365'));
+    rerender(<CustomPageView page={page([revenue('7')])} />);
+    await act(async () => {});
+    expect(requests(adapter)).toHaveLength(1);
+    await act(async () => held.get('30')?.({ status: 500, data: {} }));
+    expect(toastError).toHaveBeenCalledTimes(1);
+    expect(requests(adapter).map((r) => r.url)).toEqual([
+      '/admin/report?metric[revenue]=30',
+      '/admin/report?metric[revenue]=365',
+    ]);
+    await act(async () => held.get('365')?.(answer(revenue('365'))));
+    expect(shows('5,800')).toBe(true);
+    expect(selected()).toContain('近一年');
+    expect(adapter.currentUrl()).toBe('/admin/report?metric[revenue]=365');
+  });
+
+  it("picking the node's own range while a catch-up is in flight leaves card and address agreeing", async () => {
+    const { adapter } = renderWithBrume(<CustomPageView page={page([revenue('7')])} />, {
+      url: '/admin/report?q=a&metric[revenue]=30#h',
+      respond: () => new Promise<HttpResponse>(() => {}),
+    });
+    await waitFor(() => expect(requests(adapter)).toHaveLength(1));
+    expect(selected()).toContain('近 30 天');
+    await pick('近 7 天');
+    expect(requests(adapter)[0]?.signal?.aborted).toBe(true);
+    expect(requests(adapter)).toHaveLength(1);
+    expect(selected()).toContain('近 7 天');
+    expect(card().getAttribute('aria-busy')).toBeNull();
+    expect(shows('120')).toBe(true);
+    expect(replaced(adapter)).toEqual(['/admin/report?q=a#h']);
+    expect(adapter.currentUrl()).toBe('/admin/report?q=a#h');
+  });
+
   it('a card inside a tab that was not open switches once the tab opens', async () => {
     const tabs: PageNode = {
       type: 'tabs',
