@@ -4,6 +4,7 @@ import {
   type MetricNode,
   type MetricResponse,
   metricRangeUrl,
+  readMetricRange,
   SCHEMA_VERSION,
   validateMetricResponse,
 } from '@brume-ui/brume-schema';
@@ -147,8 +148,10 @@ export function useMetricRange(node: MetricNode): MetricRangeState {
           inflight.current = null;
           setShown((prev) => ({ ...prev, node: (res.data as MetricResponse).node }));
           setPending(null);
-          // Built from the address as it is now: a tab switched meanwhile keeps its hash.
-          adapter.replaceUrl?.(metricRangeUrl(adapter.currentUrl(), key, range, defaultRange));
+          // Built from the address as it is now: a tab switched meanwhile keeps its hash. A
+          // catch-up switch (below) finds the address already saying so: nothing to replace.
+          const next = metricRangeUrl(adapter.currentUrl(), key, range, defaultRange);
+          if (next !== adapter.currentUrl()) adapter.replaceUrl?.(next);
         })
         .catch(() => {
           clearTimeout(timer);
@@ -157,6 +160,18 @@ export function useMetricRange(node: MetricNode): MetricRangeState {
     },
     [adapter, cancel],
   );
+
+  // A node can disagree with the address it is shown at: Inertia restores a history entry (Back)
+  // with the props of its first load, while `replaceUrl` already rewrote its address. When a node
+  // arrives, the range the address names (or the default when it names none) wins, if the card
+  // offers it: the same switch as a pick, so a failure puts the node's range back with a toast.
+  // Only on a new node, and `select` asks nothing when the range is already shown: no loop.
+  useEffect(() => {
+    if (!node.ranges) return;
+    const wanted = readMetricRange(adapter.currentUrl(), node.key) ?? node.defaultRange;
+    if (wanted === undefined || !node.ranges.some((r) => r.value === wanted)) return;
+    select(wanted);
+  }, [adapter, node, select]);
 
   return {
     node: pending === null ? current.node : { ...current.node, range: pending },

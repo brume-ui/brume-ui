@@ -158,11 +158,37 @@ describe('metric node', () => {
       <CustomPageView page={page([revenue('7', { props: undefined, error: true })])} />,
       { url: '/admin/report', respond: serve },
     );
-    expect(within(card()).getByRole('alert').textContent).toBe('資料載入失敗');
+    expect(within(card()).getByRole('status').textContent).toBe('資料載入失敗');
     await pick('近 30 天');
     await waitFor(() => expect(shows('480')).toBe(true));
-    expect(within(card()).queryByRole('alert')).toBeNull();
+    expect(within(card()).queryByRole('status')).toBeNull();
     expect(replaced(adapter)).toEqual(['/admin/report?metric[revenue]=30']);
+  });
+
+  it('a card whose chart throws while drawing shows its error state; the page and the switch live on', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // `style: 'currency'` without `currency` makes Intl.NumberFormat throw a TypeError.
+    const bad = revenue('7', { props: { value: 1, format: { style: 'currency' } } });
+    const other: MetricNode = {
+      type: 'metric',
+      kind: 'stat',
+      key: 'b',
+      title: '訂單',
+      props: { value: 9 },
+    };
+    renderWithBrume(<CustomPageView page={page([bad, other])} />, {
+      url: '/admin/report',
+      respond: serve,
+    });
+    const [first, second] = [...document.querySelectorAll<HTMLElement>('[data-metric-card]')];
+    expect(within(first as HTMLElement).getByRole('status').textContent).toBe('資料載入失敗');
+    expect(within(second as HTMLElement).queryAllByText('9').length).toBeGreaterThan(0);
+    expect(within(second as HTMLElement).queryByText('資料載入失敗')).toBeNull();
+    // Another range draws again.
+    await pick('近 30 天', first);
+    await waitFor(() => expect(within(first as HTMLElement).queryAllByText('480').length).toBe(1));
+    expect(within(first as HTMLElement).queryByText('資料載入失敗')).toBeNull();
+    quiet.mockRestore();
   });
 
   it('switching asks the page url for this card only, then swaps it and replaces the address', async () => {
@@ -383,6 +409,82 @@ describe('metric node', () => {
     await pick('近 30 天', first);
     await waitFor(() => expect(within(first as HTMLElement).queryAllByText('480').length).toBe(1));
     expect(within(second as HTMLElement).queryAllByText('9').length).toBeGreaterThan(0);
+    expect(requests(adapter)).toHaveLength(1);
+  });
+
+  it('a node behind the address (Back after a switch) switches to the range the address names', async () => {
+    const { adapter } = renderWithBrume(<CustomPageView page={page([revenue('7')])} />, {
+      url: '/admin/report?q=a&metric[revenue]=30#h',
+      respond: serve,
+    });
+    await waitFor(() => expect(shows('480')).toBe(true));
+    expect(requests(adapter)).toHaveLength(1);
+    expect(requests(adapter)[0]).toMatchObject({
+      url: '/admin/report?q=a&metric[revenue]=30',
+      headers: { 'X-Brume-Metric': 'revenue' },
+    });
+    expect(selected()).toContain('近 30 天');
+    // The address already says so: nothing to replace.
+    expect(replaced(adapter)).toEqual([]);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('a history entry restored with stale props switches again (Inertia popstate)', async () => {
+    const { adapter, rerender } = renderWithBrume(<CustomPageView page={page([revenue('7')])} />, {
+      url: '/admin/report',
+      respond: serve,
+    });
+    expect(requests(adapter)).toHaveLength(0);
+    // Back to an entry whose address says 365 but whose page props are the first load's.
+    act(() => adapter.visit('/admin/report?metric[revenue]=365'));
+    rerender(<CustomPageView page={page([revenue('7')])} />);
+    await waitFor(() => expect(shows('5,800')).toBe(true));
+    expect(requests(adapter).map((r) => r.url)).toEqual(['/admin/report?metric[revenue]=365']);
+  });
+
+  it('an address without metric[key] brings a non-default node back to the default', async () => {
+    const { adapter } = renderWithBrume(<CustomPageView page={page([revenue('30')])} />, {
+      url: '/admin/report?q=a',
+      respond: serve,
+    });
+    await waitFor(() => expect(shows('120')).toBe(true));
+    expect(requests(adapter).map((r) => r.url)).toEqual(['/admin/report?q=a']);
+    expect(selected()).toContain('近 7 天');
+  });
+
+  it.each([
+    ['a range the card does not offer', '/admin/report?metric[revenue]=999'],
+    ['the range the node already has', '/admin/report?metric[revenue]=7'],
+    ['another card only', '/admin/report?metric[orders]=30'],
+  ])('an address with %s asks nothing', async (_, url) => {
+    const { adapter } = renderWithBrume(<CustomPageView page={page([revenue('7')])} />, {
+      url,
+      respond: serve,
+    });
+    await act(async () => {});
+    expect(requests(adapter)).toHaveLength(0);
+    expect(shows('120')).toBe(true);
+  });
+
+  it('a card without ranges ignores metric[key] in the address', async () => {
+    const plain: MetricNode = { type: 'metric', kind: 'stat', key: 'revenue', title: '營收' };
+    const { adapter } = renderWithBrume(
+      <CustomPageView page={page([{ ...plain, props: { value: 3 } }])} />,
+      { url: '/admin/report?metric[revenue]=30', respond: serve },
+    );
+    await act(async () => {});
+    expect(requests(adapter)).toHaveLength(0);
+  });
+
+  it('a failed catch-up switch puts the node range back with a toast, and does not retry', async () => {
+    const { adapter } = renderWithBrume(<CustomPageView page={page([revenue('7')])} />, {
+      url: '/admin/report?metric[revenue]=30',
+      respond: () => ({ status: 500, data: {} }),
+    });
+    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
+    expect(selected()).toContain('近 7 天');
+    expect(shows('120')).toBe(true);
+    await act(async () => {});
     expect(requests(adapter)).toHaveLength(1);
   });
 
