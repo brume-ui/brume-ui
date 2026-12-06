@@ -103,8 +103,32 @@ describe('MetricCard', () => {
       </MetricCard>,
     );
     expect(screen.getByText('資料載入失敗')).toBeTruthy();
+    // Polite: failed cards on a page do not interrupt as alerts.
+    expect(screen.getByRole('status').textContent).toBe('資料載入失敗');
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText('不該出現')).toBeNull();
     expect(screen.getByRole('combobox', { name: '統計區間' })).toBeTruthy();
+  });
+
+  it('each selector is described by its card title, with the same name and no visible change', () => {
+    renderCard(
+      <>
+        <MetricCard title="營收" ranges={RANGES} range="7" onRangeChange={() => {}}>
+          x
+        </MetricCard>
+        <MetricCard title="訂單" ranges={RANGES} range="7" onRangeChange={() => {}}>
+          y
+        </MetricCard>
+      </>,
+    );
+    const [a, b] = screen.getAllByRole('combobox', { name: '統計區間' });
+    const describedBy = (el?: HTMLElement) =>
+      document.getElementById(el?.getAttribute('aria-describedby') ?? '');
+    expect(describedBy(a)?.textContent).toBe('營收');
+    expect(describedBy(b)?.textContent).toBe('訂單');
+    // Only the heading shows the title; the description source is hidden.
+    expect(describedBy(a)?.hidden).toBe(true);
+    expect(screen.getAllByRole('heading', { name: '營收' })).toHaveLength(1);
   });
 
   it('error body takes minBodyHeight', () => {

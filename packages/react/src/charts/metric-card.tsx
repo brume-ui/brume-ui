@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { cn } from '../cn';
 import { Select } from '../components/select';
 import { Card } from '../layout/card';
@@ -51,10 +51,13 @@ export function MetricCard({
   className,
 }: MetricCardProps) {
   const { t } = useBrume();
+  const titleId = useId();
+  // Every card's selector is named 「統計區間」; the card title, hidden, is its description.
   const tools =
     ranges && ranges.length > 0 ? (
       <Select
         aria-label={t('metric.range')}
+        aria-describedby={titleId}
         options={ranges}
         value={range}
         onValueChange={(v) => onRangeChange?.(v)}
@@ -64,6 +67,11 @@ export function MetricCard({
 
   return (
     <div data-metric-card="" aria-busy={busy || undefined} className={cn('br:min-w-0', className)}>
+      {tools ? (
+        <span id={titleId} hidden>
+          {title}
+        </span>
+      ) : null}
       <Card title={title} description={description} tools={tools}>
         <div
           data-metric-body=""
@@ -74,8 +82,9 @@ export function MetricCard({
           )}
           style={minBodyHeight ? { minHeight: minBodyHeight } : undefined}
         >
+          {/* A status, not an alert: a page with failed cards does not interrupt on load. */}
           {error ? (
-            <p role="alert" className="br:m-0 br:text-sm br:text-text-muted">
+            <p role="status" className="br:m-0 br:text-sm br:text-text-muted">
               {t('metric.error')}
             </p>
           ) : (
