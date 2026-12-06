@@ -35,6 +35,7 @@ const revenue = (range = '7', extra: Partial<MetricNode> = {}): MetricNode => ({
   title: '營收',
   ranges: RANGES,
   range,
+  defaultRange: '7',
   props: { value: VALUES[range] ?? 0 },
   ...extra,
 });
@@ -215,25 +216,15 @@ describe('metric node', () => {
     expect(shows('120')).toBe(true);
   });
 
-  it('a range the server refused in the url still teaches the default', async () => {
-    const { adapter } = renderWithBrume(<CustomPageView page={page([revenue('7')])} />, {
-      url: '/admin/report?metric[revenue]=999',
-      respond: serve,
-    });
-    await pick('近 30 天');
-    await waitFor(() => expect(replaced(adapter)).toHaveLength(1));
-    await pick('近 7 天');
-    await waitFor(() => expect(replaced(adapter)).toHaveLength(2));
-    expect(replaced(adapter)).toEqual(['/admin/report?metric[revenue]=30', '/admin/report']);
-  });
-
-  it('opened at a non-default range, the default is unknown, so every range is written', async () => {
+  it('opened at a non-default range, switching to the default takes metric[key] out', async () => {
     const { adapter } = renderWithBrume(<CustomPageView page={page([revenue('30')])} />, {
-      url: '/admin/report?metric[revenue]=30',
+      url: '/admin/report?q=a&metric[revenue]=30#h',
       respond: serve,
     });
     await pick('近 7 天');
-    await waitFor(() => expect(replaced(adapter)).toEqual(['/admin/report?metric[revenue]=7']));
+    await waitFor(() => expect(replaced(adapter)).toEqual(['/admin/report?q=a#h']));
+    expect(requests(adapter).map((r) => r.url)).toEqual(['/admin/report?q=a']);
+    expect(shows('120')).toBe(true);
   });
 
   it('the default survives a reload of the page envelope (an embedded Grid paging)', async () => {
@@ -319,7 +310,8 @@ describe('metric node', () => {
     ],
     [
       'a card without ranges',
-      () => answer({ ...revenue('30'), ranges: undefined, range: undefined }),
+      () =>
+        answer({ ...revenue('30'), ranges: undefined, range: undefined, defaultRange: undefined }),
       '操作沒有完成，請稍後再試一次。',
     ],
     [

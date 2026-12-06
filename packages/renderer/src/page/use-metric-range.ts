@@ -4,7 +4,6 @@ import {
   type MetricNode,
   type MetricResponse,
   metricRangeUrl,
-  readMetricRange,
   SCHEMA_VERSION,
   validateMetricResponse,
 } from '@brume-ui/brume-schema';
@@ -24,34 +23,16 @@ interface Shown {
   base: MetricNode;
   /** What is shown: `base`, or the answer of the last successful switch. */
   node: MetricNode;
-  /** The card's default range, left out of the address; null when it cannot be known. */
-  defaultRange: string | null;
 }
 
 /**
  * What each card showed, per adapter and per page path + key, so a card that unmounts and mounts
- * again on the same page (a Grid tab is remounted on every visit) keeps its switched range, and a
- * reloaded envelope keeps the default learnt on first load.
+ * again on the same page (a Grid tab is remounted on every visit) keeps its switched range.
  */
 const memory = new WeakMap<object, Map<string, Shown>>();
 
 const slotOf = (adapter: BrumeAdapter, key: string) =>
   `${adapter.currentUrl().split(/[?#]/)[0]}\u0000${key}`;
-
-/**
- * The default is the first-load range when the address asked none (or asked one the server
- * refused). An address that names the shown range hides the default: then every range is written.
- */
-function learnDefault(node: MetricNode, url: string): string | null {
-  if (!node.ranges || node.range === undefined) return null;
-  const asked = readMetricRange(url, node.key);
-  return asked === null || asked !== node.range ? node.range : null;
-}
-
-/** `metricRangeUrl` with an unknown default: the range is always written. */
-function rangeUrl(url: string, key: string, range: string, defaultRange: string | null): string {
-  return metricRangeUrl(url, key, range, defaultRange ?? `${range}\u0000`);
-}
 
 const withoutHash = (url: string) => url.split('#')[0] ?? url;
 
@@ -84,23 +65,14 @@ export function useMetricRange(node: MetricNode): MetricRangeState {
   const slot = slotOf(adapter, node.key);
   const [shown, setShown] = useState<Shown>(() => {
     const kept = memory.get(adapter)?.get(slot);
-    if (kept?.base === node) return kept;
-    return {
-      base: node,
-      node,
-      defaultRange: kept?.defaultRange ?? learnDefault(node, adapter.currentUrl()),
-    };
+    return kept?.base === node ? kept : { base: node, node };
   });
   const [pending, setPending] = useState<string | null>(null);
 
   // A reloaded envelope (a Grid visit, a save) brings a new node: it is the truth now.
   let current = shown;
   if (shown.base !== node) {
-    current = {
-      base: node,
-      node,
-      defaultRange: shown.defaultRange ?? learnDefault(node, adapter.currentUrl()),
-    };
+    current = { base: node, node };
     setShown(current);
   }
 
@@ -143,7 +115,8 @@ export function useMetricRange(node: MetricNode): MetricRangeState {
         return;
       }
       const { key } = from.node;
-      const { defaultRange } = from;
+      // The declared default stays out of the address (a ranged node always has one).
+      const defaultRange = from.node.defaultRange ?? null;
       const controller = new AbortController();
       const stale = () => controller.signal.aborted;
       const fail = (message: string) => {
@@ -162,7 +135,7 @@ export function useMetricRange(node: MetricNode): MetricRangeState {
       adapter
         .request<unknown>({
           method: 'get',
-          url: withoutHash(map(rangeUrl(adapter.currentUrl(), key, range, defaultRange))),
+          url: withoutHash(map(metricRangeUrl(adapter.currentUrl(), key, range, defaultRange))),
           signal: controller.signal,
           headers: { [METRIC_HEADER]: key },
         })
@@ -175,7 +148,7 @@ export function useMetricRange(node: MetricNode): MetricRangeState {
           setShown((prev) => ({ ...prev, node: (res.data as MetricResponse).node }));
           setPending(null);
           // Built from the address as it is now: a tab switched meanwhile keeps its hash.
-          adapter.replaceUrl?.(rangeUrl(adapter.currentUrl(), key, range, defaultRange));
+          adapter.replaceUrl?.(metricRangeUrl(adapter.currentUrl(), key, range, defaultRange));
         })
         .catch(() => {
           clearTimeout(timer);

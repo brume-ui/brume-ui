@@ -135,6 +135,7 @@ describe('BrumeRemotePage', () => {
         { value: '30', label: '近 30 天' },
       ],
       range,
+      defaultRange: '7',
       props: { value },
     });
     const { request } = mount(
