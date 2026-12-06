@@ -32,6 +32,19 @@ describe('StatCard', () => {
     expect(within(card).getByText('NT$1,284,000').className).toContain('sr-only');
   });
 
+  it('bare: no frame of its own, the label kept for assistive tech only', () => {
+    const { container } = renderCard(
+      <StatCard label="本月營收" value={12} trend={[1, 2, 3]} bare animate={false} />,
+    );
+    const card = screen.getByRole('group', { name: '本月營收' });
+    expect(card.className).not.toContain('br:shadow-flat');
+    expect(card.className).not.toContain('br:p-5');
+    expect(screen.getByText('本月營收').className).toContain('br:sr-only');
+    const framed = renderCard(<StatCard label="訂單" value={1} animate={false} />);
+    expect(framed.getByRole('group', { name: '訂單' }).className).toContain('br:shadow-flat');
+    expect(container.querySelector('[data-stat-card]')).not.toBeNull();
+  });
+
   it('shows a rise with an up icon, a plus sign and words, not colour alone', () => {
     const { container } = renderCard(
       <StatCard

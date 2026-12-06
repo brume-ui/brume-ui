@@ -38,6 +38,11 @@ export interface StatCardProps {
   loading?: boolean;
   /** Value rolls in and the sparkline draws on mount. Default true; off under reduced motion. */
   animate?: boolean;
+  /**
+   * Inside a titled card (`MetricCard`): no frame of its own, and the label is kept for assistive
+   * tech only, since the card's title already shows it.
+   */
+  bare?: boolean;
   className?: string;
 }
 
@@ -65,6 +70,7 @@ export function StatCard({
   hint,
   loading = false,
   animate,
+  bare = false,
   className,
 }: StatCardProps) {
   const { t, locale } = useBrume();
@@ -130,12 +136,14 @@ export function StatCard({
       aria-labelledby={labelId}
       aria-busy={loading || undefined}
       className={cn(
-        'br:flex br:min-w-0 br:flex-col br:gap-3 br:rounded-card br:bg-surface br:p-5 br:shadow-flat br:transition-shadow br:duration-base br:ease-out br:hover:shadow-row',
+        'br:flex br:min-w-0 br:flex-col br:gap-3',
+        !bare &&
+          'br:rounded-card br:bg-surface br:p-5 br:shadow-flat br:transition-shadow br:duration-base br:ease-out br:hover:shadow-row',
         className,
       )}
       data-stat-card=""
     >
-      <p id={labelId} className="br:m-0 br:text-sm br:text-text-muted">
+      <p id={labelId} className={bare ? 'br:sr-only' : 'br:m-0 br:text-sm br:text-text-muted'}>
         {label}
       </p>
       <div className="br:min-w-0 br:text-[1.75rem] br:font-semibold br:leading-9 br:text-text">
