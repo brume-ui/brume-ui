@@ -376,6 +376,47 @@ export const DEMO_FEATURES: DemoFeature[] = [
       'brume-ui:packages/renderer/src/grid/tools; brume-ui:packages/react/src/components/data-table.tsx',
     ],
   })),
+  ...(
+    [
+      {
+        id: 'metrics.cards',
+        title: '統計卡片：每一種圖與區間切換',
+        summary:
+          '伺服器宣告的統計卡片：數字、折線、長條、環圈與單環／三環進度；三張有區間切換器，一張在錯誤狀態，一張字串全是標記。',
+        href: '#/metrics',
+        steps: [
+          '把「營收」切到「近 1 年」，只有這張卡片更新；看底部請求紀錄與目前位址。',
+          '把「各通路營收」切到「會失敗的區間」：卡片退回原區間並出現錯誤通知。',
+          '「退貨率」是錯誤狀態卡片，用鍵盤從區間選單選「近 30 天」讓它載入資料。',
+        ],
+        expected:
+          '切換只請求並更新那一張卡片，位址用 replaceUrl 更新、沒有新增歷史紀錄；預設區間不寫進位址；失敗時區間與資料回到原樣；標記以文字顯示。',
+      },
+      {
+        id: 'metrics.url',
+        title: '統計卡片：位址上的區間與列表查詢',
+        summary:
+          '開在 metric[revenue]=30 與已付款篩選、第 2 頁、「訂單列表」分頁；切換卡片與列表翻頁互不蓋掉對方的查詢參數。',
+        href: '#/metrics?at=%2Fadmin%2Fmetrics%3Ffilter%5Bstatus%5D%3Dpaid%26page%3D2%26metric%5Brevenue%5D%3D30%23tabs%3Dsecond',
+        steps: [
+          '在「訂單列表」分頁翻到第 3 頁，查看位址仍帶著 metric[revenue]=30。',
+          '切回「統計」分頁，把「營收」切到預設的「近 7 天」，查看位址少了 metric[revenue]，篩選、頁碼與 hash 不變。',
+          '按「重新載入此頁」，卡片停在位址所要的區間。',
+        ],
+        expected:
+          '列表的篩選與頁碼和統計卡片的區間各自保留；預設區間不出現在位址；重新載入後卡片仍在位址要求的區間。',
+      },
+    ] as const
+  ).map((item) => ({
+    ...item,
+    steps: [...item.steps],
+    category: 'data' as const,
+    persistence: 'memory' as const,
+    sources: [
+      'brume-ui:apps/playground/src/pages/metrics.tsx; brume-ui:apps/playground/src/pages/metrics-data.ts; brume-ui:apps/playground/src/pages/metrics-mock.ts',
+      'brume-ui:packages/renderer/src/page/metric-node.tsx; brume-ui:packages/renderer/src/page/use-metric-range.ts',
+    ],
+  })),
   {
     id: 'component.button',
     category: 'controls',

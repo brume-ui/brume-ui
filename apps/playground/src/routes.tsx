@@ -31,6 +31,7 @@ import { GridOrderingPage } from './pages/grid-ordering';
 import { InputsPage } from './pages/inputs';
 import { AppShellPage, CardPage, PageHeaderPage } from './pages/layout';
 import { ListLayoutPage, ListToolsPage, ListUnsafePage } from './pages/list-tools';
+import { MetricsPage } from './pages/metrics';
 import { MotionPage } from './pages/motion';
 import { ConfirmPage, DialogPage, MenusPage, ToastPage } from './pages/overlays';
 import { PageDemoPage } from './pages/page-demo';
@@ -120,6 +121,7 @@ export const ROUTES: Route[] = [
     Component: ListUnsafePage,
     ownsGuide: true,
   },
+  { name: 'metrics', title: '統計卡片 · 區間切換', Component: MetricsPage, ownsGuide: true },
   { name: 'grid', title: 'Grid（訂單）', Component: GridPage, ownsGuide: true },
   { name: 'grid-empty', title: 'Grid（空）', Component: GridEmptyPage, ownsGuide: true },
   { name: 'error-page', title: '錯誤頁', Component: ErrorPagePage },
