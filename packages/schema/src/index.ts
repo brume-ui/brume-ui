@@ -33,6 +33,7 @@ export {
   type FieldDef,
   FieldDefSchema,
   type ListboxFieldDef,
+  type PermissionsFieldDef,
   type PlainFieldDef,
   PlainFieldDefSchema,
   type RelationFieldDef,
@@ -137,6 +138,18 @@ export {
   validateMetricRules,
   validatePageRules,
 } from './page-rules';
+export {
+  BUILT_IN_ABILITIES,
+  PERMISSION_NAME,
+  type PermissionAbility,
+  PermissionAbilitySchema,
+  type PermissionCatalog,
+  PermissionCatalogSchema,
+  type PermissionResource,
+  PermissionResourceSchema,
+  permissionName,
+  validatePermissionCatalog,
+} from './permissions';
 export { type ActionDef, ActionDefSchema } from './protocol/action';
 export {
   type CellContent,

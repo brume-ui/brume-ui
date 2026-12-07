@@ -63,6 +63,7 @@
 | `list`                                                 | `string[]`，順序保留，可重複                                  |
 | `autocomplete`                                         | string 或 `null`，與 `text` 相同；建議不限制輸入值            |
 | `tree`                                                 | `string[]`，節點 id，依樹的深度優先順序                       |
+| `permissions`                                          | `string[]`，完整權限名稱，見 permissions.md                   |
 | `multipleSelect`（`appearance: 'listbox'`）            | `string[]`，與一般 `multipleSelect` 相同                      |
 | `captcha`                                              | 使用者輸入的字串；不屬於儲存的屬性，只由伺服器驗證            |
 | `embeds`                                               | 物件                                                          |
@@ -238,6 +239,7 @@
 - `{ type: 'keyValue', keyLabel?, valueLabel?, max? }`：值是 `{ key, value }[]`，用陣列而不是物件，傳輸時順序才不會丟，空值也不會在 `{}` 與 `[]` 之間漂移。最多 200 組（`max` 可再調低），key 最長 255 字、value 最長 65,535 字。**儲存**時是單一 `array`／`json` cast 屬性裡的 JSON 物件 `{ "k": "v" }`（與 Dcat 相容），空值存 `{}`。順序只在文字型欄位（`text` 等，搭配 `array`／`json` cast）裡保留；原生 JSON 欄位（MySQL `json`、PostgreSQL `jsonb`）會依資料庫自己的順序回傳 key，與 Dcat 相同。讀取接受物件、清單（key 變成 `"0"`、`"1"`…）、`[]` 與 `null`。key 會去除前後空白、不可為空、不可重複（無論有沒有宣告規則）；value 一律是字串，空值保留為 `""`。看起來像數字的 key（`"1"`）仍是 key，儲存的 JSON 永遠是物件。
 - `{ type: 'list', min?, max?, maxLength?, sortable? }`：值是 `string[]`，順序保留、可重複，最多 500 項。**儲存**為 JSON 清單。只含空白的項目在儲存時（瀏覽器與伺服器）丟棄；`min`／`max` 計算保留下來的項目，`maxLength` 限制每一項（預設 255）。`min > max` 是宣告階段的錯誤，不是 schema 的錯誤。
 - `{ type: 'autocomplete', options?, remote?, minLength?, maxLength? }`：值是 `string | null`，與 `text` 相同（空白 → `null`）。建議永遠不限制輸入值：沒有符合的文字照輸入儲存。靜態 `options` 是 `string[]`（最多 500 項），屬於 `PlainFieldDef`（排在 `plainFields` 最後）；`remote` 變體不是。`options` 與 `remote` 擇一。
+- `{ type: 'permissions', catalog, locked? }`：權限矩陣，值是完整權限名稱的 `string[]`。`catalog` 的形狀、名稱規則與「伺服器省略、前端不判斷」的原則見 [permissions.md](./permissions.md)。不是 `PlainFieldDef`，不能出現在 Action 輸入欄位、快速新增或 `upload.extra`。
 - `{ type: 'tree', options, mode, expanded? }`：`options` 是攤平、深度優先的 `{ value, label, depth, disabled? }[]`，`depth` 0 為根，最多 2,000 個節點、深度最多 20。值是節點 id 的 `string[]`。`mode: 'leaves'`（預設行為：父子連動，只儲存葉節點，與 Dcat 預設相同）、`'all'`（連動，每個完全勾選的節點都儲存，包含父節點）、`'independent'`（不連動，恰為勾選的節點）。伺服器每次寫入與讀取都會正規化到欄位的 mode：`leaves` 下儲存的父節點 id 展開為其葉節點；`all` 下葉節點全部在內的父節點會補上；讀取時未知 id 丟棄，寫入時未知 id 拒絕。儲存順序是樹的深度優先順序。
 - `multipleSelect` 的 `appearance: 'listbox'`：以清單框呈現，值仍是 `string[]`；只接受靜態 `options`，不可與 `remote` 同用。
 - `repeater` 的 `layout?: 'stack' | 'table'`：省略時為 `'stack'`。`'table'` 只允許欄位節點作為直接子節點（不可有 `section`、`row`、`columns`、`block`、`embeds`、`fieldset`、`group`，也不可在欄內放 repeater／relation／upload／richText／keyValue／list／tree／custom，或 `appearance: 'listbox'` 的 `multipleSelect`）。這條規則由宣告檢查（伺服器與 renderer）強制，不在 JSON Schema 內。

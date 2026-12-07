@@ -1,5 +1,10 @@
 import { type TProperties, type TRef, type TSchema, Type } from '@sinclair/typebox';
 import { type ComponentRef, ComponentRefSchema } from '../component-ref';
+import {
+  type PermissionCatalog,
+  PermissionCatalogSchema,
+  PermissionNameSchema,
+} from '../permissions';
 import { type Option, OptionSchema } from '../protocol/display';
 import { type OptionItem, OptionItemSchema } from '../protocol/options';
 import {
@@ -157,6 +162,13 @@ export type CustomFieldDef = FieldBase & {
 };
 /** Form-page only: the typed answer is validated server-side and never saved. */
 export type CaptchaFieldDef = FieldBase & { type: 'captcha'; src: string };
+/** 值是完整權限名稱的 `string[]`（`<resource.key>.<ability.key>`）；不是 PlainFieldDef */
+export type PermissionsFieldDef = FieldBase & {
+  type: 'permissions';
+  catalog: PermissionCatalog;
+  /** 編輯者不可切換的權限名稱 */
+  locked?: string[];
+};
 type MapFieldOptions = {
   type: 'map';
   /** px，整數 160–800；省略為 320 */
@@ -183,6 +195,7 @@ export type FieldDef =
   | RepeaterFieldDef
   | CustomFieldDef
   | CaptchaFieldDef
+  | PermissionsFieldDef
   /** 值是 `{ key, value }[]`（保序的配對） */
   | (FieldBase & {
       type: 'keyValue';
@@ -481,6 +494,10 @@ export const FieldDefRaw = Type.Union(
       displayOnly: Type.Optional(Type.Boolean()),
     }),
     variant(literals('captcha'), { src: Type.String() }),
+    variant(literals('permissions'), {
+      catalog: PermissionCatalogSchema,
+      locked: Type.Optional(Type.Array(PermissionNameSchema)),
+    }),
     variant(literals('keyValue'), {
       keyLabel: Type.Optional(Type.String()),
       valueLabel: Type.Optional(Type.String()),

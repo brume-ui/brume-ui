@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "form",
+    "title": "編輯角色",
+    "formId": "roles",
+    "name": "角色",
+    "mode": "create",
+    "form": {
+      "layout": "stacked",
+      "nodes": [
+        {
+          "type": "field",
+          "field": {
+            "type": "permissions",
+            "name": "permissions",
+            "label": "權限",
+            "catalog": {
+              "resources": [
+                {
+                  "key": "Orders",
+                  "label": "訂單",
+                  "abilities": [
+                    {
+                      "key": "view"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "values": {},
+    "submit": {
+      "method": "post",
+      "url": "/admin/roles",
+      "label": "儲存"
+    },
+    "after": {
+      "options": ["list"],
+      "default": "list"
+    },
+    "presentation": "page",
+    "size": "lg",
+    "listUrl": "/admin/roles"
+  }
+}

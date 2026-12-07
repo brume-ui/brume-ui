@@ -11,6 +11,7 @@ import {
   validateListRules,
   validatePageRules,
 } from './page-rules';
+import { permissionCatalogRules } from './permissions';
 import { FragmentResponseSchema } from './protocol/fragment';
 
 export const BrumePageSchema = Type.Union([
@@ -82,6 +83,9 @@ function fieldErrors(field: unknown, path: string): string[] {
   if (!isRecord(field)) return [];
   return [
     ...treeOptionErrors(field, path),
+    ...(field.type === 'permissions'
+      ? permissionCatalogRules(field.catalog, `${path}/catalog`)
+      : []),
     // repeater rows, relation row fields and upload extras hold nested declarations
     ...nodeErrors(field.nodes, `${path}/nodes`),
     ...nodeErrors(field.fields, `${path}/fields`),

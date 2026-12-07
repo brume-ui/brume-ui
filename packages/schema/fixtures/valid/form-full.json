@@ -499,6 +499,24 @@
                 {
                   "type": "field",
                   "field": {
+                    "type": "permissions",
+                    "name": "grants",
+                    "label": "權限",
+                    "catalog": {
+                      "resources": [
+                        {
+                          "key": "orders",
+                          "label": "訂單",
+                          "abilities": [{ "key": "view" }, { "key": "refund", "label": "退款" }]
+                        }
+                      ]
+                    },
+                    "locked": ["orders.view"]
+                  }
+                },
+                {
+                  "type": "field",
+                  "field": {
                     "type": "keyValue",
                     "name": "headers",
                     "label": "標頭",
