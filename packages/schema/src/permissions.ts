@@ -1,5 +1,6 @@
 import { type Static, Type } from '@sinclair/typebox';
 import { TypeCompiler } from '@sinclair/typebox/compiler';
+import type { ValidationResult } from './page';
 
 /** 權限名稱 `<資源>.<動作>`：小寫、點分隔、至少兩段（資源 key 可含點）。後端以同一條規則檢查。 */
 export const PERMISSION_NAME = /^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$/;
@@ -38,8 +39,6 @@ export const PermissionNameSchema = Type.String({ pattern: PERMISSION_NAME_PATTE
 
 export const permissionName = (resource: string, ability: string): string =>
   `${resource}.${ability}`;
-
-type ValidationResult = { ok: true } | { ok: false; errors: string[] };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);

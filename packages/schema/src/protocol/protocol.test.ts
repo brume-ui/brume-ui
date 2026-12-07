@@ -49,6 +49,7 @@ const ORDER = [
   'FilterInput',
   'InlineEditor',
   'Display',
+  'PermissionCatalog',
 ];
 
 const defs = readdirSync(pkg('fixtures/protocol')).sort();

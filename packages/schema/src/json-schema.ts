@@ -9,6 +9,7 @@ import { FormNodeSchema } from './form/layout';
 import { RelationValueSchema, RowContextSchema, RowIdentitySchema } from './form/relations';
 import { PageEnvelopeSchema } from './page';
 import { PageNodeSchema } from './page-node';
+import { PermissionCatalogSchema } from './permissions';
 import { DisplaySchema, InlineEditorSchema } from './protocol/display';
 import { FilterInputSchema } from './protocol/filter';
 import { FormSubmitRequestSchema, FormSubmitResponseSchema } from './protocol/form';
@@ -108,6 +109,7 @@ export function emitJsonSchema(): string {
       FilterInput: plain(FilterInputSchema),
       InlineEditor: plain(InlineEditorSchema),
       Display: plain(DisplaySchema),
+      PermissionCatalog: plain(PermissionCatalogSchema),
     },
   };
   return `${JSON.stringify(doc, null, 2)}\n`;

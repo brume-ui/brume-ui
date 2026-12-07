@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import Ajv2020 from 'ajv/dist/2020';
 import { describe, expect, it } from 'vitest';
 import {
   BUILT_IN_ABILITIES,
@@ -105,6 +106,31 @@ describe('validatePermissionCatalog', () => {
   it('rejects a non-object value with a readable error', () => {
     const r = validatePermissionCatalog(null);
     expect(r.ok === false && r.errors[0]).toMatch(/^\/: /);
+  });
+});
+
+describe('standalone PermissionCatalog $def in v0.json', () => {
+  const v0 = JSON.parse(
+    readFileSync(fileURLToPath(new URL('../schema/v0.json', import.meta.url)), 'utf8'),
+  ) as { $defs: Record<string, unknown> };
+  const check = new Ajv2020({ strict: true }).compile({
+    $ref: '#/$defs/PermissionCatalog',
+    $defs: v0.$defs,
+  });
+
+  it('accepts a valid catalog', () => {
+    const ok = catalog([
+      resource('shop.orders', [{ key: 'view' }, { key: 'refund', label: '退款' }]),
+    ]);
+    expect(check(ok), JSON.stringify(check.errors)).toBe(true);
+  });
+
+  it.each([
+    ['bad resource key', catalog([resource('Orders', [{ key: 'view' }])])],
+    ['empty abilities', catalog([resource('orders', [])])],
+    ['missing resources', {}],
+  ])('rejects %s', (_n, value) => {
+    expect(check(value)).toBe(false);
   });
 });
 
