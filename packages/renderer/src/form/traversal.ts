@@ -167,6 +167,7 @@ function checkTableLayout(entry: Declaration): void {
         'keyValue',
         'list',
         'tree',
+        'permissions',
         'custom',
       ].includes(field.type)
     )

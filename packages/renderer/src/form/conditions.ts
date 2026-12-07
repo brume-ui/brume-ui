@@ -72,7 +72,7 @@ export function canonicalizeFieldValue(
       value,
     };
   }
-  if (def && ['multipleSelect', 'checkbox', 'tags'].includes(def.type))
+  if (def && ['multipleSelect', 'checkbox', 'tags', 'permissions'].includes(def.type))
     return {
       valid: Array.isArray(value) && value.every((item) => typeof item === 'string'),
       value,

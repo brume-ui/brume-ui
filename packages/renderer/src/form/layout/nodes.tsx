@@ -58,6 +58,7 @@ export function isLongField(def: FieldDef): boolean {
       'keyValue',
       'list',
       'tree',
+      'permissions',
     ].includes(def.type) ||
     // The dual listbox needs the whole row for its two panes.
     (def.type === 'multipleSelect' && 'appearance' in def && def.appearance === 'listbox')

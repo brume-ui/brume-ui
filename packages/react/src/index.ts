@@ -118,6 +118,7 @@ export { NumberInput, type NumberInputProps } from './components/number-input';
 export { PageGrid, type PageGridColumn, type PageGridProps } from './components/page-grid';
 export { Pagination, type PaginationProps } from './components/pagination';
 export { PasswordInput, type PasswordInputProps } from './components/password-input';
+export { PermissionMatrix, type PermissionMatrixProps } from './components/permission-matrix';
 export {
   PillRadioGroup,
   type PillRadioGroupProps,

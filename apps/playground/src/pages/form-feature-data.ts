@@ -1,6 +1,7 @@
 import type { CustomFieldDef, FieldDef, FormNode } from '@brume-ui/brume-schema';
 import { GEOCODE_QUERIES, SHOP_POINT, storeField } from './map-demo-data';
 import { markdownField } from './markdown-demo-data';
+import { PERMISSIONS_GUIDE, PERMISSIONS_VALUE, permissionsField } from './permissions-demo-data';
 import {
   captchaField,
   iconField,
@@ -156,6 +157,7 @@ export const FIELD_EXAMPLES: { field: FieldDef; value: unknown; title: string }[
     title: '地圖位置',
   },
   { field: colorField, value: '#0091ff', title: '顏色' },
+  { field: permissionsField, value: PERMISSIONS_VALUE, title: '權限矩陣' },
   { field: telField, value: '02-2345-6789', title: '市話與分機' },
   { field: ipField, value: '192.168.1.10', title: 'IP 位址' },
   { field: rateField, value: '12.5', title: '百分比' },
@@ -297,18 +299,20 @@ const guideOf = (type: string) =>
       ? MARKDOWN_GUIDE
       : type === 'map'
         ? MAP_GUIDE
-        : type === 'color'
-          ? COLOR_GUIDE
-          : type === 'tel'
-            ? TEL_GUIDE
-            : (SMALL_FIELD_GUIDES[type] ??
-              STRUCTURAL_GUIDES[type] ?? {
-                steps: [
-                  '修改可編輯欄位，再按「儲存後繼續編輯」。',
-                  '比較目前草稿、實際請求與記憶體儲存值；唯讀欄位只供查看。',
-                ],
-                expected: '值出現在實際請求；精確數值保持字串。隱藏值仍可由草稿與請求核對。',
-              });
+        : type === 'permissions'
+          ? PERMISSIONS_GUIDE
+          : type === 'color'
+            ? COLOR_GUIDE
+            : type === 'tel'
+              ? TEL_GUIDE
+              : (SMALL_FIELD_GUIDES[type] ??
+                STRUCTURAL_GUIDES[type] ?? {
+                  steps: [
+                    '修改可編輯欄位，再按「儲存後繼續編輯」。',
+                    '比較目前草稿、實際請求與記憶體儲存值；唯讀欄位只供查看。',
+                  ],
+                  expected: '值出現在實際請求；精確數值保持字串。隱藏值仍可由草稿與請求核對。',
+                });
 export const FORM_EXAMPLES: FormExample[] = [
   ...FIELD_EXAMPLES.map(({ field, title }) => ({
     id: `form.field.${field.type}`,

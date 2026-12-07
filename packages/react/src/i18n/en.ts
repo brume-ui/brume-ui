@@ -331,4 +331,11 @@ export const en: Record<MessageKey, string> = {
   'code.label': 'Code',
   'card.toggle': 'Expand or collapse',
   'table.scrollRegion': 'Table',
+  'permissions.ability.view': 'View',
+  'permissions.ability.create': 'Create',
+  'permissions.ability.update': 'Update',
+  'permissions.ability.delete': 'Delete',
+  'permissions.ability.export': 'Export',
+  'permissions.selectAll': 'Select all',
+  'permissions.search': 'Search resources',
 };

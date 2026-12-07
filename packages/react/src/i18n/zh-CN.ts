@@ -330,4 +330,11 @@ export const zhCN: Record<MessageKey, string> = {
   'code.label': '代码',
   'card.toggle': '展开或收起',
   'table.scrollRegion': '表格',
+  'permissions.ability.view': '查看',
+  'permissions.ability.create': '新增',
+  'permissions.ability.update': '修改',
+  'permissions.ability.delete': '删除',
+  'permissions.ability.export': '导出',
+  'permissions.selectAll': '全选',
+  'permissions.search': '搜索资源',
 };

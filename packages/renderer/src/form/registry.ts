@@ -9,6 +9,7 @@ import { MapField } from './fields/map';
 import { MarkdownField } from './fields/markdown';
 import { HiddenField, ReadOnlyField, SwitchField } from './fields/misc';
 import { RangeField, SliderField } from './fields/number-like';
+import { PermissionsField } from './fields/permissions';
 import { RelationField } from './fields/relation';
 import { RepeaterField } from './fields/repeater';
 import { RichTextField } from './fields/rich-text';
@@ -63,6 +64,7 @@ registerBuiltInField('range', RangeField);
 registerBuiltInField('icon', IconField);
 registerBuiltInField('captcha', CaptchaField);
 
+registerBuiltInField('permissions', PermissionsField);
 registerBuiltInField('relation', RelationField);
 
 registerBuiltInField('repeater', RepeaterField);

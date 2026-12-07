@@ -58,6 +58,9 @@ properties only. Empty paths address the root. Prototype-related path segments
   strings (for example `"1280.50"`) or null.
 - `switch` is boolean. `select` and `radio` are string or null.
 - `multipleSelect`, `checkbox` and `tags` are `string[]`.
+- `permissions` is a `string[]` of permission names (`orders.view`). The matrix emits catalog order, then
+  names it does not know (stale or locked) in their old order; `locked` names never change. The
+  field has no visual classes here; the matrix lives in brume-react (`PermissionMatrix`).
 - Single upload is `UploadValue | null`; multiple upload is `UploadValue[]`, in
   display/sort order. Preserve the schema upload value and any `extra` object.
 - `richText` is an HTML string or null (an empty document is null); the server sanitises it on

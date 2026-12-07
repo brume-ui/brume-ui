@@ -329,4 +329,11 @@ export const zhTW = {
   'code.label': '程式碼',
   'card.toggle': '展開或收合',
   'table.scrollRegion': '表格',
+  'permissions.ability.view': '檢視',
+  'permissions.ability.create': '新增',
+  'permissions.ability.update': '修改',
+  'permissions.ability.delete': '刪除',
+  'permissions.ability.export': '匯出',
+  'permissions.selectAll': '全選',
+  'permissions.search': '搜尋資源',
 } as const;
