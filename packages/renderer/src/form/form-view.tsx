@@ -14,7 +14,11 @@ import { collectFields } from './validate';
 
 export { isLongField } from './layout/nodes';
 export interface FormViewHandle {
-  focusFirstError(): boolean;
+  /**
+   * Focuses the first error, switching section or step when needed. With `scope` (field paths),
+   * only errors within those paths count: a step's check never sends the user elsewhere.
+   */
+  focusFirstError(scope?: readonly string[]): boolean;
 }
 export function sectionErrorKeys(form: FormDef, errors: FieldErrors): Set<string> {
   return new Set(
@@ -176,16 +180,19 @@ export const FormView = forwardRef<
     return Boolean(summary && document.activeElement === summary);
   };
   useImperativeHandle(ref, () => ({
-    focusFirstError: () =>
-      entries.length
+    focusFirstError: (scope) => {
+      const scoped = scope
+        ? entries.filter((entry) => scope.some((root) => isPathWithin(entry.path, root)))
+        : entries;
+      return scoped.length
         ? focus(
-            fields.flatMap((field) =>
-              entries.filter((entry) => entry.field?.path === field.path),
-            )[0]?.path ??
-              entries[0]?.path ??
+            fields.flatMap((field) => scoped.filter((entry) => entry.field?.path === field.path))[0]
+              ?.path ??
+              scoped[0]?.path ??
               '',
           )
-        : false,
+        : false;
+    },
   }));
   const render = (nodes: FormDef['nodes']) => (
     <Nodes

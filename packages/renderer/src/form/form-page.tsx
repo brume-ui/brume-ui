@@ -46,6 +46,8 @@ function LoadedFormPage({ page }: { page: FormPage }) {
     root.current?.querySelector<HTMLElement>(`[data-form-section="${CSS.escape(key)}"]`)?.focus();
   const steps = useSteps(page.form, api, page.mode, {
     stepUrl: page.stepUrl,
+    // Only the current step's errors: a stale error elsewhere must not move the user.
+    onInvalid: (roots) => view.current?.focusFirstError(roots),
     onMove(key, how) {
       focusStep(key);
       // Autosave follows a passed step only; jumping with the stepper never saves.
@@ -138,7 +140,7 @@ function LoadedFormPage({ page }: { page: FormPage }) {
     }
   };
   const advance = async () => {
-    if (!(await steps.next())) view.current?.focusFirstError();
+    await steps.next();
   };
   // In create mode the submit buttons only exist on the last step; before it, Enter goes on.
   const primary = stepped && page.mode === 'create' && !steps.isLast ? advance : save;

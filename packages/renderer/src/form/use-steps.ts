@@ -16,6 +16,11 @@ export interface StepsOptions {
   stepUrl?: string;
   /** After every move made by the user (not by an error jump or a resume). */
   onMove?(key: string, how: StepMove): void;
+  /**
+   * The step failed its rules (client, or the server's 422). Only then is there an error to show,
+   * and only within `roots`; a toast-worthy failure (5xx, network, pending upload) never moves focus.
+   */
+  onInvalid?(roots: string[]): void;
 }
 
 export interface Steps {
@@ -105,8 +110,10 @@ export function useSteps(
       !fields.every(
         (field) => field.ready && (!field.active || fieldClientErrors(field).length === 0),
       )
-    )
+    ) {
+      options.onInvalid?.(roots);
       return false;
+    }
     if (options.stepUrl) {
       busy.current = true;
       setChecking(true);
@@ -134,6 +141,7 @@ export function useSteps(
             if (live.replaceServerErrors) live.replaceServerErrors(roots, errors);
             else live.setServerErrors(errors);
           });
+          latest.current.options.onInvalid?.(roots);
           return false;
         }
         if (res.status < 200 || res.status >= 300) {

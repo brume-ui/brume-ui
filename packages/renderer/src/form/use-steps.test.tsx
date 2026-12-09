@@ -205,6 +205,44 @@ describe('step forms, create mode', () => {
   });
 });
 
+describe('step forms, a failed check never moves the user', () => {
+  it('stays on step 2 after a 500, with a stale server error on step 3', async () => {
+    const error = vi.spyOn(toast, 'error');
+    let failCompany = false;
+    setup(stepPage(), (req) => {
+      if (req.url === '/partners')
+        return {
+          status: 422,
+          data: {
+            message: '資料有誤',
+            errors: { name: ['這位聯絡人已申請過'], email: ['這個電子郵件已被使用'] },
+          },
+        };
+      if (failCompany && (req.body as { step?: string }).step === 'company')
+        return { status: 500, data: { message: '伺服器發生錯誤。' } };
+      return undefined;
+    });
+    await finishFirstStep('企業');
+    fireEvent.change(input('公司名稱'), { target: { value: '晨霧設計' } });
+    next();
+    await waitFor(() => expect(current()).toContain('聯絡方式'));
+    fireEvent.change(input('電子郵件'), { target: { value: 'lin@example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: '送出' }));
+    await waitFor(() => expect(current()).toContain('申請類型'));
+    // Fix step 1 and pass it; step 3's email error is still there.
+    fireEvent.change(input('聯絡人'), { target: { value: '林先生' } });
+    next();
+    await waitFor(() => expect(current()).toContain('公司資料'));
+    expect(stepItem('聯絡方式')?.getAttribute('data-error')).toBe('true');
+    failCompany = true;
+    next();
+    await waitFor(() => expect(error).toHaveBeenCalled());
+    expect(current()).toContain('公司資料');
+    expect(screen.queryByRole('button', { name: '送出' })).toBeNull();
+    expect(document.activeElement).not.toBe(input('電子郵件'));
+  });
+});
+
 describe('step forms, edit mode', () => {
   const editPage = () =>
     stepPage({
@@ -240,5 +278,22 @@ describe('step forms, edit mode', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存' }));
     await waitFor(() => expect(requests.some((req) => req.url === '/partners/3')).toBe(true));
     expect(requests.find((req) => req.url === '/partners/3')?.method).toBe('put');
+  });
+
+  it('a client-rule failure on step 2 stays there, despite a stale server error on step 1', async () => {
+    setup(editPage(), (req) =>
+      req.url === '/partners/3'
+        ? { status: 422, data: { message: '資料有誤', errors: { name: ['這位聯絡人已申請過'] } } }
+        : undefined,
+    );
+    fireEvent.click(within(stepItem('公司資料') as HTMLElement).getByRole('button'));
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }));
+    await waitFor(() => expect(current()).toContain('申請類型'));
+    fireEvent.click(within(stepItem('公司資料') as HTMLElement).getByRole('button'));
+    fireEvent.change(input('公司名稱'), { target: { value: '' } });
+    next();
+    expect(await screen.findByText('請填寫公司名稱')).toBeTruthy();
+    expect(current()).toContain('公司資料');
+    expect(document.activeElement).toBe(input('公司名稱'));
   });
 });

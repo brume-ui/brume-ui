@@ -70,7 +70,13 @@ export function stepPage(
           children: [
             {
               type: 'field',
-              field: { type: 'text', name: 'company_name', label: '公司名稱', showWhen: isCompany },
+              field: {
+                type: 'text',
+                name: 'company_name',
+                label: '公司名稱',
+                showWhen: isCompany,
+                rules: [{ rule: 'required', message: '請填寫公司名稱' }],
+              },
             },
             {
               type: 'field',
