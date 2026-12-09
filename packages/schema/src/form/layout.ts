@@ -80,7 +80,15 @@ export type TableNode = Static<typeof TableNodeSchema>;
 /** 表單的版型樹。欄位的值以 `field.name` 為鍵，`embeds` 底下的值是 `name` 底下的物件。 */
 export type FormNode =
   | FieldNode
-  | { type: 'section'; key: string; title: string; description?: string; children: FormNode[] }
+  | {
+      type: 'section';
+      key: string;
+      title: string;
+      description?: string;
+      /** 條件不成立時整個 section（含其欄位）不顯示、不驗證 */
+      showWhen?: Condition;
+      children: FormNode[];
+    }
   /** 欄位以 `field.width`（1–12）分配 */
   | { type: 'row'; children: FieldNode[] }
   | { type: 'columns'; columns: Array<{ /** 1–12 */ width: number; children: FormNode[] }> }
@@ -124,6 +132,7 @@ export const FormNodeRaw = Type.Recursive(
         key: Type.String(),
         title: Type.String(),
         description: Type.Optional(Type.String()),
+        showWhen: Type.Optional(ConditionSchema),
         children: Type.Array(This),
       }),
       Type.Object({ type: Type.Literal('row'), children: Type.Array(FieldNodeSchema) }),
@@ -183,7 +192,11 @@ export const FormDefSchema = Type.Object({
   nodes: Type.Array(FormNodeSchema),
   /** Server presentation snapshot keyed by stable row context, never writable values. */
   rowFields: Type.Optional(RowFieldsSchema),
-  /** 彈窗內頂層 section 的呈現 */
-  sections: Type.Optional(Type.Union([Type.Literal('stack'), Type.Literal('tabs')])),
+  /** 頂層 section 的呈現；`steps` 是多步驟表單（只用於整頁） */
+  sections: Type.Optional(
+    Type.Union([Type.Literal('stack'), Type.Literal('tabs'), Type.Literal('steps')]),
+  ),
+  /** 只在 `sections: 'steps'` 時送出：允許存草稿 */
+  drafts: Type.Optional(Type.Boolean()),
 });
 export type FormDef = Static<typeof FormDefSchema>;

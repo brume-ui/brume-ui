@@ -255,6 +255,16 @@ export {
   RichTextImageResponseSchema,
 } from './protocol/rich-text';
 export {
+  type DraftSaveRequest,
+  DraftSaveRequestSchema,
+  type DraftSaveResponse,
+  DraftSaveResponseSchema,
+  type FormDraft,
+  FormDraftSchema,
+  type StepRequest,
+  StepRequestSchema,
+} from './protocol/steps';
+export {
   UPLOAD_PARAMS,
   type UploadTempResponse,
   UploadTempResponseSchema,

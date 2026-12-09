@@ -1,0 +1,21 @@
+{
+  "step": "company",
+  "values": {
+    "kind": "company",
+    "logo": {
+      "token": "tok1"
+    }
+  },
+  "savedAt": "2026-12-10T03:00:00Z",
+  "recordChangedSince": false,
+  "uploads": {
+    "logo": {
+      "token": "tok1",
+      "name": "logo.png",
+      "size": 120,
+      "mime": "image/png",
+      "previewUrl": "/p/tok1",
+      "expiresAt": "2026-12-11T03:00:00Z"
+    }
+  }
+}

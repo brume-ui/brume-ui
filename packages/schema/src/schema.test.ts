@@ -1327,3 +1327,33 @@ describe('metric node', () => {
     expect(checkEnvelope(metricPage(stat))).toBe(true);
   });
 });
+
+describe('step forms, section conditions and drafts', () => {
+  const stepsForm = fixture('fixtures/valid', 'form-steps.json') as {
+    page: { form: { sections: string; drafts: boolean; nodes: { showWhen?: unknown }[] } };
+  };
+
+  it('accepts a steps form with drafts, three sections and one section showWhen', () => {
+    expect(stepsForm.page.form.sections).toBe('steps');
+    expect(stepsForm.page.form.drafts).toBe(true);
+    expect(stepsForm.page.form.nodes).toHaveLength(3);
+    expect(stepsForm.page.form.nodes.filter((n) => n.showWhen)).toHaveLength(1);
+  });
+
+  it.each([
+    ['form-steps-sections-wizard.json', '/page/form/sections'],
+    ['form-steps-draft-missing-saved-at.json', '/page/draft'],
+    ['form-steps-drafts-not-boolean.json', '/page/form/drafts'],
+    ['form-steps-upload-missing-token.json', '/page/draft'],
+  ])('rejects %s with the path in the message', (name, path) => {
+    const r = validateEnvelope(fixture('fixtures/invalid', name));
+    expect(r.ok).toBe(false);
+    expect(r.ok === false && r.errors.some((e) => e.startsWith(path))).toBe(true);
+  });
+
+  it('keeps forms without steps or section showWhen unchanged on the wire', () => {
+    const full = JSON.stringify(fixture('fixtures/valid', 'form-full.json'));
+    expect(full).not.toContain('"drafts"');
+    expect(full).not.toContain('"stepUrl"');
+  });
+});

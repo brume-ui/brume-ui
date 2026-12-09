@@ -34,6 +34,8 @@ const PROTOCOL_DEFS = [
 const FORM_DEFS = ['FormNode', 'PageNode', 'FieldDef', 'PlainFieldDef'];
 /** 表單送出的請求／回應，有 fixtures/protocol/<def>。 */
 const FORM_PROTOCOL_DEFS = ['FormSubmitRequest', 'FormSubmitResponse'];
+/** 多步驟表單的請求／回應與草稿，有 fixtures/protocol/<def>。 */
+const STEP_PROTOCOL_DEFS = ['FormDraft', 'StepRequest', 'DraftSaveRequest', 'DraftSaveResponse'];
 const ORDER = [
   ...PAGE_DEFS,
   ...PROTOCOL_DEFS,
@@ -50,6 +52,7 @@ const ORDER = [
   'InlineEditor',
   'Display',
   'PermissionCatalog',
+  ...STEP_PROTOCOL_DEFS,
 ];
 
 const defs = readdirSync(pkg('fixtures/protocol')).sort();
@@ -62,7 +65,7 @@ describe('protocol $defs', () => {
   });
 
   it('has fixtures for every protocol def', () => {
-    expect(defs).toEqual([...PROTOCOL_DEFS, ...FORM_PROTOCOL_DEFS].sort());
+    expect(defs).toEqual([...PROTOCOL_DEFS, ...FORM_PROTOCOL_DEFS, ...STEP_PROTOCOL_DEFS].sort());
   });
 
   describe.each(defs)('%s', (def) => {

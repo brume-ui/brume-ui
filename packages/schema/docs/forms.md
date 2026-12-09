@@ -268,6 +268,47 @@
 | `tree` 第一個節點 `depth` 不是 0、`depth` 比前一個節點多超過 1、`value` 重複                                                                                                                                                                                           | 只有手寫驗證（`validateEnvelope` 內的 `findTreeOptionErrors`），JSON Schema 表達不了 |
 | `list` 的 `min > max`、`repeater` `layout: 'table'` 的子節點限制、`keyValue`／`list`／`tree` 上 `empty` 以外的條件運算子                                                                                                                                               | 宣告檢查（伺服器 `DeclarationRegistry` 與 renderer 的宣告檢查）                      |
 
+## 步驟與草稿
+
+`form.sections` 除了 `'stack'`、`'tabs'`，還可以是 `'steps'`：每個頂層 `section` 是一個步驟，只用於整頁表單。`form.drafts: true` 允許存草稿，只在 `steps` 時送出。`section` 節點可帶 `showWhen`；條件不成立時整個步驟連同它的欄位都不顯示、不驗證，已存的值保留，也不寫入新值。
+
+```json
+{
+  "form": {
+    "layout": "stacked",
+    "sections": "steps",
+    "drafts": true,
+    "nodes": [
+      { "type": "section", "key": "type", "title": "類型", "children": [] },
+      {
+        "type": "section",
+        "key": "company",
+        "title": "公司資料",
+        "showWhen": {
+          "op": "eq",
+          "field": { "scope": "root", "path": "kind" },
+          "value": "company"
+        },
+        "children": []
+      }
+    ]
+  },
+  "stepUrl": "/admin/customers/_brume/step",
+  "draftUrl": "/admin/customers/_brume/draft",
+  "draft": null
+}
+```
+
+`FormPage.stepUrl` 在有 `steps` 時送出，`draftUrl` 在有 `drafts` 時送出。`draft` 是目前使用者的 `FormDraft`（`step`、`values`、`savedAt`、`recordChangedSince`、`uploads`），沒有草稿時為 `null`；`uploads` 的值同 `UploadTempResponse`，用來還原上傳預覽。密碼欄位不會存進草稿。
+
+| 請求              | 本文               | 成功              | 失敗                |
+| ----------------- | ------------------ | ----------------- | ------------------- |
+| `POST stepUrl`    | `{ values, step }` | `204`             | `422 ErrorResponse` |
+| `PUT draftUrl`    | `{ values, step }` | `200 { savedAt }` | `422 ErrorResponse` |
+| `DELETE draftUrl` | 無                 | `204`             |                     |
+
+步驟驗證規則：伺服器只驗證該步驟可見欄位，錯誤鍵同最終送出；最終送出仍驗證全部欄位。未知或被條件隱藏的 `step` 回 `422`，錯誤鍵為 `step`。存草稿不驗證欄位。
+
 ## 前端驗證（`ClientRule`）
 
 伺服器是唯一的權威。前端只先檢查 `FieldDef.rules` 裡的子集，`message` 由伺服器以與 422 同一套翻譯產生。

@@ -1,0 +1,118 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "form",
+    "title": "新增客戶",
+    "formId": "customers",
+    "name": "客戶",
+    "mode": "create",
+    "form": {
+      "layout": "stacked",
+      "nodes": [
+        {
+          "type": "section",
+          "key": "type",
+          "title": "類型",
+          "children": [
+            {
+              "type": "field",
+              "field": {
+                "type": "select",
+                "name": "kind",
+                "label": "類型",
+                "options": [
+                  {
+                    "value": "personal",
+                    "label": "個人"
+                  },
+                  {
+                    "value": "company",
+                    "label": "企業"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "key": "company",
+          "title": "公司資料",
+          "children": [
+            {
+              "type": "field",
+              "field": {
+                "type": "text",
+                "name": "company",
+                "label": "公司名稱",
+                "showWhen": {
+                  "field": { "scope": "root", "path": "kind" },
+                  "op": "eq",
+                  "value": "company"
+                }
+              }
+            }
+          ],
+          "showWhen": {
+            "field": { "scope": "root", "path": "kind" },
+            "op": "eq",
+            "value": "company"
+          }
+        },
+        {
+          "type": "section",
+          "key": "confirm",
+          "title": "確認",
+          "children": [
+            {
+              "type": "field",
+              "field": {
+                "type": "text",
+                "name": "note",
+                "label": "備註"
+              }
+            }
+          ]
+        }
+      ],
+      "sections": "steps",
+      "drafts": true
+    },
+    "values": {
+      "kind": "personal"
+    },
+    "submit": {
+      "method": "post",
+      "url": "/admin/customers",
+      "label": "儲存"
+    },
+    "after": {
+      "options": ["list"],
+      "default": "list"
+    },
+    "presentation": "page",
+    "size": "md",
+    "stepUrl": "/admin/customers/_brume/step",
+    "draftUrl": "/admin/customers/_brume/draft",
+    "draft": {
+      "step": "company",
+      "values": {
+        "kind": "company",
+        "logo": {
+          "token": "tok1"
+        }
+      },
+      "savedAt": "2026-12-10T03:00:00Z",
+      "recordChangedSince": false,
+      "uploads": {
+        "logo": {
+          "name": "logo.png",
+          "size": 120,
+          "mime": "image/png",
+          "previewUrl": "/p/tok1",
+          "expiresAt": "2026-12-11T03:00:00Z"
+        }
+      }
+    }
+  }
+}

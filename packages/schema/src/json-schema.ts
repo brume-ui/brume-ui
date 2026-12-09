@@ -31,6 +31,12 @@ import {
   ReorderResponseSchema,
 } from './protocol/reorder';
 import { RichTextImageResponseSchema } from './protocol/rich-text';
+import {
+  DraftSaveRequestSchema,
+  DraftSaveResponseSchema,
+  FormDraftSchema,
+  StepRequestSchema,
+} from './protocol/steps';
 import { UploadTempResponseSchema, UploadValueSchema } from './protocol/upload';
 import { MenuItemSchema, SharedPropsSchema } from './shared';
 
@@ -110,6 +116,10 @@ export function emitJsonSchema(): string {
       InlineEditor: plain(InlineEditorSchema),
       Display: plain(DisplaySchema),
       PermissionCatalog: plain(PermissionCatalogSchema),
+      FormDraft: plain(FormDraftSchema),
+      StepRequest: plain(StepRequestSchema),
+      DraftSaveRequest: plain(DraftSaveRequestSchema),
+      DraftSaveResponse: plain(DraftSaveResponseSchema),
     },
   };
   return `${JSON.stringify(doc, null, 2)}\n`;
