@@ -12,12 +12,13 @@ import {
   type UploadTempResponse,
   type UploadValue,
 } from '@brume-ui/brume-schema';
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import type { FieldProps } from '../contract';
 import { scopeErrors } from '../errors';
 import { fieldOwnershipKey } from '../field-ownership';
 import { resolveField } from '../registry';
 import { verifiedRowContext } from '../row-identity';
+import { UploadMetaContext } from '../upload-meta';
 import { resolveAncestorSources, stableJson } from '../use-remote-options';
 import { ReadOnlyField } from './misc';
 
@@ -87,6 +88,7 @@ function UploadControl(
 ) {
   const { def, value, errors, path, id, uploadUrl, form } = props;
   const { adapter, t } = useBrume();
+  const meta = useContext(UploadMetaContext);
   const declared = form.getField(path);
   const rowContext = props.rowContext ?? declared?.rowContext ?? [];
   const contextKey = stableJson(rowContext);
@@ -142,13 +144,20 @@ function UploadControl(
       : value
         ? [value as UploadValue]
         : [];
-    return values.map((v, i) => ({
-      key: `existing-${i}`,
-      status: 'done',
-      name: 'path' in v ? (v.name ?? v.path) : v.token,
-      ...('path' in v ? { url: v.url, size: v.size } : {}),
-      value: v,
-    }));
+    return values.map((v, i) => {
+      const known = 'token' in v ? meta?.get(v.token) : undefined;
+      return {
+        key: `existing-${i}`,
+        status: 'done',
+        name: 'path' in v ? (v.name ?? v.path) : (known?.name ?? v.token),
+        ...('path' in v
+          ? { url: v.url, size: v.size }
+          : known
+            ? { size: known.size, previewUrl: known.previewUrl }
+            : {}),
+        value: v,
+      };
+    });
   });
   const change = (next: UploadItem[]) => {
     setItems(next);
@@ -210,7 +219,10 @@ function UploadControl(
                 signal,
               });
               if (signal.aborted || !currentOwner()) throw new Error('Obsolete upload response');
-              if (res.status === 200) return { ok: true, value: res.data };
+              if (res.status === 200) {
+                meta?.set(res.data.token, res.data);
+                return { ok: true, value: res.data };
+              }
               const message =
                 res.status === 422
                   ? (res.data as unknown as ErrorResponse)?.errors?.file?.[0]

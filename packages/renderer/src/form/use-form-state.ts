@@ -55,6 +55,11 @@ export interface FormApi {
   touch(path: string): void;
   validateAll(): boolean;
   setServerErrors(errors: Record<string, string[]>): void;
+  /**
+   * Replaces only the server errors within `scope` (field paths) and keeps the rest; a step check
+   * answers for its own fields. Unlike setServerErrors it never discards captcha answers.
+   */
+  replaceServerErrors?(scope: readonly string[], errors: Record<string, string[]>): void;
   reset(values?: Record<string, unknown>): void;
   trackUpload(): () => void;
   setSubmitting(on: boolean): void;
@@ -391,6 +396,19 @@ export function useFormState(
       current.server = Object.fromEntries(
         Object.entries(server).map(([path, messages]) => [path, [...messages]]),
       );
+      notify();
+    },
+    replaceServerErrors(scope, server) {
+      current.server = {
+        ...Object.fromEntries(
+          Object.entries(current.server).filter(
+            ([path]) => !scope.some((root) => isPathWithin(path, root)),
+          ),
+        ),
+        ...Object.fromEntries(
+          Object.entries(server).map(([path, messages]) => [path, [...messages]]),
+        ),
+      };
       notify();
     },
     reset(next = current.baseline) {

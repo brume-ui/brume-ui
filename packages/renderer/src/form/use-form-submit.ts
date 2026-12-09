@@ -11,6 +11,7 @@ import { flushSync } from 'react-dom';
 import { triggerDownload } from '../grid/actions/feedback';
 import { formIdentity } from './form-identity';
 import type { FormViewHandle } from './form-view';
+import { withoutHiddenSteps } from './steps';
 import { submitValues } from './structural';
 import type { FormApi } from './use-form-state';
 
@@ -53,7 +54,8 @@ export function useFormSubmit(
     const version = api.resetVersion;
     const values = api.values;
     // keyValue/list/tree go out as validated: trimmed keys, blank rows and items dropped, canonical trees.
-    const body = submitValues(api.fields, values);
+    // Step forms leave out the values of a step hidden by its condition.
+    const body = withoutHiddenSteps(page.form, api, submitValues(api.fields, values));
     const identity = formIdentity(page);
     // Cleanup owns the state generation even when a changed page invalidates its response.
     const ownsState = () =>

@@ -546,3 +546,54 @@ it('targets an explicitly registered custom child and falls back for unknown par
   act(() => result.ref.current?.focusFirstError());
   expect(document.activeElement).toBe(screen.getByLabelText('Zip'));
 });
+describe('section showWhen', () => {
+  const kindIs = (value: string) => ({
+    op: 'eq' as const,
+    field: { scope: 'root' as const, path: 'kind' },
+    value,
+  });
+  const form = (sections: 'stack' | 'tabs'): FormDef => ({
+    layout: 'stacked',
+    sections,
+    nodes: [
+      {
+        type: 'section',
+        key: 'type',
+        title: '申請類型',
+        children: [{ type: 'field', field: { type: 'text', name: 'kind', label: 'kind' } }],
+      },
+      {
+        type: 'section',
+        key: 'company',
+        title: '公司資料',
+        showWhen: kindIs('company'),
+        children: [
+          {
+            type: 'field',
+            field: {
+              type: 'text',
+              name: 'company_name',
+              label: '公司名稱',
+              showWhen: kindIs('company'),
+            },
+          },
+        ],
+      },
+    ],
+  });
+  it('hides the tab of a hidden section in tabs mode', () => {
+    const { api } = setup(form('tabs'), { kind: 'person' });
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['申請類型']);
+    act(() => api().setValue('kind', 'company'));
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      '申請類型',
+      '公司資料',
+    ]);
+  });
+  it('hides the whole section in stack mode', () => {
+    const { api } = setup(form('stack'), { kind: 'person' });
+    expect(screen.queryByRole('heading', { name: '公司資料' })).toBeNull();
+    act(() => api().setValue('kind', 'company'));
+    expect(screen.getByRole('heading', { name: '公司資料' })).toBeTruthy();
+  });
+});

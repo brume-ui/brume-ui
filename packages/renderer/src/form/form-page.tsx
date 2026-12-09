@@ -8,16 +8,23 @@ import {
   isSafeHref,
   PageHeader,
   Select,
+  Stepper,
   useBrume,
   useConfirm,
 } from '@brume-ui/brume-react';
 import type { AfterSave, FormPage } from '@brume-ui/brume-schema';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { readAfterSave, writeAfterSave } from './after-save';
+import { DraftBanner } from './draft-banner';
 import { formIdentity } from './form-identity';
 import { FormView, type FormViewHandle, sectionErrorKeys } from './form-view';
+import { type Section, visibleSections } from './steps';
+import { UploadMetaContext } from './upload-meta';
+import { useDraft } from './use-draft';
 import { useFormState } from './use-form-state';
 import { useFormSubmit } from './use-form-submit';
+import { useSteps } from './use-steps';
+import { collectFields } from './validate';
 
 export function FormPageView({ page }: { page: FormPage }) {
   // New records remount; ordinary envelope refreshes preserve the user's edits.
@@ -32,14 +39,37 @@ function LoadedFormPage({ page }: { page: FormPage }) {
   const [after, setAfter] = useState(() => readAfterSave(page));
   const prefix = useId();
   const root = useRef<HTMLDivElement>(null);
-  const sections = useMemo(
-    () => page.form.nodes.filter((node) => node.type === 'section'),
+  const stepped = page.form.sections === 'steps';
+  const drafts = stepped && page.form.drafts === true && Boolean(page.draftUrl);
+  const draft = useDraft(page, api);
+  const focusStep = (key: string) =>
+    root.current?.querySelector<HTMLElement>(`[data-form-section="${CSS.escape(key)}"]`)?.focus();
+  const steps = useSteps(page.form, api, page.mode, {
+    stepUrl: page.stepUrl,
+    onMove(key, how) {
+      focusStep(key);
+      // Autosave follows a passed step only; jumping with the stepper never saves.
+      if (how === 'next' && drafts) void draft.save(key);
+    },
+  });
+  const passwords = useMemo(
+    () => collectFields(page.form.nodes).some(({ def }) => def.type === 'password'),
     [page.form.nodes],
   );
+  // A section hidden by its condition leaves the section links too.
+  const sectionKeys = visibleSections(page.form, api)
+    .map((section) => section.key)
+    .join('\n');
+  const sections = useMemo(() => {
+    const keys = new Set(sectionKeys.split('\n'));
+    return page.form.nodes.filter(
+      (node): node is Section => node.type === 'section' && keys.has(node.key),
+    );
+  }, [page.form.nodes, sectionKeys]);
   const errors = sectionErrorKeys(page.form, api.errors);
   const [active, setActive] = useState(sections[0]?.key);
-  const latest = useRef({ api, page });
-  latest.current = { api, page };
+  const latest = useRef({ api, page, draft });
+  latest.current = { api, page, draft };
   const off = useRef<() => void>(() => {});
   const leaving = useRef(false);
   const asking = useRef(false);
@@ -58,8 +88,11 @@ function LoadedFormPage({ page }: { page: FormPage }) {
   askRef.current = ask;
   useEffect(() => {
     alive.current = true;
+    // After a draft save the saved values are the baseline, until the next edit.
+    const unsaved = () =>
+      latest.current.api.dirty && !latest.current.draft.isSaved(latest.current.api.values);
     const remove = adapter.guardNavigation((target) => {
-      if (leaving.current || !latest.current.api.dirty) return true;
+      if (leaving.current || !unsaved()) return true;
       if ('unload' in target) return false;
       if (!asking.current) {
         asking.current = true;
@@ -80,7 +113,7 @@ function LoadedFormPage({ page }: { page: FormPage }) {
     });
     off.current = remove;
     const unload = (event: BeforeUnloadEvent) => {
-      if (!leaving.current && latest.current.api.dirty) {
+      if (!leaving.current && unsaved()) {
         event.preventDefault();
         event.returnValue = '';
       }
@@ -104,8 +137,13 @@ function LoadedFormPage({ page }: { page: FormPage }) {
       adapter.visit(url);
     }
   };
-  const saveRef = useRef(save);
-  saveRef.current = save;
+  const advance = async () => {
+    if (!(await steps.next())) view.current?.focusFirstError();
+  };
+  // In create mode the submit buttons only exist on the last step; before it, Enter goes on.
+  const primary = stepped && page.mode === 'create' && !steps.isLast ? advance : save;
+  const saveRef = useRef(primary);
+  saveRef.current = primary;
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (
@@ -145,6 +183,70 @@ function LoadedFormPage({ page }: { page: FormPage }) {
     }
     return () => observer.disconnect();
   }, [sections]);
+  const resume = () => {
+    const step = draft.resume();
+    steps.restore(step);
+    focusStep(step);
+  };
+  const submitButtons = (
+    <>
+      <label className="br:shrink-0" htmlFor={`${prefix}-after`}>
+        {t('form.after')}
+      </label>
+      <div className="br:w-36 br:shrink-0">
+        <Select
+          id={`${prefix}-after`}
+          aria-label={t('form.after')}
+          disabled={submitting}
+          value={after}
+          options={page.after.options.map((value) => ({
+            value,
+            label: t(`form.${value}`),
+          }))}
+          onValueChange={(value) => {
+            setAfter(value as AfterSave);
+            writeAfterSave(page.formId, value as AfterSave);
+          }}
+        />
+      </div>
+      <div className="br:shrink-0">
+        <Button loading={submitting} onClick={() => void save()}>
+          {submitting ? t('form.saving') : page.submit.label}
+        </Button>
+      </div>
+    </>
+  );
+  const busy = submitting || steps.checking;
+  const stepButtons = stepped ? (
+    <>
+      {steps.isFirst ? null : (
+        <Button variant="secondary" disabled={busy} onClick={() => steps.previous()}>
+          {t('steps.previous')}
+        </Button>
+      )}
+      {drafts ? (
+        <Button
+          variant="secondary"
+          loading={draft.saving}
+          disabled={busy}
+          onClick={() => void draft.save(steps.current)}
+        >
+          {t('steps.saveDraft')}
+        </Button>
+      ) : null}
+      {steps.isLast ? null : (
+        <Button
+          variant={page.mode === 'edit' ? 'secondary' : 'primary'}
+          loading={steps.checking}
+          disabled={submitting}
+          onClick={() => void advance()}
+        >
+          {t('steps.next')}
+        </Button>
+      )}
+    </>
+  ) : null;
+  const showSubmit = !stepped || page.mode === 'edit' || steps.isLast;
   async function discard() {
     if (asking.current || api.submitting) return;
     asking.current = true;
@@ -176,7 +278,7 @@ function LoadedFormPage({ page }: { page: FormPage }) {
         }
       />
       <div className="br:flex br:items-start br:gap-6">
-        {sections.length >= 2 ? (
+        {!stepped && sections.length >= 2 ? (
           <nav
             aria-label={t('form.sections')}
             className="br:max-lg:hidden br:w-48 br:shrink-0 br:sticky br:top-4 br:lg:block"
@@ -217,44 +319,51 @@ function LoadedFormPage({ page }: { page: FormPage }) {
                 </Button>
               ) : null}
               <div className="br:ml-auto br:flex br:flex-wrap br:items-center br:justify-end br:gap-2">
-                <label className="br:shrink-0" htmlFor={`${prefix}-after`}>
-                  {t('form.after')}
-                </label>
-                <div className="br:w-36 br:shrink-0">
-                  <Select
-                    id={`${prefix}-after`}
-                    aria-label={t('form.after')}
-                    disabled={submitting}
-                    value={after}
-                    options={page.after.options.map((value) => ({
-                      value,
-                      label: t(`form.${value}`),
-                    }))}
-                    onValueChange={(value) => {
-                      setAfter(value as AfterSave);
-                      writeAfterSave(page.formId, value as AfterSave);
-                    }}
-                  />
-                </div>
-                <div className="br:shrink-0">
-                  <Button loading={submitting} onClick={() => void save()}>
-                    {submitting ? t('form.saving') : page.submit.label}
-                  </Button>
-                </div>
+                {stepButtons}
+                {showSubmit ? submitButtons : null}
               </div>
             </ActionBar>
           }
         >
-          <FormControls disabled={submitting}>
-            <FormView
-              ref={view}
-              form={page.form}
-              api={api}
-              uploadUrl={page.uploadUrl}
-              sectionsAs="stack"
-              sectionIdPrefix={prefix}
-            />
-          </FormControls>
+          {stepped ? (
+            <div className="br:grid br:gap-6">
+              {drafts && draft.pending ? (
+                <DraftBanner
+                  draft={draft.pending}
+                  passwords={passwords}
+                  disabled={busy}
+                  onResume={resume}
+                  onDiscard={() => void draft.discard()}
+                />
+              ) : null}
+              <Stepper id={`${prefix}-steps`} steps={steps.steps} onSelect={steps.go} />
+              <UploadMetaContext.Provider value={draft.uploads}>
+                <FormControls disabled={busy}>
+                  <FormView
+                    ref={view}
+                    form={page.form}
+                    api={api}
+                    uploadUrl={page.uploadUrl}
+                    sectionsAs="steps"
+                    sectionIdPrefix={prefix}
+                    step={steps.current}
+                    onStepChange={steps.show}
+                  />
+                </FormControls>
+              </UploadMetaContext.Provider>
+            </div>
+          ) : (
+            <FormControls disabled={submitting}>
+              <FormView
+                ref={view}
+                form={page.form}
+                api={api}
+                uploadUrl={page.uploadUrl}
+                sectionsAs="stack"
+                sectionIdPrefix={prefix}
+              />
+            </FormControls>
+          )}
         </FormPageContent>
       </div>
     </div>

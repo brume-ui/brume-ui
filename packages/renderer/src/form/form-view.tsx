@@ -7,6 +7,7 @@ import { type FieldErrors, isPathWithin } from './errors';
 import { FieldRevealContext, FieldsetRevealContext } from './field-navigation';
 import { fieldId, Nodes } from './layout/nodes';
 import { FormTabs } from './layout/tabs';
+import { sectionVisible, visibleSections } from './steps';
 import { findValueFieldOwner } from './traversal';
 import type { FormApi } from './use-form-state';
 import { collectFields } from './validate';
@@ -37,9 +38,16 @@ export const FormView = forwardRef<
     uploadUrl?: string;
     idPrefix?: string;
     sectionIdPrefix?: string;
-    sectionsAs?: 'stack' | 'tabs';
+    sectionsAs?: 'stack' | 'tabs' | 'steps';
+    /** Steps mode: the current step (a section key); the owner keeps it. */
+    step?: string;
+    /** Steps mode: an error in another step asks to show that step before focusing. */
+    onStepChange?(key: string): void;
   }
->(function FormView({ form, api, uploadUrl, idPrefix, sectionsAs, sectionIdPrefix }, ref) {
+>(function FormView(
+  { form, api, uploadUrl, idPrefix, sectionsAs, sectionIdPrefix, step, onStepChange },
+  ref,
+) {
   const instance = useId();
   const prefix = `${idPrefix ?? 'form'}-${instance}`;
   const root = useRef<HTMLDivElement>(null);
@@ -55,11 +63,14 @@ export const FormView = forwardRef<
     }),
     [],
   );
-  const sections = form.nodes.filter((node) => node.type === 'section');
+  // A section hidden by its `showWhen` disappears in every mode, with its tab or step.
+  const sections = visibleSections(form, api);
   const firstSection = form.nodes.findIndex((node) => node.type === 'section');
   const [active, setActive] = useState(sections[0]?.key ?? '');
   const [reveal, setReveal] = useState<{ path: string; n: number } | null>(null);
-  const tabs = (sectionsAs ?? form.sections) === 'tabs';
+  const mode = sectionsAs ?? form.sections;
+  const tabs = mode === 'tabs';
+  const steps = mode === 'steps';
   const fields = api.fields;
   const entries = Object.entries(api.errors)
     .filter(([, messages]) => messages.length > 0)
@@ -95,13 +106,17 @@ export const FormView = forwardRef<
   const focus = (path: string): boolean => {
     const error = entries.find((entry) => entry.path === path);
     if (!error) return false;
-    if (tabs && error.field) {
+    if ((tabs || steps) && error.field) {
       const section = sections.find((section) =>
         collectFields(section.children).some(
           ({ path }) => error.field && isPathWithin(error.field.path, path),
         ),
       );
-      if (section && section.key !== active) flushSync(() => setActive(section.key));
+      if (tabs && section && section.key !== active) flushSync(() => setActive(section.key));
+      if (steps && section && section.key !== step && onStepChange) {
+        const key = section.key;
+        flushSync(() => onStepChange(key));
+      }
     }
     // Collapsed fieldsets around the target reopen, however often the user closed them.
     if (error.field) {
@@ -188,7 +203,21 @@ export const FormView = forwardRef<
         <FieldLayoutContext.Provider value={form.layout}>
           <div ref={root} className="br:@container br:grid br:gap-6">
             <ErrorSummary id={`${prefix}-summary`} errors={entries} onFocus={focus} />
-            {tabs && sections.length ? (
+            {steps && sections.length ? (
+              <>
+                {render(form.nodes.slice(0, firstSection))}
+                {sections.map((section) => (
+                  // Every visible step stays mounted, like tab panels, so local field state survives.
+                  <div
+                    key={section.key}
+                    data-form-step={section.key}
+                    hidden={section.key !== (step ?? sections[0]?.key)}
+                  >
+                    {render([section])}
+                  </div>
+                ))}
+              </>
+            ) : tabs && sections.length ? (
               <>
                 {render(form.nodes.slice(0, firstSection))}
                 <FormTabs
@@ -208,7 +237,7 @@ export const FormView = forwardRef<
                 )}
               </>
             ) : (
-              render(form.nodes)
+              render(form.nodes.filter((node) => sectionVisible(node, api)))
             )}
           </div>
         </FieldLayoutContext.Provider>
