@@ -417,6 +417,56 @@ export const DEMO_FEATURES: DemoFeature[] = [
       'brume-ui:packages/renderer/src/page/metric-node.tsx; brume-ui:packages/renderer/src/page/use-metric-range.ts',
     ],
   })),
+  ...(
+    [
+      {
+        id: 'form.steps',
+        title: '分步表單：條件步驟與伺服器檢查',
+        summary:
+          '合作申請分成申請類型、公司資料、聯絡方式、確認四步；只有選「企業」才出現公司資料那一步，每次「下一步」都先請伺服器檢查這一步。',
+        href: '#/step-form',
+        steps: [
+          '不填任何欄位按「下一步」，看到這一步的必填錯誤，步驟條沒有前進。',
+          '選「企業」、聯絡人填 error 再按「下一步」：伺服器退回錯誤，停在申請類型。',
+          '改好聯絡人往下走到公司資料，按「上一步」改選「個人」，看步驟條少了公司資料。',
+          '走到最後一步按「送出申請」；電子郵件填 taken@example.test 會在送出時退回第一步。',
+        ],
+        expected:
+          '只顯示目前這一步；步驟條只能跳回走過的步驟；通過的步驟自動存草稿；最後一步才出現送出與「儲存後」；送出被退回時跳到第一個有錯的步驟並標出每個有錯的步驟，值都保留；隱藏步驟的值不送出。',
+      },
+      {
+        id: 'form.steps.edit',
+        title: '分步表單：修改模式',
+        summary: '修改既有的合作申請：步驟條可以跳到任何一步，每一步都有「儲存」。',
+        href: '#/step-form?example=form.steps.edit',
+        steps: ['直接點步驟條的「確認」，不經過中間的檢查。', '在任一步改備註或電話後按「儲存」。'],
+        expected: '每一步都可點、都能儲存；直接點步驟條不會自動存草稿。',
+      },
+      {
+        id: 'form.drafts',
+        title: '分步表單：草稿的接續與捨棄',
+        summary:
+          '新增頁帶著一份 12/09 存的草稿：可以接著填（回到存檔那一步、附件名稱還在），或捨棄。',
+        href: '#/step-form?example=form.drafts',
+        steps: [
+          '按「繼續填寫」，回到聯絡方式，往回看到公司資料與附件「營業登記證明.pdf」。',
+          '重新載入此頁後按「捨棄草稿」，提示消失、欄位是空的。',
+          '聯絡人填「草稿失敗」後按「存草稿」，看到失敗通知、畫面上的資料仍在。',
+        ],
+        expected:
+          '提示寫出存檔時間與「密碼欄位不會存進草稿」；繼續填寫還原值與步驟；捨棄送出 DELETE；存草稿成功後離開不再詢問，直到下一次修改。',
+      },
+    ] as const
+  ).map((item) => ({
+    ...item,
+    steps: [...item.steps],
+    category: 'form' as const,
+    persistence: 'memory' as const,
+    sources: [
+      'brume-ui:apps/playground/src/pages/step-form.tsx; brume-ui:apps/playground/src/pages/step-form-data.ts',
+      'brume-ui:packages/renderer/src/form/use-steps.ts; brume-ui:packages/renderer/src/form/use-draft.ts; brume-ui:packages/react/src/components/stepper.tsx',
+    ],
+  })),
   {
     id: 'component.button',
     category: 'controls',

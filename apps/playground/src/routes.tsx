@@ -36,6 +36,7 @@ import { MotionPage } from './pages/motion';
 import { ConfirmPage, DialogPage, MenusPage, ToastPage } from './pages/overlays';
 import { PageDemoPage } from './pages/page-demo';
 import { PublicContractsPage } from './pages/public-contracts';
+import { StepFormPage } from './pages/step-form';
 import { StructuralFieldsPage } from './pages/structural-fields-demo';
 
 export interface Route {
@@ -100,6 +101,7 @@ export const ROUTES: Route[] = [
   { name: 'form-repeaters', title: '表單 · 巢狀重複列', Component: FormRepeatersPage },
   { name: 'form-relations', title: '表單 · 遠端選項與互斥', Component: FormRelationsPage },
   { name: 'form-dialog', title: '表單 · 彈窗', Component: FormDialogPage },
+  { name: 'step-form', title: '表單 · 分步與草稿', Component: StepFormPage, ownsGuide: true },
   { name: 'grid-features', title: 'Grid · 功能聚焦', Component: GridFeaturesPage, ownsGuide: true },
   { name: 'grid-ordering', title: 'Grid · 拖曳排序', Component: GridOrderingPage, ownsGuide: true },
   { name: 'page', title: '自訂頁面 · 元件總覽', Component: PageDemoPage, ownsGuide: true },
