@@ -10,6 +10,11 @@ export interface StepperStep {
   state: 'done' | 'current' | 'upcoming' | 'error';
   /** A reachable step is a button; any other is plain text with `aria-disabled`. */
   reachable: boolean;
+  /**
+   * The step has errors. Unlike `state: 'error'` it keeps the position, so a step can be both
+   * current and errored.
+   */
+  error?: boolean;
 }
 
 export interface StepperProps {
@@ -33,13 +38,16 @@ const TITLE: Record<StepperStep['state'], string> = {
   error: 'br:text-danger',
 };
 
+const hasError = (step: StepperStep) => step.error === true || step.state === 'error';
+
 function Dot({ step, index }: { step: StepperStep; index: number }) {
+  const error = hasError(step);
   return (
-    <span aria-hidden="true" className={cn(DOT_BASE, DOT[step.state])}>
-      {step.state === 'done' ? (
-        <Check className="br:size-3.5" />
-      ) : step.state === 'error' ? (
+    <span aria-hidden="true" className={cn(DOT_BASE, DOT[error ? 'error' : step.state])}>
+      {error ? (
         <CircleAlert className="br:size-3.5" />
+      ) : step.state === 'done' ? (
+        <Check className="br:size-3.5" />
       ) : (
         index + 1
       )}
@@ -52,8 +60,16 @@ function StepContent({ step, index }: { step: StepperStep; index: number }) {
   return (
     <>
       <Dot step={step} index={index} />
-      <span className={cn('br:text-sm', TITLE[step.state])}>{step.title}</span>
-      {step.state === 'error' ? <span className="br:sr-only">{t('common.hasError')}</span> : null}
+      <span
+        className={cn(
+          'br:text-sm',
+          TITLE[step.state],
+          hasError(step) && step.state !== 'error' && TITLE.error,
+        )}
+      >
+        {step.title}
+      </span>
+      {hasError(step) ? <span className="br:sr-only">{t('common.hasError')}</span> : null}
     </>
   );
 }
@@ -70,7 +86,11 @@ function StepItem({
   const current = step.state === 'current' ? 'step' : undefined;
   const row = 'br:flex br:items-center br:gap-2 br:rounded-input br:px-2 br:py-1.5';
   return (
-    <li data-state={step.state} className="br:min-w-0">
+    <li
+      data-state={step.state}
+      data-error={hasError(step) ? 'true' : undefined}
+      className="br:min-w-0"
+    >
       {step.reachable ? (
         <button
           type="button"
@@ -110,10 +130,11 @@ export function Stepper({ steps, onSelect, id }: StepperProps) {
   const found = steps.findIndex((step) => step.state === 'current');
   const at = Math.max(found, 0);
   const title = steps[at]?.title ?? '';
+  const anyError = steps.some(hasError);
 
   return (
     <div id={id} className="br:min-w-0">
-      <ol className="br:flex br:flex-wrap br:items-center br:gap-x-2 br:gap-y-1 br:max-sm:hidden">
+      <ol className="br:max-sm:hidden br:sm:flex br:flex-wrap br:items-center br:gap-x-2 br:gap-y-1">
         {renderItems(steps, onSelect)}
       </ol>
       <div className="br:sm:hidden">
@@ -127,7 +148,15 @@ export function Stepper({ steps, onSelect, id }: StepperProps) {
             FOCUS_RING,
           )}
         >
-          <span>{t('steps.compact', { current: at + 1, total: steps.length, title })}</span>
+          <span className="br:flex br:min-w-0 br:items-center br:gap-2">
+            {anyError && !open ? (
+              <span data-step-error className="br:inline-flex br:shrink-0 br:text-danger">
+                <CircleAlert aria-hidden="true" className="br:size-4" />
+                <span className="br:sr-only">{t('common.hasError')}</span>
+              </span>
+            ) : null}
+            <span>{t('steps.compact', { current: at + 1, total: steps.length, title })}</span>
+          </span>
           <ChevronDown
             aria-hidden="true"
             className={cn(

@@ -110,6 +110,42 @@ describe('Stepper', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('marks a step that is both current and errored', () => {
+    setup([
+      { key: 'type', title: '帳號類型', state: 'current', reachable: true, error: true },
+      { key: 'company', title: '公司資料', state: 'upcoming', reachable: false },
+    ]);
+    const item = wide().querySelectorAll('li')[0] as HTMLElement;
+    expect(item.getAttribute('data-state')).toBe('current');
+    expect(item.getAttribute('data-error')).toBe('true');
+    expect(item.querySelector('[aria-current="step"]')).toBeTruthy();
+    expect(item.querySelector('svg')).toBeTruthy();
+    expect(item.textContent).toContain('（有錯誤）');
+  });
+
+  it('shows an error marker on the collapsed compact toggle when any step has an error', () => {
+    setup([
+      { key: 'type', title: '帳號類型', state: 'done', reachable: true, error: true },
+      { key: 'company', title: '公司資料', state: 'current', reachable: true },
+    ]);
+    const toggle = screen.getByRole('button', { name: /第 2／2 步：公司資料/ });
+    expect(toggle.textContent).toContain('（有錯誤）');
+    expect(toggle.querySelector('[data-step-error]')).toBeTruthy();
+    fireEvent.click(toggle);
+    // Open, the list itself carries the marks.
+    expect(toggle.querySelector('[data-step-error]')).toBeNull();
+  });
+
+  it('shows no error marker on the compact toggle without errors', () => {
+    setup([
+      { key: 'type', title: '帳號類型', state: 'done', reachable: true },
+      { key: 'company', title: '公司資料', state: 'current', reachable: true },
+    ]);
+    const toggle = screen.getByRole('button', { name: /第 2／2 步：公司資料/ });
+    expect(toggle.textContent).not.toContain('（有錯誤）');
+    expect(toggle.querySelector('[data-step-error]')).toBeNull();
+  });
+
   it('passes axe', async () => {
     const { container } = setup();
     fireEvent.click(screen.getByRole('button', { name: /第 2／4 步/ }));
