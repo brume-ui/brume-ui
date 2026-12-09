@@ -205,7 +205,7 @@ export const FormView = forwardRef<
             <ErrorSummary id={`${prefix}-summary`} errors={entries} onFocus={focus} />
             {steps && sections.length ? (
               <>
-                {render(form.nodes.slice(0, firstSection))}
+                {firstSection > 0 ? render(form.nodes.slice(0, firstSection)) : null}
                 {sections.map((section) => (
                   // Every visible step stays mounted, like tab panels, so local field state survives.
                   <div

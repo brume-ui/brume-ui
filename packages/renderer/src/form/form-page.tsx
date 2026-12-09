@@ -320,7 +320,14 @@ function LoadedFormPage({ page }: { page: FormPage }) {
               ) : null}
               <div className="br:ml-auto br:flex br:flex-wrap br:items-center br:justify-end br:gap-2">
                 {stepButtons}
-                {showSubmit ? submitButtons : null}
+                {showSubmit ? (
+                  stepped ? (
+                    // The label stays with its select when the footer wraps on a narrow screen.
+                    <div className="br:flex br:items-center br:gap-2">{submitButtons}</div>
+                  ) : (
+                    submitButtons
+                  )
+                ) : null}
               </div>
             </ActionBar>
           }

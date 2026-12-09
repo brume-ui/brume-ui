@@ -40,10 +40,19 @@ const TITLE: Record<StepperStep['state'], string> = {
 
 const hasError = (step: StepperStep) => step.error === true || step.state === 'error';
 
+/** The current step stays filled when it has errors, so it still reads as the current one. */
+const CURRENT_ERROR = 'br:border-transparent br:bg-danger br:text-text-on-accent';
+
 function Dot({ step, index }: { step: StepperStep; index: number }) {
   const error = hasError(step);
   return (
-    <span aria-hidden="true" className={cn(DOT_BASE, DOT[error ? 'error' : step.state])}>
+    <span
+      aria-hidden="true"
+      className={cn(
+        DOT_BASE,
+        error && step.state === 'current' ? CURRENT_ERROR : DOT[error ? 'error' : step.state],
+      )}
+    >
       {error ? (
         <CircleAlert className="br:size-3.5" />
       ) : step.state === 'done' ? (
@@ -150,12 +159,18 @@ export function Stepper({ steps, onSelect, id }: StepperProps) {
         >
           <span className="br:flex br:min-w-0 br:items-center br:gap-2">
             {anyError && !open ? (
-              <span data-step-error className="br:inline-flex br:shrink-0 br:text-danger">
-                <CircleAlert aria-hidden="true" className="br:size-4" />
-                <span className="br:sr-only">{t('common.hasError')}</span>
-              </span>
+              <CircleAlert
+                data-step-error
+                aria-hidden="true"
+                className="br:size-4 br:shrink-0 br:text-danger"
+              />
             ) : null}
-            <span>{t('steps.compact', { current: at + 1, total: steps.length, title })}</span>
+            <span>
+              {t('steps.compact', { current: at + 1, total: steps.length, title })}
+              {anyError && !open ? (
+                <span className="br:sr-only">{t('common.hasError')}</span>
+              ) : null}
+            </span>
           </span>
           <ChevronDown
             aria-hidden="true"
