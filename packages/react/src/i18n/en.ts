@@ -338,4 +338,16 @@ export const en: Record<MessageKey, string> = {
   'permissions.ability.export': 'Export',
   'permissions.selectAll': 'Select all',
   'permissions.search': 'Search resources',
+  'steps.previous': 'Previous',
+  'steps.next': 'Next',
+  'steps.saveDraft': 'Save draft',
+  'steps.draftSaved': 'Draft saved',
+  'steps.draftFailed': "Couldn't save the draft. What's on screen is still here.",
+  'steps.compact': 'Step {current} of {total}: {title}',
+  'steps.resume.title': 'You saved a draft on {time}',
+  'steps.resume.continue': 'Continue editing',
+  'steps.resume.discard': 'Discard draft',
+  'steps.resume.changed':
+    'This record was changed after you saved the draft. Submitting will overwrite those changes with the draft.',
+  'steps.resume.passwords': "Password fields aren't saved in drafts. Enter them again.",
 };

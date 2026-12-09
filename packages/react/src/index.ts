@@ -164,6 +164,7 @@ export {
   type StaticTableProps,
 } from './components/static-table';
 export { StaticValue } from './components/static-value';
+export { Stepper, type StepperProps, type StepperStep } from './components/stepper';
 export { Switch, type SwitchProps } from './components/switch';
 export { type TabItem, Tabs, type TabsProps } from './components/tabs';
 export { TagsInput, type TagsInputProps } from './components/tags-input';
