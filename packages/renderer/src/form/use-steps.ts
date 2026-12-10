@@ -6,7 +6,7 @@ import { isPathWithin } from './errors';
 import { sectionErrorKeys } from './form-view';
 import { stepRoots, visibleSections, withoutHiddenSteps } from './steps';
 import { submitValues } from './structural';
-import { fieldClientErrors } from './traversal';
+import { clientErrorScope, fieldClientErrors } from './traversal';
 import type { FormApi } from './use-form-state';
 
 export type StepMove = 'next' | 'previous' | 'go';
@@ -111,7 +111,8 @@ export function useSteps(
         (field) => field.ready && (!field.active || fieldClientErrors(field).length === 0),
       )
     ) {
-      options.onInvalid?.(roots);
+      // Focus what blocked: a client rule of this step, not an earlier stale server error.
+      options.onInvalid?.(clientErrorScope(fields) ?? roots);
       return false;
     }
     if (options.stepUrl) {

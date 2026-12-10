@@ -564,6 +564,20 @@ export function fieldClientErrors(field: ValueField): Array<[string, string[]]> 
   ];
 }
 
+/**
+ * The paths of the client-rule errors of the active fields: what makes `validateAll()` fail, as a
+ * `focusFirstError` scope. `undefined` when none (e.g. only a field still loading blocked), so the
+ * caller falls back to the first error of any kind.
+ */
+export function clientErrorScope(fields: readonly ValueField[]): string[] | undefined {
+  const paths = fields.flatMap((field) =>
+    field.active
+      ? fieldClientErrors(field).flatMap(([path, messages]) => (messages.length ? [path] : []))
+      : [],
+  );
+  return paths.length ? paths : undefined;
+}
+
 /** Error ownership stops at undeclared/missing row boundaries instead of claiming every prefix.
  * Other controls, including opaque custom composites, retain their own relative error paths.
  */

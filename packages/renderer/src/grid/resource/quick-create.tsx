@@ -10,6 +10,7 @@ import type { ErrorResponse, FormDef, FormSubmitResponse, ListPage } from '@brum
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { FormView, type FormViewHandle } from '../../form/form-view';
+import { clientErrorScope } from '../../form/traversal';
 import { useFormState } from '../../form/use-form-state';
 import { applyFeedback, triggerDownload } from '../actions/feedback';
 
@@ -56,7 +57,7 @@ export function QuickCreate({
       valid = api.validateAll();
     });
     if (!valid) {
-      view.current?.focusFirstError();
+      view.current?.focusFirstError(clientErrorScope(api.fields));
       return;
     }
     api.setSubmitting(true);

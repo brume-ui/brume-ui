@@ -297,3 +297,44 @@ it('still blocks the submit on a client rule failure', async () => {
   });
   expect(respond).not.toHaveBeenCalled();
 });
+it('focuses the field whose client rule blocked the submit, not an earlier stale server error', async () => {
+  const twoFields: FormPage = {
+    ...page,
+    form: {
+      layout: 'stacked',
+      nodes: [
+        { type: 'field', field: { type: 'text', name: 'code', label: 'Code' } },
+        {
+          type: 'field',
+          field: {
+            type: 'text',
+            name: 'name',
+            label: 'Name',
+            rules: [{ rule: 'required', message: 'Name required' }],
+          },
+        },
+      ],
+    },
+    values: { code: 'A1', name: '' },
+  };
+  const respond = vi.fn();
+  let api!: FormApi;
+  let submit!: ReturnType<typeof useFormSubmit>['submit'];
+  renderWithBrume(
+    <Harness
+      formPage={twoFields}
+      onState={(next, send) => {
+        api = next;
+        submit = send;
+      }}
+    />,
+    { respond },
+  );
+  act(() => api.setServerErrors({ code: ['Code already taken'] }));
+  await act(async () => {
+    expect(await submit('edit')).toBeNull();
+  });
+  expect(respond).not.toHaveBeenCalled();
+  expect(api.errors).toEqual({ code: ['Code already taken'], name: ['Name required'] });
+  expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+});

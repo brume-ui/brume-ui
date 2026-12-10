@@ -13,6 +13,7 @@ import { formIdentity } from './form-identity';
 import type { FormViewHandle } from './form-view';
 import { withoutHiddenSteps } from './steps';
 import { submitValues } from './structural';
+import { clientErrorScope } from './traversal';
 import type { FormApi } from './use-form-state';
 
 /** Returns only saved records; hook cancellation never resets the form or invokes success flows. */
@@ -47,7 +48,8 @@ export function useFormSubmit(
       valid = api.validateAll();
     });
     if (!valid) {
-      view.current?.focusFirstError();
+      // Focus what blocked: a client rule, not an earlier stale server error.
+      view.current?.focusFirstError(clientErrorScope(api.fields));
       return null;
     }
     locked.current = true;

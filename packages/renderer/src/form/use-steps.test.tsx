@@ -366,3 +366,58 @@ describe('step forms, edit mode', () => {
     expect(document.activeElement).toBe(input('公司名稱'));
   });
 });
+
+describe('step forms, a client-rule failure focuses the field that blocked', () => {
+  it('下一步 focuses the failed field, not an earlier stale server error in the step', async () => {
+    let reject = true;
+    setup(stepPage(), (req) =>
+      req.url.endsWith('/_brume/step') && reject
+        ? { status: 422, data: { message: '資料有誤', errors: { kind: ['身分與聯絡人不符'] } } }
+        : undefined,
+    );
+    pick('個人');
+    fireEvent.change(input('聯絡人'), { target: { value: '林小姐' } });
+    next();
+    expect(await screen.findByText('身分與聯絡人不符')).toBeTruthy();
+    reject = false;
+    fireEvent.change(input('聯絡人'), { target: { value: '' } });
+    screen.getByRole('button', { name: '下一步' }).focus();
+    next();
+    expect(await screen.findByText('請填寫聯絡人')).toBeTruthy();
+    expect(document.activeElement).toBe(input('聯絡人'));
+  });
+
+  it('the submit focuses the failed field on its step, not a stale server error on an earlier step', async () => {
+    const { requests } = setup(
+      stepPage({
+        mode: 'edit',
+        title: '修改合作申請',
+        record: { id: 3 },
+        values: {
+          kind: 'company',
+          name: '林小姐',
+          company_name: '晨霧設計',
+          license: null,
+          email: 'lin@example.test',
+          password: '',
+        },
+        submit: { method: 'put', url: '/partners/3', label: '儲存' },
+        stepUrl: '/partners/3/_brume/step',
+        draftUrl: '/partners/3/_brume/draft',
+      }),
+      (req) =>
+        req.url === '/partners/3'
+          ? { status: 422, data: { message: '資料有誤', errors: { name: ['這位聯絡人已申請過'] } } }
+          : undefined,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }));
+    await waitFor(() => expect(document.activeElement).toBe(input('聯絡人')));
+    fireEvent.click(within(stepItem('公司資料') as HTMLElement).getByRole('button'));
+    fireEvent.change(input('公司名稱'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }));
+    expect(await screen.findByText('請填寫公司名稱')).toBeTruthy();
+    expect(current()).toContain('公司資料');
+    expect(document.activeElement).toBe(input('公司名稱'));
+    expect(requests.filter((req) => req.url === '/partners/3')).toHaveLength(1);
+  });
+});
