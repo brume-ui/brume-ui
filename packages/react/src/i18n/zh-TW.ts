@@ -350,4 +350,5 @@ export const zhTW = {
   'steps.replaceDraft.title': '取代先前的草稿？',
   'steps.replaceDraft.body': '你在 {time} 存的草稿會被目前的內容取代。',
   'steps.replaceDraft.confirm': '取代草稿',
+  'steps.label': '表單步驟',
 } as const;

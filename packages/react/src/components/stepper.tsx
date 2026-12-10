@@ -143,7 +143,10 @@ export function Stepper({ steps, onSelect, id }: StepperProps) {
 
   return (
     <div id={id} className="br:min-w-0">
-      <ol className="br:max-sm:hidden br:sm:flex br:flex-wrap br:items-center br:gap-x-2 br:gap-y-1">
+      <ol
+        aria-label={t('steps.label')}
+        className="br:max-sm:hidden br:sm:flex br:flex-wrap br:items-center br:gap-x-2 br:gap-y-1"
+      >
         {renderItems(steps, onSelect)}
       </ol>
       <div className="br:sm:hidden">
@@ -183,6 +186,7 @@ export function Stepper({ steps, onSelect, id }: StepperProps) {
         {open ? (
           <ol
             id={listId}
+            aria-label={t('steps.label')}
             className="br:mt-1 br:grid br:gap-0.5 br:rounded-input br:border br:border-border br:bg-surface br:p-1"
           >
             {renderItems(steps, (key) => {

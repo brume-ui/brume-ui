@@ -354,4 +354,5 @@ export const en: Record<MessageKey, string> = {
   'steps.replaceDraft.body':
     'The draft you saved on {time} will be replaced with what is on screen now.',
   'steps.replaceDraft.confirm': 'Replace draft',
+  'steps.label': 'Form steps',
 };

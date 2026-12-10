@@ -146,6 +146,21 @@ describe('Stepper', () => {
     expect(toggle.querySelector('[data-step-error]')).toBeNull();
   });
 
+  it('names both step lists 「表單步驟」', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: /第 2／4 步/ }));
+    expect(screen.getAllByRole('list', { name: '表單步驟' })).toHaveLength(2);
+  });
+
+  it('names the step lists in English', () => {
+    render(
+      <BrumeProvider adapter={createMemoryAdapter()} locale="en">
+        <Stepper steps={STEPS} onSelect={() => {}} />
+      </BrumeProvider>,
+    );
+    expect(screen.getByRole('list', { name: 'Form steps' })).toBeTruthy();
+  });
+
   it('passes axe', async () => {
     const { container } = setup();
     fireEvent.click(screen.getByRole('button', { name: /第 2／4 步/ }));

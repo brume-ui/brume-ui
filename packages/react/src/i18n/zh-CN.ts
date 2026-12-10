@@ -351,4 +351,5 @@ export const zhCN: Record<MessageKey, string> = {
   'steps.replaceDraft.title': '替换之前的草稿？',
   'steps.replaceDraft.body': '你在 {time} 保存的草稿会被当前的内容替换。',
   'steps.replaceDraft.confirm': '替换草稿',
+  'steps.label': '表单步骤',
 };
