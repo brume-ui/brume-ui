@@ -228,6 +228,52 @@ describe('step forms, create mode', () => {
   });
 });
 
+describe('step forms, a stale server error never blocks the next round-trip', () => {
+  it('sends the step check again after fixing another field than the errored one', async () => {
+    let reject = true;
+    const { requests } = setup(stepPage(), (req) =>
+      req.url.endsWith('/_brume/step') && reject
+        ? { status: 422, data: { message: '資料有誤', errors: { kind: ['身分與聯絡人不符'] } } }
+        : undefined,
+    );
+    pick('個人');
+    fireEvent.change(input('聯絡人'), { target: { value: '林小姐' } });
+    next();
+    expect(await screen.findByText('身分與聯絡人不符')).toBeTruthy();
+    reject = false;
+    // Fix the other field only; the error on 申請身分 stays shown until the server answers.
+    fireEvent.change(input('聯絡人'), { target: { value: '林先生' } });
+    expect(screen.getByText('身分與聯絡人不符')).toBeTruthy();
+    next();
+    await waitFor(() => expect(current()).toContain('聯絡方式'));
+    const checks = requests.filter((req) => req.url.endsWith('/_brume/step'));
+    expect(checks).toHaveLength(2);
+    expect(checks[1]?.body).toMatchObject({ step: 'type', values: { name: '林先生' } });
+  });
+
+  it('sends the final submit after fixing another field than the errored one', async () => {
+    let reject = true;
+    const { requests } = setup(stepPage(), (req) =>
+      req.url === '/partners' && reject
+        ? { status: 422, data: { message: '資料有誤', errors: { email: ['密碼與電子郵件不符'] } } }
+        : undefined,
+    );
+    await finishFirstStep('個人');
+    fireEvent.change(input('電子郵件'), { target: { value: 'lin@example.test' } });
+    fireEvent.change(input('登入密碼'), { target: { value: 'secret1' } });
+    fireEvent.click(screen.getByRole('button', { name: '送出' }));
+    expect(await screen.findByText('密碼與電子郵件不符')).toBeTruthy();
+    reject = false;
+    fireEvent.change(input('登入密碼'), { target: { value: 'secret2' } });
+    fireEvent.click(screen.getByRole('button', { name: '送出' }));
+    await waitFor(() =>
+      expect(
+        requests.filter((req) => req.url === '/partners' && req.method === 'post'),
+      ).toHaveLength(2),
+    );
+  });
+});
+
 describe('step forms, a failed check never moves the user', () => {
   it('stays on step 2 after a 500, with a stale server error on step 3', async () => {
     const error = vi.spyOn(toast, 'error');

@@ -1,4 +1,4 @@
-import { type HttpResponse, toast } from '@brume-ui/brume-react';
+import { type HttpRequest, type HttpResponse, toast } from '@brume-ui/brume-react';
 import type { FormPage } from '@brume-ui/brume-schema';
 import { act, screen } from '@testing-library/react';
 import { useRef } from 'react';
@@ -215,4 +215,85 @@ it('releases owned state even if a changed semantic page invalidates the respons
   expect(api.submitting).toBe(false);
   expect(api.values).toEqual({ name: 'mine' });
   expect(api.dirty).toBe(true);
+});
+it('sends the submit despite a stale server error on another field (a `confirmed` rule)', async () => {
+  const confirmPage: FormPage = {
+    ...page,
+    form: {
+      layout: 'stacked',
+      nodes: [
+        { type: 'field', field: { type: 'password', name: 'password', label: 'Password' } },
+        {
+          type: 'field',
+          field: { type: 'password', name: 'password_confirmation', label: 'Confirm' },
+        },
+      ],
+    },
+    values: { password: 'secret1', password_confirmation: 'secret2' },
+  };
+  let answer: HttpResponse = {
+    status: 422,
+    data: {
+      message: 'Invalid',
+      errors: { password: ['The password confirmation does not match.'] },
+    },
+  };
+  const respond = vi.fn((_req: HttpRequest) => answer);
+  let api!: FormApi;
+  let submit!: ReturnType<typeof useFormSubmit>['submit'];
+  renderWithBrume(
+    <Harness
+      formPage={confirmPage}
+      onState={(next, send) => {
+        api = next;
+        submit = send;
+      }}
+    />,
+    { respond },
+  );
+  await act(async () => {
+    await submit('edit');
+  });
+  expect(respond).toHaveBeenCalledTimes(1);
+  expect(api.errors.password).toEqual(['The password confirmation does not match.']);
+  // Fix the other field only: the server error on `password` stays shown but no longer blocks.
+  act(() => api.setValue('password_confirmation', 'secret1'));
+  expect(api.errors.password).toEqual(['The password confirmation does not match.']);
+  answer = { status: 200, data: { id: 1, urls: { edit: '/1' } } };
+  await act(async () => {
+    expect(await submit('edit')).not.toBeNull();
+  });
+  expect(respond).toHaveBeenCalledTimes(2);
+  expect(respond.mock.calls[1]?.[0]).toMatchObject({
+    body: { values: { password: 'secret1', password_confirmation: 'secret1' } },
+  });
+});
+it('still blocks the submit on a client rule failure', async () => {
+  const requiredPage: FormPage = {
+    ...page,
+    form: {
+      layout: 'stacked',
+      nodes: [
+        {
+          type: 'field',
+          field: {
+            type: 'text',
+            name: 'name',
+            label: 'Name',
+            rules: [{ rule: 'required', message: 'Name required' }],
+          },
+        },
+      ],
+    },
+    values: { name: '' },
+  };
+  const respond = vi.fn();
+  let submit!: ReturnType<typeof useFormSubmit>['submit'];
+  renderWithBrume(<Harness formPage={requiredPage} onState={(_, send) => (submit = send)} />, {
+    respond,
+  });
+  await act(async () => {
+    expect(await submit('edit')).toBeNull();
+  });
+  expect(respond).not.toHaveBeenCalled();
 });

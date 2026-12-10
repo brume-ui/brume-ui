@@ -53,6 +53,7 @@ export interface FormApi {
   removeRow(path: string, index: number): void;
   setValue(path: string, value: unknown): void;
   touch(path: string): void;
+  /** Touches every field; true when every field is ready and passes its client rules (server errors don't block). */
   validateAll(): boolean;
   setServerErrors(errors: Record<string, string[]>): void;
   /**
@@ -384,10 +385,18 @@ export function useFormState(
       notify();
     },
     validateAll() {
-      for (const { path } of fields()) current.touched.add(path);
+      const walked = fields();
+      for (const { path } of walked) current.touched.add(path);
+      // Client rules only: a server error stays shown, but the next submit lets the server decide
+      // again. Otherwise an error reported on one field and fixed on another (Laravel `confirmed`)
+      // would block the form for good.
       const valid =
-        fields().every((field) => field.ready) &&
-        Object.values(errors()).every((messages) => messages.length === 0);
+        walked.every((field) => field.ready) &&
+        walked.every(
+          (field) =>
+            !field.active ||
+            fieldClientErrors(field).every(([, messages]) => messages.length === 0),
+        );
       notify();
       return valid;
     },

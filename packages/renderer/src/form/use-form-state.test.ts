@@ -109,7 +109,8 @@ it('overrides client errors, keeps unknown server errors and clears changed rela
   act(() => result.current.setValue('meta', { name: 'ok' }));
   expect(result.current.errors).toEqual({ total: ['unknown'], skux: ['keep'] });
   act(() => {
-    expect(result.current.validateAll()).toBe(false);
+    // Unknown server errors stay shown but never block the next submit.
+    expect(result.current.validateAll()).toBe(true);
   });
 });
 it('clears parent server errors when a child changes and retains errors on no-op writes', () => {

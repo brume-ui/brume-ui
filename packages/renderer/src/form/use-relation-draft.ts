@@ -276,11 +276,18 @@ export function useRelationDraft(config: Config): FormApi {
     },
     validateAll() {
       if (!active()) return false;
-      for (const field of fields())
-        if (isPathWithin(field.path, location()?.prefix ?? ''))
-          local.touched.add(relative(field.path));
+      const owned = fields().filter((field) => isPathWithin(field.path, location()?.prefix ?? ''));
+      for (const field of owned) local.touched.add(relative(field.path));
       notify();
-      return fields().every((field) => field.ready) && Object.keys(errors()).length === 0;
+      // Client rules only, like the root form: server errors stay shown but never block.
+      return (
+        fields().every((field) => field.ready) &&
+        owned.every(
+          (field) =>
+            !field.active ||
+            fieldClientErrors(field).every(([, messages]) => messages.length === 0),
+        )
+      );
     },
     setServerErrors(next) {
       if (!active()) return;

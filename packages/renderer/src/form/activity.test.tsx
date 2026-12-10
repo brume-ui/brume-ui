@@ -64,8 +64,9 @@ it('retains inactive drafts and restores their server errors unless their value 
   expect(result.current.errors.conditional).toBeUndefined();
   act(() => {
     result.current.setValue('on', false);
-    result.current.setServerErrors({ unknown: ['Blocks'] });
-    expect(result.current.validateAll()).toBe(false);
+    result.current.setServerErrors({ unknown: ['Shown'] });
+    // Server errors stay shown but never block the next submit; the server decides again.
+    expect(result.current.validateAll()).toBe(true);
   });
 });
 
@@ -449,7 +450,7 @@ it.each([
   ['disabled', { disabled: true }],
   ['readonly', { readOnly: true }],
 ] as const)(
-  'keeps unknown row errors blocking under a %s container while suppressing known inactive errors',
+  'keeps unknown row errors shown (not blocking) under a %s container while suppressing known inactive errors',
   (_state, flags) => {
     const definition: FormDef = {
       layout: 'stacked',
@@ -481,7 +482,8 @@ it.each([
       'rows.0.unknown': ['Undeclared field'],
       'rows.99.name': ['Unknown row'],
     });
-    act(() => expect(result.current.validateAll()).toBe(false));
+    // Shown above, yet server errors never block the next submit.
+    act(() => expect(result.current.validateAll()).toBe(true));
   },
 );
 
@@ -537,7 +539,8 @@ it.each([
       [`items.99.${known}`]: ['Absent item'],
       'items.0.unknown': ['Unknown field'],
     });
-    act(() => expect(result.current.validateAll()).toBe(false));
+    // Shown above, yet server errors never block the next submit.
+    act(() => expect(result.current.validateAll()).toBe(true));
   },
 );
 
@@ -564,7 +567,8 @@ it('keeps custom composite relative errors owned by the custom field boundary', 
   expect(result.current.errors).toEqual({
     'calculator.lines.99.amount': ['Custom relative error'],
   });
-  act(() => expect(result.current.validateAll()).toBe(false));
+  // Shown above, yet server errors never block the next submit.
+  act(() => expect(result.current.validateAll()).toBe(true));
 });
 
 it('resolves row snapshots by stable identity across moves and preserves inherited locks', () => {
