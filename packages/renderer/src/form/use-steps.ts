@@ -137,9 +137,13 @@ export function useSteps(
         const live = latest.current.api;
         if (res.status === 422) {
           const errors = (res.data as ErrorResponse | null)?.errors ?? {};
+          // Re-enable the controls in the same commit: a browser ignores focus() inside the
+          // disabled, inert fieldset that stays while `checking` is true.
+          busy.current = false;
           flushSync(() => {
             if (live.replaceServerErrors) live.replaceServerErrors(roots, errors);
             else live.setServerErrors(errors);
+            setChecking(false);
           });
           latest.current.options.onInvalid?.(roots);
           return false;

@@ -81,6 +81,8 @@ test.describe('create mode', () => {
     await passFirstStep(page, '企業', 'error');
     await expect(main(page).getByText('這位聯絡人已經申請過了。').first()).toBeVisible();
     await expect(currentStep(page)).toContainText('申請類型');
+    // Focus moves to the errored field once the controls are enabled again.
+    await expect(main(page).getByLabel('聯絡人')).toBeFocused();
 
     await main(page).getByLabel('聯絡人').fill('林予晴');
     await button(page, '下一步').click();

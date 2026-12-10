@@ -91,6 +91,29 @@ describe('step forms, create mode', () => {
     expect(requests.some((req) => req.url.endsWith('/_brume/draft'))).toBe(false);
   });
 
+  it('focuses the errored field of the step after a 422, once the controls are enabled again', async () => {
+    // jsdom focuses anything; a browser ignores focus() inside <fieldset disabled> or [inert].
+    const focus = HTMLElement.prototype.focus;
+    vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+      this: HTMLElement,
+      options?: FocusOptions,
+    ) {
+      if (this.closest('fieldset[disabled], [inert]')) return;
+      focus.call(this, options);
+    });
+    setup(stepPage(), (req) =>
+      req.url.endsWith('/_brume/step')
+        ? { status: 422, data: { message: '資料有誤', errors: { name: ['這位聯絡人已申請過'] } } }
+        : undefined,
+    );
+    pick('個人');
+    fireEvent.change(input('聯絡人'), { target: { value: '林小姐' } });
+    screen.getByRole('button', { name: '下一步' }).focus();
+    next();
+    expect(await screen.findByText('這位聯絡人已申請過')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(input('聯絡人')));
+  });
+
   it('advances after a 204, autosaves, and moves focus to the step heading', async () => {
     const success = vi.spyOn(toast, 'success');
     const { requests } = setup();
