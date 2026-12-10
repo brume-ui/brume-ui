@@ -51,7 +51,7 @@ function LoadedFormPage({ page }: { page: FormPage }) {
     onMove(key, how) {
       focusStep(key);
       // Autosave follows a passed step only; jumping with the stepper never saves.
-      if (how === 'next' && drafts) void draft.save(key);
+      if (how === 'next' && drafts) void draft.autosave(key);
     },
   });
   const passwords = useMemo(
@@ -230,7 +230,7 @@ function LoadedFormPage({ page }: { page: FormPage }) {
         <Button
           variant="secondary"
           loading={draft.saving}
-          disabled={busy}
+          disabled={busy || draft.busy}
           onClick={() => void draft.save(steps.current)}
         >
           {t('steps.saveDraft')}
@@ -340,7 +340,7 @@ function LoadedFormPage({ page }: { page: FormPage }) {
                 <DraftBanner
                   draft={draft.pending}
                   passwords={passwords}
-                  disabled={busy}
+                  disabled={busy || draft.busy}
                   onResume={resume}
                   onDiscard={() => void draft.discard()}
                 />

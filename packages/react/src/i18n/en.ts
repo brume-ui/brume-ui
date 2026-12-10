@@ -350,4 +350,8 @@ export const en: Record<MessageKey, string> = {
   'steps.resume.changed':
     'This record was changed after you saved the draft. Submitting will overwrite those changes with the draft.',
   'steps.resume.passwords': "Password fields aren't saved in drafts. Enter them again.",
+  'steps.replaceDraft.title': 'Replace your earlier draft?',
+  'steps.replaceDraft.body':
+    'The draft you saved on {time} will be replaced with what is on screen now.',
+  'steps.replaceDraft.confirm': 'Replace draft',
 };

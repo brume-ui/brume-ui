@@ -184,6 +184,26 @@ test.describe('drafts', () => {
     await expect(main(page).getByLabel('聯絡人')).toHaveValue('');
   });
 
+  test('存草稿 asks before replacing the saved draft; 取消 keeps it, 取代草稿 replaces it', async ({
+    page,
+  }) => {
+    await open(page, 'form.drafts');
+    await main(page).getByLabel('聯絡人').fill('王小明');
+    await button(page, '存草稿').click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText('取代先前的草稿？');
+    await expect(dialog).toContainText('你在 12/09 14:30 存的草稿會被目前的內容取代。');
+    await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await logOf(page)).toEqual([]);
+    await expect(main(page).getByText('你在 12/09 14:30 存了一份草稿')).toBeVisible();
+    await button(page, '存草稿').click();
+    await dialog.getByRole('button', { name: '取代草稿', exact: true }).click();
+    await expect(page.getByText('草稿已儲存')).toBeVisible();
+    expect(await logOf(page)).toEqual(['request PUT /admin/partners/_brume/draft step=type']);
+    await expect(main(page).getByText(/存了一份草稿/)).toHaveCount(0);
+  });
+
   test('a failed save says so and keeps the values', async ({ page }) => {
     await open(page);
     await main(page).getByLabel('聯絡人').fill('草稿失敗');

@@ -347,4 +347,7 @@ export const zhTW = {
   'steps.resume.discard': '捨棄草稿',
   'steps.resume.changed': '這筆資料在你存草稿之後被修改過，送出時草稿的內容會蓋過那些修改。',
   'steps.resume.passwords': '密碼欄位不會存進草稿，請重新輸入。',
+  'steps.replaceDraft.title': '取代先前的草稿？',
+  'steps.replaceDraft.body': '你在 {time} 存的草稿會被目前的內容取代。',
+  'steps.replaceDraft.confirm': '取代草稿',
 } as const;

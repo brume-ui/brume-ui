@@ -1,6 +1,20 @@
 import { Button, Callout, useBrume } from '@brume-ui/brume-react';
 import type { FormDraft } from '@brume-ui/brume-schema';
 
+/** When a draft was saved, as the banner and the replace confirmation show it: 「12/09 14:30」. */
+export function draftTime(draft: FormDraft, locale: string): string {
+  const saved = new Date(draft.savedAt);
+  return Number.isNaN(saved.getTime())
+    ? draft.savedAt
+    : new Intl.DateTimeFormat(locale, {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(saved);
+}
+
 /** 「你在 12/09 14:30 存了一份草稿」 with 繼續填寫 and 捨棄草稿. */
 export function DraftBanner({
   draft,
@@ -17,16 +31,7 @@ export function DraftBanner({
   onDiscard(): void;
 }) {
   const { t, locale } = useBrume();
-  const saved = new Date(draft.savedAt);
-  const time = Number.isNaN(saved.getTime())
-    ? draft.savedAt
-    : new Intl.DateTimeFormat(locale, {
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-      }).format(saved);
+  const time = draftTime(draft, locale);
   return (
     <Callout tone="info" title={t('steps.resume.title', { time })}>
       {draft.recordChangedSince ? <p>{t('steps.resume.changed')}</p> : null}

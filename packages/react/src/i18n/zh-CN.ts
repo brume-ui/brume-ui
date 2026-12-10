@@ -348,4 +348,7 @@ export const zhCN: Record<MessageKey, string> = {
   'steps.resume.discard': '丢弃草稿',
   'steps.resume.changed': '这条数据在你保存草稿之后被修改过，提交时草稿的内容会覆盖那些修改。',
   'steps.resume.passwords': '密码字段不会保存到草稿，请重新输入。',
+  'steps.replaceDraft.title': '替换之前的草稿？',
+  'steps.replaceDraft.body': '你在 {time} 保存的草稿会被当前的内容替换。',
+  'steps.replaceDraft.confirm': '替换草稿',
 };
