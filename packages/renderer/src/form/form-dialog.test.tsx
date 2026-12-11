@@ -613,3 +613,23 @@ it('without submit the dialog has no save button or after selector, only cancel'
   await act(async () => {});
   expect(respond).not.toHaveBeenCalled();
 });
+it('with a single after-save option hides the picker and gives that option to onSaved', async () => {
+  localStorage.setItem('brume.form.items.after', 'list');
+  const onSaved = vi.fn();
+  renderWithBrume(
+    <FormDialog
+      page={{ ...page, after: { options: ['edit'], default: 'edit' } }}
+      open
+      onOpenChange={() => {}}
+      onSaved={onSaved}
+    />,
+    { respond: () => ({ status: 200, data: { id: 1, urls: { edit: '/items/1' } } }) },
+  );
+  expect(screen.queryByText('儲存後')).toBeNull();
+  expect(screen.queryByRole('combobox', { name: '儲存後' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(onSaved).toHaveBeenCalledWith({ id: 1, urls: { edit: '/items/1' } }, 'edit'),
+  );
+  localStorage.removeItem('brume.form.items.after');
+});

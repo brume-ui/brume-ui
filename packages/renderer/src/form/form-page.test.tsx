@@ -422,3 +422,25 @@ it('without submit renders read-only: no save, no after selector, Ctrl+Enter sen
   expect(respond).not.toHaveBeenCalled();
   expect(screen.getByRole('link', { name: '回到列表' })).toBeTruthy();
 });
+it.each([
+  [['list'], 'list'],
+  [[], 'list'],
+] as const)(
+  'with options %j hides the after-save picker and still saves with that choice',
+  async (options, fallback) => {
+    localStorage.setItem('brume.form.items.after', 'edit');
+    const { adapter } = renderWithBrume(
+      <FormPageView page={{ ...page, after: { default: fallback, options: [...options] } }} />,
+      { respond: () => ({ status: 200, data: { id: 1, urls: {} } }) },
+    );
+    expect(screen.queryByLabelText('儲存後')).toBeNull();
+    expect(screen.queryByText('儲存後')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(adapter.currentUrl()).toBe('/items'));
+    localStorage.removeItem('brume.form.items.after');
+  },
+);
+it('with two after-save options still shows the picker', () => {
+  renderWithBrume(<FormPageView page={page} />);
+  expect(screen.getByLabelText('儲存後')).toBeTruthy();
+});

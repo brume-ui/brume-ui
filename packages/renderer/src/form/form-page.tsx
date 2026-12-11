@@ -193,27 +193,32 @@ function LoadedFormPage({ page }: { page: FormPage }) {
     steps.restore(step);
     focusStep(step);
   };
+  // With one (or no) choice there is nothing to pick: the save still uses it.
   const submitButtons = (
     <>
-      <label className="br:shrink-0" htmlFor={`${prefix}-after`}>
-        {t('form.after')}
-      </label>
-      <div className="br:w-36 br:shrink-0">
-        <Select
-          id={`${prefix}-after`}
-          aria-label={t('form.after')}
-          disabled={submitting}
-          value={after}
-          options={page.after.options.map((value) => ({
-            value,
-            label: t(`form.${value}`),
-          }))}
-          onValueChange={(value) => {
-            setAfter(value as AfterSave);
-            writeAfterSave(page.formId, value as AfterSave);
-          }}
-        />
-      </div>
+      {page.after.options.length > 1 ? (
+        <>
+          <label className="br:shrink-0" htmlFor={`${prefix}-after`}>
+            {t('form.after')}
+          </label>
+          <div className="br:w-36 br:shrink-0">
+            <Select
+              id={`${prefix}-after`}
+              aria-label={t('form.after')}
+              disabled={submitting}
+              value={after}
+              options={page.after.options.map((value) => ({
+                value,
+                label: t(`form.${value}`),
+              }))}
+              onValueChange={(value) => {
+                setAfter(value as AfterSave);
+                writeAfterSave(page.formId, value as AfterSave);
+              }}
+            />
+          </div>
+        </>
+      ) : null}
       <div className="br:shrink-0">
         <Button loading={submitting} onClick={() => void save()}>
           {submitting ? t('form.saving') : page.submit?.label}

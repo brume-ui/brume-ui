@@ -170,7 +170,7 @@ function LoadedFormDialog({
       }
       footer={
         <>
-          {page.submit ? (
+          {page.submit && page.after.options.length > 1 ? (
             <div className="br:mr-auto br:flex br:flex-wrap br:items-center br:gap-2">
               <label className="br:shrink-0" htmlFor={`after-${page.formId}`}>
                 {t('form.after')}
