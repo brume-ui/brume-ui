@@ -26,7 +26,7 @@ import { useRegistry } from '../../registry-context';
 import { isPathWithin, scopeErrors } from '../errors';
 import { FieldIdPrefixContext, FieldsetRevealContext } from '../field-navigation';
 import { fieldOwnershipKey } from '../field-ownership';
-import { afterPointerPress, watchPointerPresses } from '../pointer-press';
+import { afterPointerPress, pointerPressInProgress, watchPointerPresses } from '../pointer-press';
 import { resolveField } from '../registry';
 import { groupVisible } from '../use-field-conditions';
 import type { FormApi } from '../use-form-state';
@@ -124,12 +124,19 @@ function Fieldset(props: {
   );
 }
 /**
- * True when focus leaves for a control that dismisses the form (a dialog's close or 取消, marked
- * `data-dialog-dismiss`): the field just left is not validated on that blur.
+ * True when a pointer press moves focus to a control that dismisses the form (a dialog's close or
+ * 取消, marked `data-dialog-dismiss`): the field just left is not validated on that blur, so no
+ * error is drawn under a press that is closing the form. (Dialog already keeps focus put on such a
+ * press; this covers a browser that moves it anyway.) Leaving by keyboard (Tab onto 取消) is
+ * leaving the field like any other blur and validates it.
  */
 function leavingToDismiss(event: FocusEvent): boolean {
   const to = event.relatedTarget;
-  return to instanceof Element && to.closest('[data-dialog-dismiss]') !== null;
+  return (
+    pointerPressInProgress() &&
+    to instanceof Element &&
+    to.closest('[data-dialog-dismiss]') !== null
+  );
 }
 
 export function Nodes(props: NodesProps) {
@@ -200,7 +207,7 @@ export function Nodes(props: NodesProps) {
                     api.setValue(current, value);
                 }}
                 onBlur={() => {
-                  // Leaving for 取消 or close is not "done with this field": validating here would
+                  // Pressing 取消 or close is not "done with this field": validating here would
                   // show an error the user is walking away from (and move the control under the
                   // pointer). Saving still validates every field.
                   if (dismissing.current) return;

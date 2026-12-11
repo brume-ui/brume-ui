@@ -57,6 +57,11 @@ export function watchPointerPresses(): void {
   window.addEventListener('blur', release);
 }
 
+/** Whether a primary pointer press is in progress (between its pointer down and its release). */
+export function pointerPressInProgress(): boolean {
+  return pressId !== null;
+}
+
 /** Runs `fn` now, or after the current pointer press (and its click) when one is in progress. */
 export function afterPointerPress(fn: () => void): void {
   if (pressId === null) {

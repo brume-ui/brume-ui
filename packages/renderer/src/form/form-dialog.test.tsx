@@ -467,16 +467,34 @@ describe('leaving a field for 取消 or close (cancel after a clean open)', () =
     expect(name.getAttribute('aria-invalid')).not.toBe('true');
   });
 
-  it('focus moving to 取消 (keyboard) does not validate the field it left; Enter then closes', async () => {
-    const { user, dialog, seen, stop, name } = await openClean();
+  it('focus moving to 取消 from the keyboard validates the field it left; Enter then closes', async () => {
+    const { user, dialog, stop, name } = await openClean();
     const cancel = within(dialog).getByRole('button', { name: '取消' });
     act(() => cancel.focus());
     expect(document.activeElement).toBe(cancel);
-    expect(name.getAttribute('aria-invalid')).not.toBe('true');
+    await waitFor(() => expect(name.getAttribute('aria-invalid')).toBe('true'));
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New item' })).toBeNull());
     stop();
-    expect(seen.error).toBe(false);
+  });
+
+  it('Tab from the only field of a single-choice dialog lands on 取消 and validates the field', async () => {
+    const user = userEvent.setup();
+    const single: FormPage = {
+      ...required,
+      form: {
+        layout: 'stacked',
+        nodes: [required.form.nodes[0] as FormPage['form']['nodes'][number]],
+      },
+      values: { name: '' },
+      after: { options: ['list'], default: 'list' },
+    };
+    renderWithBrume(<FormDialog page={single} open onOpenChange={() => {}} onSaved={vi.fn()} />);
+    const name = screen.getByLabelText(/^Name/);
+    act(() => name.focus());
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(name.getAttribute('aria-invalid')).toBe('true'));
   });
 
   it('a real blur to another field, or to the save button, still validates', async () => {
