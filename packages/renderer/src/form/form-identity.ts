@@ -6,7 +6,7 @@ export function formIdentity(page: FormPage): string {
     page.formId,
     page.mode,
     page.record?.id,
-    page.submit.method,
-    page.submit.url,
+    page.submit?.method,
+    page.submit?.url,
   ]);
 }

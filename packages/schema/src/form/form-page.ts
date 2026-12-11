@@ -27,11 +27,14 @@ export const FormPageSchema = Type.Object({
   ),
   form: FormDefSchema,
   values: Type.Record(Type.String(), Type.Unknown()),
-  submit: Type.Object({
-    method: Type.Union([Type.Literal('post'), Type.Literal('put')]),
-    url: Type.String(),
-    label: Type.String(),
-  }),
+  /** 缺少時表單唯讀：不顯示送出鈕、不送出任何請求 */
+  submit: Type.Optional(
+    Type.Object({
+      method: Type.Union([Type.Literal('post'), Type.Literal('put')]),
+      url: Type.String(),
+      label: Type.String(),
+    }),
+  ),
   after: Type.Object({ options: Type.Array(AfterSaveSchema), default: AfterSaveSchema }),
   presentation: Type.Union([Type.Literal('modal'), Type.Literal('page')]),
   size: Type.Union([Type.Literal('sm'), Type.Literal('md'), Type.Literal('lg')]),

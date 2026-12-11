@@ -182,7 +182,11 @@ it('rejects unsafe feedback redirects and ignores late success after changing re
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   rerender(
     <FormPageView
-      page={{ ...page, submit: { ...page.submit, url: '/items/2' }, values: { name: 'second' } }}
+      page={{
+        ...page,
+        submit: { method: 'put' as const, label: 'Save', url: '/items/2' },
+        values: { name: 'second' },
+      }}
     />,
   );
   await act(async () => finish({ status: 200, data: { id: 1, urls: { edit: '/stale' } } }));
@@ -320,7 +324,11 @@ it('applies successful same-record refreshed saves', async () => {
 });
 it('isolates records sharing a generic submit URL while a save is pending', async () => {
   let finish!: (value: HttpResponse) => void;
-  const first = { ...page, record: { id: 1 }, submit: { ...page.submit, url: '/items/save' } };
+  const first = {
+    ...page,
+    record: { id: 1 },
+    submit: { method: 'put' as const, label: 'Save', url: '/items/save' },
+  };
   const { adapter, rerender } = renderWithBrume(<FormPageView page={first} />, {
     respond: () =>
       new Promise<HttpResponse>((resolve) => {
@@ -399,4 +407,18 @@ it('full-page form: a first click on the save bar of an untouched form lands and
   expect(screen.getByLabelText(/^Amount/).getAttribute('aria-invalid')).toBe('true');
   await waitFor(() => expect(document.activeElement).toBe(customer));
   expect(respond).not.toHaveBeenCalled();
+});
+it('without submit renders read-only: no save, no after selector, Ctrl+Enter sends nothing', async () => {
+  const respond = vi.fn();
+  const { submit: _omit, ...readOnly } = page;
+  renderWithBrume(<FormPageView page={readOnly} />, { respond });
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  expect(screen.queryByLabelText('儲存後')).toBeNull();
+  const input = screen.getByLabelText('Name');
+  fireEvent.change(input, { target: { value: 'changed' } });
+  fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await act(async () => {});
+  expect(respond).not.toHaveBeenCalled();
+  expect(screen.getByRole('link', { name: '回到列表' })).toBeTruthy();
 });

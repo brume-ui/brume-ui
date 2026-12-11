@@ -600,3 +600,16 @@ describe('a click on 儲存 of an untouched form (save after a clean open)', () 
     expect(screen.getByLabelText(/^Amount/).getAttribute('aria-invalid')).not.toBe('true');
   });
 });
+it('without submit the dialog has no save button or after selector, only cancel', async () => {
+  const respond = vi.fn();
+  const { submit: _omit, ...readOnly } = page;
+  renderWithBrume(<FormDialog page={readOnly} open onOpenChange={() => {}} onSaved={vi.fn()} />, {
+    respond,
+  });
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  expect(screen.queryByText('儲存後')).toBeNull();
+  expect(screen.getByRole('button', { name: '取消' })).toBeTruthy();
+  fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'Enter', ctrlKey: true });
+  await act(async () => {});
+  expect(respond).not.toHaveBeenCalled();
+});

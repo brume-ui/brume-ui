@@ -170,23 +170,28 @@ function LoadedFormDialog({
       }
       footer={
         <>
-          <div className="br:mr-auto br:flex br:flex-wrap br:items-center br:gap-2">
-            <label className="br:shrink-0" htmlFor={`after-${page.formId}`}>
-              {t('form.after')}
-            </label>
-            <div className="br:w-40 br:shrink-0">
-              <Select
-                id={`after-${page.formId}`}
-                disabled={submitting}
-                value={after}
-                options={page.after.options.map((value) => ({ value, label: t(`form.${value}`) }))}
-                onValueChange={(value) => {
-                  setAfter(value as AfterSave);
-                  writeAfterSave(page.formId, value as AfterSave);
-                }}
-              />
+          {page.submit ? (
+            <div className="br:mr-auto br:flex br:flex-wrap br:items-center br:gap-2">
+              <label className="br:shrink-0" htmlFor={`after-${page.formId}`}>
+                {t('form.after')}
+              </label>
+              <div className="br:w-40 br:shrink-0">
+                <Select
+                  id={`after-${page.formId}`}
+                  disabled={submitting}
+                  value={after}
+                  options={page.after.options.map((value) => ({
+                    value,
+                    label: t(`form.${value}`),
+                  }))}
+                  onValueChange={(value) => {
+                    setAfter(value as AfterSave);
+                    writeAfterSave(page.formId, value as AfterSave);
+                  }}
+                />
+              </div>
             </div>
-          </div>
+          ) : null}
           <div className="br:flex br:shrink-0 br:items-center br:gap-3">
             <Button
               data-dialog-dismiss=""
@@ -196,9 +201,11 @@ function LoadedFormDialog({
             >
               {t('form.cancel')}
             </Button>
-            <Button data-dialog-primary loading={submitting} onClick={() => void save()}>
-              {submitting ? t('form.saving') : page.submit.label}
-            </Button>
+            {page.submit ? (
+              <Button data-dialog-primary loading={submitting} onClick={() => void save()}>
+                {submitting ? t('form.saving') : page.submit.label}
+              </Button>
+            ) : null}
           </div>
         </>
       }

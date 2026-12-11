@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "0.4.0",
+  "page": {
+    "type": "form",
+    "title": "新增客戶",
+    "formId": "customers",
+    "name": "客戶",
+    "mode": "edit",
+    "form": {
+      "layout": "stacked",
+      "nodes": [
+        {
+          "type": "field",
+          "field": {
+            "type": "text",
+            "name": "name",
+            "label": "Name"
+          }
+        }
+      ]
+    },
+    "values": {
+      "name": "old"
+    },
+    "after": {
+      "options": ["list"],
+      "default": "list"
+    },
+    "presentation": "page",
+    "size": "md",
+    "listUrl": "/items"
+  }
+}

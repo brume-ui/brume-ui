@@ -39,8 +39,10 @@ function LoadedFormPage({ page }: { page: FormPage }) {
   const [after, setAfter] = useState(() => readAfterSave(page));
   const prefix = useId();
   const root = useRef<HTMLDivElement>(null);
+  // Without `submit` the page is read-only: no save, no draft, no way to advance by submitting.
+  const editable = Boolean(page.submit);
   const stepped = page.form.sections === 'steps';
-  const drafts = stepped && page.form.drafts === true && Boolean(page.draftUrl);
+  const drafts = editable && stepped && page.form.drafts === true && Boolean(page.draftUrl);
   const draft = useDraft(page, api);
   const focusStep = (key: string) =>
     root.current?.querySelector<HTMLElement>(`[data-form-section="${CSS.escape(key)}"]`)?.focus();
@@ -147,6 +149,7 @@ function LoadedFormPage({ page }: { page: FormPage }) {
   const saveRef = useRef(primary);
   saveRef.current = primary;
   useEffect(() => {
+    if (!editable) return;
     const shortcut = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
@@ -162,7 +165,7 @@ function LoadedFormPage({ page }: { page: FormPage }) {
     };
     document.addEventListener('keydown', shortcut);
     return () => document.removeEventListener('keydown', shortcut);
-  }, []);
+  }, [editable]);
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
@@ -213,42 +216,43 @@ function LoadedFormPage({ page }: { page: FormPage }) {
       </div>
       <div className="br:shrink-0">
         <Button loading={submitting} onClick={() => void save()}>
-          {submitting ? t('form.saving') : page.submit.label}
+          {submitting ? t('form.saving') : page.submit?.label}
         </Button>
       </div>
     </>
   );
   const busy = submitting || steps.checking;
-  const stepButtons = stepped ? (
-    <>
-      {steps.isFirst ? null : (
-        <Button variant="secondary" disabled={busy} onClick={() => steps.previous()}>
-          {t('steps.previous')}
-        </Button>
-      )}
-      {drafts ? (
-        <Button
-          variant="secondary"
-          loading={draft.saving}
-          disabled={busy || draft.busy}
-          onClick={() => void draft.save(steps.current)}
-        >
-          {t('steps.saveDraft')}
-        </Button>
-      ) : null}
-      {steps.isLast ? null : (
-        <Button
-          variant={page.mode === 'edit' ? 'secondary' : 'primary'}
-          loading={steps.checking}
-          disabled={submitting}
-          onClick={() => void advance()}
-        >
-          {t('steps.next')}
-        </Button>
-      )}
-    </>
-  ) : null;
-  const showSubmit = !stepped || page.mode === 'edit' || steps.isLast;
+  const stepButtons =
+    stepped && editable ? (
+      <>
+        {steps.isFirst ? null : (
+          <Button variant="secondary" disabled={busy} onClick={() => steps.previous()}>
+            {t('steps.previous')}
+          </Button>
+        )}
+        {drafts ? (
+          <Button
+            variant="secondary"
+            loading={draft.saving}
+            disabled={busy || draft.busy}
+            onClick={() => void draft.save(steps.current)}
+          >
+            {t('steps.saveDraft')}
+          </Button>
+        ) : null}
+        {steps.isLast ? null : (
+          <Button
+            variant={page.mode === 'edit' ? 'secondary' : 'primary'}
+            loading={steps.checking}
+            disabled={submitting}
+            onClick={() => void advance()}
+          >
+            {t('steps.next')}
+          </Button>
+        )}
+      </>
+    ) : null;
+  const showSubmit = editable && (!stepped || page.mode === 'edit' || steps.isLast);
   async function discard() {
     if (asking.current || api.submitting) return;
     asking.current = true;

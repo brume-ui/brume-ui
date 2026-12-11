@@ -149,7 +149,7 @@ function LoadedEmbeddedForm({
       aria-label={page.title}
       className="br:grid br:gap-4"
       onKeyDown={(event) => {
-        if (event.key !== 'Enter' || event.defaultPrevented) return;
+        if (!page.submit || event.key !== 'Enter' || event.defaultPrevented) return;
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         const target = event.target;
         const shortcut = event.metaKey || event.ctrlKey;
@@ -169,11 +169,13 @@ function LoadedEmbeddedForm({
       <FormControls disabled={busy}>
         <FormView ref={view} form={page.form} api={api} uploadUrl={page.uploadUrl} />
       </FormControls>
-      <div className="br:flex br:justify-end">
-        <Button loading={busy} onClick={() => void save()}>
-          {busy ? t('form.saving') : page.submit.label}
-        </Button>
-      </div>
+      {page.submit ? (
+        <div className="br:flex br:justify-end">
+          <Button loading={busy} onClick={() => void save()}>
+            {busy ? t('form.saving') : page.submit.label}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

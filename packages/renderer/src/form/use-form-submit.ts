@@ -38,7 +38,9 @@ export function useFormSubmit(
   }, []);
   const [submitting, setSubmitting] = useState(false);
   async function submit(after: AfterSave): Promise<FormSubmitSuccess | null> {
-    if (locked.current || api.submitting) return null;
+    const endpoint = page.submit;
+    // A form page without `submit` is read-only: nothing to send.
+    if (!endpoint || locked.current || api.submitting) return null;
     if (api.pendingUploads) {
       toast.info(t('form.pendingUploads'));
       return null;
@@ -71,8 +73,8 @@ export function useFormSubmit(
     });
     try {
       const res = await adapter.request<FormSubmitResponse | ErrorResponse>({
-        method: page.submit.method,
-        url: page.submit.url,
+        method: endpoint.method,
+        url: endpoint.url,
         body: { values: body, after },
       });
       if (!relevant()) return null;
