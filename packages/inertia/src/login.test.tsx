@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSeenFlashMemory } from './flash';
@@ -131,10 +131,28 @@ describe('LoginPage', () => {
     render(<LoginPage />);
     const img = document.querySelector('img') as HTMLImageElement;
     expect(img.getAttribute('src')).toBe('/logo.png');
-    expect(img.getAttribute('alt')).toBe('Brume Admin');
+    // The h1 names the app, so the logo is decorative.
+    expect(img.getAttribute('alt')).toBe('');
     expect(img.className).toContain('br:h-10');
     const h1 = screen.getByRole('heading', { level: 1, name: 'Brume Admin' });
     expect(img.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('drops a logo that fails to load and keeps only the h1 name', () => {
+    vi.mocked(usePage).mockReturnValue({
+      url: '/admin/login',
+      props: {
+        brume: makeShared({
+          auth: { user: null },
+          app: { ...makeShared().app, logo: '/missing.png' },
+        }),
+      },
+    } as unknown as ReturnType<typeof usePage>);
+    render(<LoginPage />);
+    fireEvent.error(document.querySelector('img') as HTMLImageElement);
+    expect(document.querySelector('img')).toBeNull();
+    expect(screen.getAllByText('Brume Admin')).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Brume Admin' })).toBeTruthy();
   });
 
   it('shows no img without a logo', () => {

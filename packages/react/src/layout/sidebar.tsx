@@ -255,12 +255,26 @@ export function SidebarNav({
   );
 }
 
-/** The app logo in the shell: fixed height, natural width, never wider than its box. */
-export function AppLogo({ src, alt }: { src: string; alt: string }) {
+/**
+ * The logo url to show, or null once it failed to load: a broken stored logo falls back to the
+ * exact no-logo rendering. A new url is tried again.
+ */
+export function useAppLogo(src?: string | null): [string | null, () => void] {
+  const [failed, setFailed] = useState<string | null>(null);
+  const logo = src && src !== failed ? src : null;
+  return [logo, () => setFailed(src ?? null)];
+}
+
+/**
+ * The app logo in the shell: fixed height, natural width, never wider than its box.
+ * `alt` is empty where the name is shown beside it, the name where the logo stands alone.
+ */
+export function AppLogo({ src, alt, onError }: { src: string; alt: string; onError(): void }) {
   return (
     <img
       src={src}
       alt={alt}
+      onError={onError}
       className="br:h-6 br:w-auto br:max-w-full br:shrink-0 br:object-contain"
     />
   );
@@ -290,6 +304,7 @@ export function Sidebar({
   onToggleCollapsed,
 }: SidebarProps) {
   const { t } = useBrume();
+  const [logo, onLogoError] = useAppLogo(appLogo);
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const toggleLabel = collapsed ? t('shell.expand') : t('shell.collapse');
   return (
@@ -307,8 +322,8 @@ export function Sidebar({
           collapsed && 'br:justify-center br:px-0',
         )}
       >
-        {appLogo ? <AppLogo src={appLogo} alt={appName} /> : null}
-        {collapsed && appLogo ? null : (
+        {logo ? <AppLogo src={logo} alt={collapsed ? appName : ''} onError={onLogoError} /> : null}
+        {collapsed && logo ? null : (
           <span key={collapsed ? 'short' : 'full'} className={LABEL} title={appName}>
             {collapsed ? appName.charAt(0).toUpperCase() : appName}
           </span>

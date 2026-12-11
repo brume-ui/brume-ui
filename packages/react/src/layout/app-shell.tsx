@@ -9,7 +9,7 @@ import { OVERLAY_MOTION } from '../motion/classes';
 import { useBrume } from '../provider';
 import { type BreadcrumbItem, Breadcrumbs } from './breadcrumbs';
 import { ColorSchemeMenu, LocaleMenu } from './navbar-menus';
-import { AppLogo, Sidebar, SidebarNav } from './sidebar';
+import { AppLogo, Sidebar, SidebarNav, useAppLogo } from './sidebar';
 import { TopMenu } from './top-menu';
 import { type ShellUser, UserMenu } from './user-menu';
 
@@ -69,6 +69,7 @@ export function AppShell({
   const [mountId] = useState(newMountId);
   const [storedCollapsed, setStoredCollapsed] = useState(readCollapsed);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [topLogo, onTopLogoError] = useAppLogo(appLogo);
   const sideMenu = layout.menuPosition === 'side';
   const collapsed = sideMenu && layout.sidebarCollapsible && storedCollapsed;
 
@@ -132,9 +133,9 @@ export function AppShell({
           </div>
           {sideMenu ? null : (
             <>
-              {appLogo ? (
+              {topLogo ? (
                 <span className="br:mr-2 br:flex br:min-w-0 br:items-center br:gap-2">
-                  <AppLogo src={appLogo} alt={appName} />
+                  <AppLogo src={topLogo} alt="" onError={onTopLogoError} />
                   <span className="br:truncate br:text-base br:font-semibold">{appName}</span>
                 </span>
               ) : (

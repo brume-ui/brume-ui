@@ -107,7 +107,7 @@ describe('BrumeLayout', () => {
     );
     const img = document.querySelector('aside img');
     expect(img?.getAttribute('src')).toBe('/logo.png');
-    expect(img?.getAttribute('alt')).toBe('Brume Admin');
+    expect(img?.getAttribute('alt')).toBe('');
   });
 });
 

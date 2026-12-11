@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SIDEBAR_COLLAPSED_STORAGE_KEY } from './app-shell';
@@ -110,7 +110,8 @@ describe('AppShell', () => {
       const aside = document.querySelector('aside') as HTMLElement;
       const img = logo(aside) as HTMLImageElement;
       expect(img.getAttribute('src')).toBe('/l.png');
-      expect(img.getAttribute('alt')).toBe('Brume');
+      // The name is shown beside it, so the logo is decorative.
+      expect(img.getAttribute('alt')).toBe('');
       expect(img.className).toContain('br:h-6');
       expect(within(aside).getByText('Brume')).toBeTruthy();
     });
@@ -120,7 +121,7 @@ describe('AppShell', () => {
       const header = document.querySelector('header') as HTMLElement;
       const img = logo(header) as HTMLImageElement;
       expect(img.getAttribute('src')).toBe('/l.png');
-      expect(img.getAttribute('alt')).toBe('Brume');
+      expect(img.getAttribute('alt')).toBe('');
       expect(within(header).getByText('Brume')).toBeTruthy();
     });
 
@@ -145,6 +146,40 @@ describe('AppShell', () => {
       expect(
         within(document.querySelector('header') as HTMLElement).getByText('Brume'),
       ).toBeTruthy();
+    });
+
+    it('falls back to the initial when the collapsed logo fails to load', () => {
+      localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, '1');
+      render(renderShell({ appLogo: '/missing.png' }).ui());
+      const aside = document.querySelector('aside') as HTMLElement;
+      fireEvent.error(logo(aside) as HTMLImageElement);
+      expect(logo(aside)).toBeNull();
+      expect(within(aside).getByText('B')).toBeTruthy();
+    });
+
+    it('falls back to the name alone when the logo fails to load, side and top', () => {
+      const view = render(renderShell({ appLogo: '/missing.png' }).ui());
+      const aside = document.querySelector('aside') as HTMLElement;
+      fireEvent.error(logo(aside) as HTMLImageElement);
+      expect(logo(aside)).toBeNull();
+      expect(within(aside).getByText('Brume')).toBeTruthy();
+      view.unmount();
+      render(
+        renderShell({ appLogo: '/missing.png', layout: { ...LAYOUT, menuPosition: 'top' } }).ui(),
+      );
+      const header = document.querySelector('header') as HTMLElement;
+      fireEvent.error(logo(header) as HTMLImageElement);
+      expect(logo(header)).toBeNull();
+      expect(within(header).getAllByText('Brume')).toHaveLength(1);
+    });
+
+    it('tries a new logo url after a failed one', () => {
+      const { ui } = renderShell({ appLogo: '/missing.png' });
+      const view = render(ui());
+      const aside = () => document.querySelector('aside') as HTMLElement;
+      fireEvent.error(logo(aside()) as HTMLImageElement);
+      view.rerender(ui({ appLogo: '/l.png' }));
+      expect(logo(aside())?.getAttribute('src')).toBe('/l.png');
     });
 
     it('keeps the initial in the collapsed sidebar without a logo', () => {

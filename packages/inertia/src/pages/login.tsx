@@ -11,7 +11,7 @@ import {
 } from '@brume-ui/brume-react';
 import type { LoginPageProps } from '@brume-ui/brume-schema';
 import { Head, useForm } from '@inertiajs/react';
-import { type FormEvent, useRef } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { inertiaAdapter } from '../default-adapter';
 import { useFlashToast } from '../flash';
 import { useHtmlLang } from '../use-html-lang';
@@ -52,6 +52,9 @@ function LoginForm({
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const form = useForm({ username: '', password: '', remember: false });
+  // A logo that fails to load falls back to the name alone; a new url is tried again.
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
+  const logo = appLogo && appLogo !== failedLogo ? appLogo : null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -68,10 +71,12 @@ function LoginForm({
     <Card>
       <Head title={t('login.pageTitle')} />
       <div className="br:mb-6 br:flex br:flex-col br:gap-1">
-        {appLogo ? (
+        {logo ? (
+          // Decorative: the h1 below names the app.
           <img
-            src={appLogo}
-            alt={appName}
+            src={logo}
+            alt=""
+            onError={() => setFailedLogo(logo)}
             className="br:mb-3 br:h-10 br:w-auto br:max-w-full br:self-start br:object-contain"
           />
         ) : null}
