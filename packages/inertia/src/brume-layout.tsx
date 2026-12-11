@@ -27,6 +27,7 @@ export function BrumeLayout({
       <RegistryProvider registry={registry}>
         <AppShell
           appName={app.name}
+          appLogo={app.logo}
           menu={shared.menu}
           currentUrl={url}
           homeUrl={app.homeUrl}

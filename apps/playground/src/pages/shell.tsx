@@ -105,6 +105,7 @@ export function ShellPage({ onLocaleChange }: { onLocaleChange(locale: Locale): 
     <div data-testid="pg-shell">
       <AppShell
         appName="Brume"
+        appLogo="/demo/logo.svg"
         menu={MENU}
         homeUrl="/admin"
         currentUrl="/admin/users"

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { Value } from '@sinclair/typebox/value';
 import Ajv2020 from 'ajv/dist/2020';
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,6 +11,7 @@ import {
   FilterInputSchema,
   FormNodeSchema,
   InlineEditorSchema,
+  LoginPagePropsSchema,
   PageNodeSchema,
   SCHEMA_VERSION,
   validateEnvelope,
@@ -756,6 +758,30 @@ describe('v0.json against a standard validator (ajv 2020-12)', () => {
       expect(checkShared(value)).toBe(false);
     },
   );
+});
+
+describe('LoginPageProps', () => {
+  const check = ajv.compile({ $ref: '#/$defs/LoginPageProps', $defs: v0.$defs });
+
+  it.each([
+    ['no props', {}],
+    ['status only', { status: '密碼已重設' }],
+    [
+      'an email login field',
+      { loginField: { label: 'Email', type: 'email', autocomplete: 'email' } },
+    ],
+  ])('accepts %s', (_n: string, value: unknown) => {
+    expect(check(value), JSON.stringify(check.errors)).toBe(true);
+    expect(Value.Check(LoginPagePropsSchema, value)).toBe(true);
+  });
+
+  it.each([
+    ['an unknown input type', { loginField: { label: 'Phone', type: 'tel', autocomplete: 'tel' } }],
+    ['a login field without label', { loginField: { type: 'text', autocomplete: 'username' } }],
+  ])('rejects %s', (_n: string, value: unknown) => {
+    expect(check(value)).toBe(false);
+    expect(Value.Check(LoginPagePropsSchema, value)).toBe(false);
+  });
 });
 
 describe('v0.json', () => {

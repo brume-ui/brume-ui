@@ -255,8 +255,21 @@ export function SidebarNav({
   );
 }
 
+/** The app logo in the shell: fixed height, natural width, never wider than its box. */
+export function AppLogo({ src, alt }: { src: string; alt: string }) {
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className="br:h-6 br:w-auto br:max-w-full br:shrink-0 br:object-contain"
+    />
+  );
+}
+
 export interface SidebarProps {
   appName: string;
+  /** Image URL shown beside the name; alone when the sidebar is collapsed. */
+  appLogo?: string | null;
   items: MenuItem[];
   currentUrl: string;
   homeUrl?: string;
@@ -268,6 +281,7 @@ export interface SidebarProps {
 /** Desktop sidebar (hidden below md; the drawer takes over there). */
 export function Sidebar({
   appName,
+  appLogo,
   items,
   currentUrl,
   homeUrl,
@@ -289,13 +303,16 @@ export function Sidebar({
     >
       <div
         className={cn(
-          'br:mb-4 br:flex br:h-11 br:items-center br:px-3 br:text-base br:font-semibold br:text-text',
+          'br:mb-4 br:flex br:h-11 br:items-center br:gap-2 br:px-3 br:text-base br:font-semibold br:text-text',
           collapsed && 'br:justify-center br:px-0',
         )}
       >
-        <span key={collapsed ? 'short' : 'full'} className={LABEL} title={appName}>
-          {collapsed ? appName.charAt(0).toUpperCase() : appName}
-        </span>
+        {appLogo ? <AppLogo src={appLogo} alt={appName} /> : null}
+        {collapsed && appLogo ? null : (
+          <span key={collapsed ? 'short' : 'full'} className={LABEL} title={appName}>
+            {collapsed ? appName.charAt(0).toUpperCase() : appName}
+          </span>
+        )}
       </div>
       <div className="br:min-h-0 br:flex-1 br:overflow-y-auto">
         <SidebarNav

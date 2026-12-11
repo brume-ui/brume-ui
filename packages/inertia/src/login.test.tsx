@@ -92,4 +92,53 @@ describe('LoginPage', () => {
     render(<LoginPage />);
     expect(screen.getByText('你已登出。')).toBeTruthy();
   });
+
+  it('uses the server login field for the first input but still posts username', async () => {
+    const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+    render(<LoginPage loginField={{ label: 'Email', type: 'email', autocomplete: 'email' }} />);
+    const input = screen.getByLabelText(/^Email/);
+    expect(input.getAttribute('type')).toBe('email');
+    expect(input.getAttribute('autocomplete')).toBe('email');
+    expect(input.getAttribute('name')).toBe('username');
+    expect(screen.queryByLabelText(/^帳號/)).toBeNull();
+    await userEvent.type(input, 'a@b.tw');
+    await userEvent.type(screen.getByLabelText(/^密碼/), 'secret');
+    await userEvent.click(screen.getByRole('button', { name: '登入' }));
+    expect(post).toHaveBeenCalledWith(
+      '/admin/login',
+      { username: 'a@b.tw', password: 'secret', remember: false },
+      expect.anything(),
+    );
+  });
+
+  it('keeps the default label and attributes without loginField', () => {
+    render(<LoginPage />);
+    const input = screen.getByLabelText(/^帳號/);
+    expect(input.getAttribute('type')).toBe('text');
+    expect(input.getAttribute('autocomplete')).toBe('username');
+  });
+
+  it('shows the app logo above the heading', () => {
+    vi.mocked(usePage).mockReturnValue({
+      url: '/admin/login',
+      props: {
+        brume: makeShared({
+          auth: { user: null },
+          app: { ...makeShared().app, logo: '/logo.png' },
+        }),
+      },
+    } as unknown as ReturnType<typeof usePage>);
+    render(<LoginPage />);
+    const img = document.querySelector('img') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe('/logo.png');
+    expect(img.getAttribute('alt')).toBe('Brume Admin');
+    expect(img.className).toContain('br:h-10');
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Brume Admin' });
+    expect(img.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows no img without a logo', () => {
+    render(<LoginPage />);
+    expect(document.querySelector('img')).toBeNull();
+  });
 });

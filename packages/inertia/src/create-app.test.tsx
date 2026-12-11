@@ -4,6 +4,7 @@ import { type ResolvedComponent, usePage } from '@inertiajs/react';
 import { render, screen } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { BrumeLayout } from './brume-layout';
 import { createBrumeApp, resolvePage } from './create-app';
 import { LoginPage } from './pages/login';
 import { makeShared } from './test-fixtures';
@@ -90,6 +91,23 @@ describe('persistent layout through resolvePage', () => {
     expect(document.querySelector('[data-shell-mount]')?.getAttribute('data-shell-mount')).toBe(
       mount,
     );
+  });
+});
+
+describe('BrumeLayout', () => {
+  it('passes the shared app logo to the shell', () => {
+    vi.mocked(usePage).mockReturnValue({
+      url: '/admin',
+      props: { brume: makeShared({ app: { ...makeShared().app, logo: '/logo.png' } }) },
+    } as unknown as ReturnType<typeof usePage>);
+    render(
+      <BrumeLayout registry={registry}>
+        <p />
+      </BrumeLayout>,
+    );
+    const img = document.querySelector('aside img');
+    expect(img?.getAttribute('src')).toBe('/logo.png');
+    expect(img?.getAttribute('alt')).toBe('Brume Admin');
   });
 });
 

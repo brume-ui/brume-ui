@@ -9,7 +9,7 @@ import { OVERLAY_MOTION } from '../motion/classes';
 import { useBrume } from '../provider';
 import { type BreadcrumbItem, Breadcrumbs } from './breadcrumbs';
 import { ColorSchemeMenu, LocaleMenu } from './navbar-menus';
-import { Sidebar, SidebarNav } from './sidebar';
+import { AppLogo, Sidebar, SidebarNav } from './sidebar';
 import { TopMenu } from './top-menu';
 import { type ShellUser, UserMenu } from './user-menu';
 
@@ -18,6 +18,8 @@ export const SIDEBAR_COLLAPSED_STORAGE_KEY = 'brume.sidebar-collapsed';
 
 export interface AppShellProps {
   appName: string;
+  /** Image URL shown beside the name (side and top layouts). */
+  appLogo?: string | null;
   menu: MenuItem[];
   currentUrl: string;
   /** Url of the home/dashboard item; it only highlights on an exact match. Default '/'. */
@@ -52,6 +54,7 @@ function readCollapsed(): boolean {
 
 export function AppShell({
   appName,
+  appLogo,
   menu,
   currentUrl,
   homeUrl = '/',
@@ -110,6 +113,7 @@ export function AppShell({
       {sideMenu ? (
         <Sidebar
           appName={appName}
+          appLogo={appLogo}
           items={menu}
           currentUrl={currentUrl}
           homeUrl={homeUrl}
@@ -128,7 +132,14 @@ export function AppShell({
           </div>
           {sideMenu ? null : (
             <>
-              <span className="br:mr-2 br:truncate br:text-base br:font-semibold">{appName}</span>
+              {appLogo ? (
+                <span className="br:mr-2 br:flex br:min-w-0 br:items-center br:gap-2">
+                  <AppLogo src={appLogo} alt={appName} />
+                  <span className="br:truncate br:text-base br:font-semibold">{appName}</span>
+                </span>
+              ) : (
+                <span className="br:mr-2 br:truncate br:text-base br:font-semibold">{appName}</span>
+              )}
               <TopMenu items={menu} currentUrl={currentUrl} homeUrl={homeUrl} />
             </>
           )}

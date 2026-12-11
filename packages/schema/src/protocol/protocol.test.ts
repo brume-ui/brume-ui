@@ -53,6 +53,8 @@ const ORDER = [
   'Display',
   'PermissionCatalog',
   ...STEP_PROTOCOL_DEFS,
+  // Props of the `brume/login` page, checked in schema.test.ts.
+  'LoginPageProps',
 ];
 
 const defs = readdirSync(pkg('fixtures/protocol')).sort();

@@ -51,6 +51,8 @@ export const SharedPropsSchema = Type.Object({
     schemaVersion: Type.String(),
     app: Type.Object({
       name: Type.String(),
+      /** Image URL shown beside the name in the shell and above it on the login page. */
+      logo: Type.Optional(Type.Union([Type.String(), Type.Null()])),
       locale: LocaleSchema,
       locales: Type.Array(LocaleSchema),
       homeUrl: Type.String(),
@@ -76,3 +78,16 @@ export const SharedPropsSchema = Type.Object({
   }),
 });
 export type SharedProps = Static<typeof SharedPropsSchema>;
+
+/** Props of the `brume/login` Inertia page. The request key stays `username` whatever the field. */
+export const LoginPagePropsSchema = Type.Object({
+  status: Type.Optional(Type.String()),
+  loginField: Type.Optional(
+    Type.Object({
+      label: Type.String(),
+      type: Type.Union([Type.Literal('text'), Type.Literal('email')]),
+      autocomplete: Type.String(),
+    }),
+  ),
+});
+export type LoginPageProps = Static<typeof LoginPagePropsSchema>;

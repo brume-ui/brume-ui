@@ -278,6 +278,8 @@ export {
   LayoutSettingsSchema,
   type Locale,
   LocaleSchema,
+  type LoginPageProps,
+  LoginPagePropsSchema,
   type MenuItem,
   MenuItemSchema,
   type SharedProps,

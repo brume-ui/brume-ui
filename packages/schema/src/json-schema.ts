@@ -38,7 +38,7 @@ import {
   StepRequestSchema,
 } from './protocol/steps';
 import { UploadTempResponseSchema, UploadValueSchema } from './protocol/upload';
-import { MenuItemSchema, SharedPropsSchema } from './shared';
+import { LoginPagePropsSchema, MenuItemSchema, SharedPropsSchema } from './shared';
 
 /** 以 `$id` 表示的具名型別（MenuItem、FormNode 為遞迴）；輸出時一律 hoist 到 `$defs`。 */
 const RECURSIVE_IDS = new Set([
@@ -120,6 +120,7 @@ export function emitJsonSchema(): string {
       StepRequest: plain(StepRequestSchema),
       DraftSaveRequest: plain(DraftSaveRequestSchema),
       DraftSaveResponse: plain(DraftSaveResponseSchema),
+      LoginPageProps: plain(LoginPagePropsSchema),
     },
   };
   return `${JSON.stringify(doc, null, 2)}\n`;

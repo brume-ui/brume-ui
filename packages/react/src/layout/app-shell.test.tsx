@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SIDEBAR_COLLAPSED_STORAGE_KEY } from './app-shell';
 import { LAYOUT, renderShell } from './fixtures';
 
 beforeEach(() => {
@@ -99,5 +100,57 @@ describe('AppShell', () => {
     view.unmount();
     render(renderShell({ homeUrl: '/admin', currentUrl: '/admin/settings' }).ui());
     expect(document.querySelector('aside [aria-current="page"]')).toBeNull();
+  });
+
+  describe('appLogo', () => {
+    const logo = (root: ParentNode) => root.querySelector('img');
+
+    it('shows the logo beside the name in the sidebar', () => {
+      render(renderShell({ appLogo: '/l.png' }).ui());
+      const aside = document.querySelector('aside') as HTMLElement;
+      const img = logo(aside) as HTMLImageElement;
+      expect(img.getAttribute('src')).toBe('/l.png');
+      expect(img.getAttribute('alt')).toBe('Brume');
+      expect(img.className).toContain('br:h-6');
+      expect(within(aside).getByText('Brume')).toBeTruthy();
+    });
+
+    it('shows the logo beside the name in the top bar', () => {
+      render(renderShell({ appLogo: '/l.png', layout: { ...LAYOUT, menuPosition: 'top' } }).ui());
+      const header = document.querySelector('header') as HTMLElement;
+      const img = logo(header) as HTMLImageElement;
+      expect(img.getAttribute('src')).toBe('/l.png');
+      expect(img.getAttribute('alt')).toBe('Brume');
+      expect(within(header).getByText('Brume')).toBeTruthy();
+    });
+
+    it('shows only the logo in the collapsed sidebar', () => {
+      localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, '1');
+      render(renderShell({ appLogo: '/l.png' }).ui());
+      const aside = document.querySelector('aside') as HTMLElement;
+      expect(logo(aside)?.getAttribute('alt')).toBe('Brume');
+      expect(within(aside).queryByText('B')).toBeNull();
+      expect(within(aside).queryByText('Brume')).toBeNull();
+    });
+
+    it('renders no img and the same name text without a logo, side and top', () => {
+      const view = render(renderShell({ appLogo: null }).ui());
+      expect(document.querySelector('img')).toBeNull();
+      expect(
+        within(document.querySelector('aside') as HTMLElement).getByText('Brume'),
+      ).toBeTruthy();
+      view.unmount();
+      render(renderShell({ layout: { ...LAYOUT, menuPosition: 'top' } }).ui());
+      expect(document.querySelector('img')).toBeNull();
+      expect(
+        within(document.querySelector('header') as HTMLElement).getByText('Brume'),
+      ).toBeTruthy();
+    });
+
+    it('keeps the initial in the collapsed sidebar without a logo', () => {
+      localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, '1');
+      render(renderShell().ui());
+      expect(within(document.querySelector('aside') as HTMLElement).getByText('B')).toBeTruthy();
+    });
   });
 });
