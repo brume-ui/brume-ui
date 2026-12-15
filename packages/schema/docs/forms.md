@@ -581,7 +581,9 @@ relation selection objects。Laravel 的 `/admin/compositions` 則以公開 DSL 
 驗證同一組合，不需 workbench AJAX 或 relation-saving hook。
 
 `FieldBase.defaultValue?: unknown` carries the normalized server value for a genuinely new owner.
-A newly added repeater row (relation or JSON, at any depth) starts with its template's defaults;
+A newly added repeater row (relation or JSON, at any depth) starts with its template's defaults,
+and so does each opening of an action's input dialog (`ActionDef.form`): the defaults are shown and
+posted in `input` when left alone; servers do not add them to `input` themselves;
 defaults never overwrite an existing row or a retained browser draft. `false`, `0`, `""`, and mapped object/list
 values are preserved; an absent property means null unless the field is a collection. Existing
 snapshot null is authoritative and never replaced with a non-null default. JSON row declarations use

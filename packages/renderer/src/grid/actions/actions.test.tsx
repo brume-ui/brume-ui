@@ -15,6 +15,7 @@ import { useGrid } from '../grid-context';
 import { GridView } from '../grid-view';
 import { exportHref } from '../toolbar';
 import { applyFeedback } from './feedback';
+import { fillConfirmText } from './run-action';
 
 const ship: ActionDef = { key: 'ship', label: '標記出貨', exposed: true };
 const remind: ActionDef = { key: 'remind', label: '寄送提醒', exposed: true };
@@ -818,5 +819,183 @@ describe('an action with both confirm and form (Defect A)', () => {
     expect(requests(adapter)).toEqual([]);
     expect(within(row('ORD-1')).getByRole('checkbox').getAttribute('aria-checked')).toBe('true');
     await waitFor(() => expect(document.activeElement).toBe(button));
+  });
+});
+
+describe('confirm placeholders', () => {
+  it('fillConfirmText fills placeholders in one pass', () => {
+    expect(
+      fillConfirmText('停用「{label}」？{row.code}', {
+        count: 1,
+        label: '{count} 件組',
+        row: { id: 1, code: 'A-1' },
+      }),
+    ).toBe('停用「{count} 件組」？A-1');
+    expect(fillConfirmText('{row.nope}', { count: 1, label: 'x', row: { id: 1 } })).toBe(
+      '{row.nope}',
+    );
+  });
+
+  it('keeps row placeholders literal outside a single row', () => {
+    expect(fillConfirmText('{label} {count}', { count: 3 })).toBe('{label} 3');
+  });
+
+  const promos: ListPage = {
+    ...orders,
+    columns: [
+      { key: 'code', label: '代碼' },
+      { key: 'name', label: '名稱', primary: true },
+    ],
+    rows: [
+      { id: 7, code: 'P-7', name: '滿額贈' },
+      { id: 8, code: 'P-8', name: '{count} 件組' },
+    ],
+    actions: {
+      row: [
+        {
+          key: 'disable',
+          label: '停用',
+          exposed: true,
+          confirm: {
+            title: '停用「{label}」？',
+            description: '代碼 {row.code}',
+            confirmLabel: '停用',
+          },
+        },
+      ],
+      batch: [],
+      tools: [],
+    },
+  };
+
+  it('row action confirm names the row', async () => {
+    const { user, adapter } = setup(promos);
+    await user.click(within(row('P-7')).getByRole('button', { name: '停用' }));
+    let ask = await screen.findByRole('alertdialog', { name: '停用「滿額贈」？' });
+    expect(within(ask).getByText('代碼 P-7')).toBeTruthy();
+    await user.click(within(ask).getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+    // A row value is not expanded again.
+    await user.click(within(row('P-8')).getByRole('button', { name: '{count} 件組 的更多操作' }));
+    await user.click(await screen.findByRole('menuitem', { name: /停用/ }));
+    ask = await screen.findByRole('alertdialog', { name: '停用「{count} 件組」？' });
+    await user.click(within(ask).getByRole('button', { name: '停用' }));
+    await waitFor(() => expect(requests(adapter)[0]?.body).toEqual({ target: 'row', ids: [8] }));
+  });
+
+  it('batch confirm keeps {count} and shows {label} literally', async () => {
+    const { user } = setup({
+      ...orders,
+      actions: {
+        ...orders.actions,
+        batch: [
+          {
+            ...batchDelete,
+            confirm: { title: '刪除 {label} 等 {count} 筆？', confirmLabel: '刪除 {count} 筆' },
+          },
+        ],
+      },
+    });
+    await user.click(within(row('ORD-1')).getByRole('checkbox'));
+    await user.click(within(row('ORD-2')).getByRole('checkbox'));
+    await user.click(
+      within(screen.getByRole('region', { name: '批次操作' })).getByRole('button', {
+        name: '刪除',
+      }),
+    );
+    const ask = await screen.findByRole('alertdialog', { name: '刪除 {label} 等 2 筆？' });
+    expect(within(ask).getByRole('button', { name: '刪除 2 筆' })).toBeTruthy();
+    await user.click(within(ask).getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
+});
+
+describe('action dialog defaults', () => {
+  const tune: ActionDef = {
+    key: 'tune',
+    label: 'Tune',
+    exposed: true,
+    form: {
+      title: 'Tune it',
+      fields: [
+        { type: 'text', name: 'mode', label: 'M', defaultValue: 'off' },
+        { type: 'slider', name: 'level', label: 'Level', required: true, min: 2, max: 9, step: 1 },
+      ],
+    },
+  };
+  const tunePage: ListPage = { ...orders, actions: { ...orders.actions, row: [tune] } };
+
+  it('action dialog opens with field defaults', async () => {
+    const { user, adapter } = setup(tunePage);
+    await user.click(within(row('ORD-1')).getByRole('button', { name: 'Tune' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tune it' });
+    expect((within(dialog).getByLabelText('M') as HTMLInputElement).value).toBe('off');
+    expect((within(dialog).getByRole('slider') as HTMLInputElement).value).toBe('2');
+    await user.click(within(dialog).getByRole('button', { name: 'Tune' }));
+    await waitFor(() => expect(requests(adapter)).toHaveLength(1));
+    expect(requests(adapter)[0]?.body).toEqual({
+      target: 'row',
+      ids: [1],
+      input: { mode: 'off', level: 2 },
+    });
+  });
+
+  it('action dialog keeps input after 422 and reopens with defaults', async () => {
+    const { user } = setup(tunePage, {
+      respond: () => ({ status: 422, data: { errors: { mode: ['Bad mode'] } } }),
+    });
+    await user.click(within(row('ORD-1')).getByRole('button', { name: 'Tune' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Tune it' });
+    const input = within(dialog).getByLabelText('M') as HTMLInputElement;
+    await user.clear(input);
+    await user.type(input, 'x');
+    await user.click(within(dialog).getByRole('button', { name: 'Tune' }));
+    await screen.findAllByText('Bad mode');
+    expect((within(dialog).getByLabelText('M') as HTMLInputElement).value).toBe('x');
+
+    await user.click(within(dialog).getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(within(row('ORD-1')).getByRole('button', { name: 'Tune' }));
+    dialog = await screen.findByRole('dialog', { name: 'Tune it' });
+    expect((within(dialog).getByLabelText('M') as HTMLInputElement).value).toBe('off');
+  });
+
+  it('array defaults are not shared between openings', async () => {
+    const pick: ActionDef = {
+      key: 'pick',
+      label: 'Pick',
+      exposed: true,
+      form: {
+        title: 'Pick some',
+        fields: [
+          {
+            type: 'checkbox',
+            name: 'tags',
+            label: 'Tags',
+            options: [
+              { value: 'a', label: 'Alpha' },
+              { value: 'b', label: 'Beta' },
+            ],
+            defaultValue: ['a'],
+          },
+        ],
+      },
+    };
+    const { user } = setup({ ...orders, actions: { ...orders.actions, row: [pick] } });
+    const checked = (dialog: HTMLElement, name: string) =>
+      within(dialog).getByRole('checkbox', { name }).getAttribute('aria-checked') === 'true' ||
+      (within(dialog).getByRole('checkbox', { name }) as HTMLInputElement).checked === true;
+    await user.click(within(row('ORD-1')).getByRole('button', { name: 'Pick' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Pick some' });
+    expect(checked(dialog, 'Alpha')).toBe(true);
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Beta' }));
+    expect(checked(dialog, 'Beta')).toBe(true);
+    await user.click(within(dialog).getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(within(row('ORD-1')).getByRole('button', { name: 'Pick' }));
+    dialog = await screen.findByRole('dialog', { name: 'Pick some' });
+    expect(checked(dialog, 'Alpha')).toBe(true);
+    expect(checked(dialog, 'Beta')).toBe(false);
   });
 });

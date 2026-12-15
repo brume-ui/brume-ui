@@ -17,6 +17,7 @@ import type {
 import { useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { FormView, type FormViewHandle } from '../../form/form-view';
+import { rowDefaults } from '../../form/row-defaults';
 import { clientErrorScope } from '../../form/traversal';
 import { useFormState } from '../../form/use-form-state';
 import { useGridNavigation } from '../use-grid-navigation';
@@ -43,7 +44,9 @@ export function ActionFormDialog({
     layout: 'stacked',
     nodes: input.fields.map((field) => ({ type: 'field', field })),
   };
-  const api = useFormState(form, {}, t);
+  // Field defaults are the starting values and the baseline: shown, posted when left alone, and
+  // an untouched dialog is not dirty. rowDefaults clones them, so no opening shares an array.
+  const api = useFormState(form, rowDefaults(form.nodes), t);
   const view = useRef<FormViewHandle>(null);
   const openerRef = useRef(opener);
   const alive = useRef(true);
