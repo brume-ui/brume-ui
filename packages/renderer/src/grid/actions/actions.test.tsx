@@ -882,6 +882,16 @@ describe('confirm placeholders', () => {
     ask = await screen.findByRole('alertdialog', { name: '停用「{count} 件組」？' });
     await user.click(within(ask).getByRole('button', { name: '停用' }));
     await waitFor(() => expect(requests(adapter)[0]?.body).toEqual({ target: 'row', ids: [8] }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+    // The right-click menu names the row too.
+    fireEvent.contextMenu(within(row('P-7')).getByText('P-7'));
+    await user.click(await screen.findByRole('menuitem', { name: /停用/ }));
+    ask = await screen.findByRole('alertdialog', { name: '停用「滿額贈」？' });
+    expect(within(ask).getByText('代碼 P-7')).toBeTruthy();
+    await user.click(within(ask).getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(requests(adapter)).toHaveLength(1);
   });
 
   it('batch confirm keeps {count} and shows {label} literally', async () => {
@@ -984,13 +994,14 @@ describe('action dialog defaults', () => {
     };
     const { user } = setup({ ...orders, actions: { ...orders.actions, row: [pick] } });
     const checked = (dialog: HTMLElement, name: string) =>
-      within(dialog).getByRole('checkbox', { name }).getAttribute('aria-checked') === 'true' ||
-      (within(dialog).getByRole('checkbox', { name }) as HTMLInputElement).checked === true;
+      within(dialog).getByRole('checkbox', { name }).getAttribute('aria-checked') === 'true';
     await user.click(within(row('ORD-1')).getByRole('button', { name: 'Pick' }));
     let dialog = await screen.findByRole('dialog', { name: 'Pick some' });
     expect(checked(dialog, 'Alpha')).toBe(true);
     await user.click(within(dialog).getByRole('checkbox', { name: 'Beta' }));
     expect(checked(dialog, 'Beta')).toBe(true);
+    // The declared default is not the array the dialog edited.
+    expect(pick.form?.fields[0]?.defaultValue).toEqual(['a']);
     await user.click(within(dialog).getByRole('button', { name: '取消' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(within(row('ORD-1')).getByRole('button', { name: 'Pick' }));

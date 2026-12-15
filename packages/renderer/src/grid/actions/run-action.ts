@@ -19,7 +19,7 @@ import { useCallback, useMemo } from 'react';
 import { useGrid } from '../grid-context';
 import { useGridNavigation } from '../use-grid-navigation';
 import { applyFeedback } from './feedback';
-import { rowLabel } from './row-actions';
+import { rowLabel } from './row-label';
 
 type Translate = ReturnType<typeof useBrume>['t'];
 
