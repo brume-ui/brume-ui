@@ -124,7 +124,7 @@ function useRowMenu(row: GridRow) {
     row,
     {
       edit,
-      run: run ? (def) => void run(def, 'row', [row.id]) : undefined,
+      run: run ? (def) => void run(def, 'row', [row.id], row) : undefined,
       isRunning: (def) => isRunning(def, 'row', [row.id]),
       visit: (url) => adapter.visit(url),
       openTool: openRowTool ? (def, url) => openRowTool(def, row, url) : undefined,
@@ -161,7 +161,7 @@ export function RowActions({ row }: { row: GridRow }) {
               variant="outline"
               size="sm"
               loading={isRunning(def, 'row', [row.id])}
-              onClick={() => void run?.(def, 'row', [row.id])}
+              onClick={() => void run?.(def, 'row', [row.id], row)}
             >
               {def.label}
             </Button>

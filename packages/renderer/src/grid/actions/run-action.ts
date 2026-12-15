@@ -2,6 +2,7 @@ import {
   type BrumeAdapter,
   type ConfirmOptions,
   failureMessage,
+  formatCell,
   type HttpResponse,
   toast,
   useBrume,
@@ -12,11 +13,13 @@ import type {
   ActionRequest,
   ActionResponse,
   ErrorResponse,
+  GridRow,
 } from '@brume-ui/brume-schema';
 import { useCallback, useMemo } from 'react';
 import { useGrid } from '../grid-context';
 import { useGridNavigation } from '../use-grid-navigation';
 import { applyFeedback } from './feedback';
+import { rowLabel } from './row-actions';
 
 type Translate = ReturnType<typeof useBrume>['t'];
 
@@ -40,9 +43,29 @@ export interface RunActionDeps {
   onRequest?(): boolean | undefined;
 }
 
-/** `{count}` in a confirm text is the number of rows the action runs on (batch confirms). */
-function withCount(text: string, count: number): string {
-  return text.replaceAll('{count}', String(count));
+/**
+ * Fills a confirm text's placeholders in one pass, so text that comes from a row is never
+ * expanded again:
+ * - `{count}`: the number of rows the action runs on.
+ * - `{label}`: the row's name (`rowLabel`); given only when the action runs on one row.
+ * - `{row.<key>}`: that row's `<key>` cell text (`formatCell`); given only for one row.
+ * A placeholder without its value (an unknown key, a row placeholder outside a single row) stays
+ * literal, so a typo shows on the page.
+ */
+export function fillConfirmText(
+  text: string,
+  ctx: { count: number; label?: string; row?: GridRow },
+): string {
+  return text.replace(
+    /\{(count|label|row\.([^{}]+))\}/g,
+    (match, name: string, key: string | undefined) => {
+      if (name === 'count') return String(ctx.count);
+      if (name === 'label') return ctx.label ?? match;
+      if (key !== undefined && ctx.row && Object.hasOwn(ctx.row, key))
+        return formatCell(ctx.row[key]);
+      return match;
+    },
+  );
 }
 
 /**
@@ -55,6 +78,8 @@ export async function runAction(
   def: ActionDef,
   req: ActionRequest,
   deps: RunActionDeps,
+  /** The one row a `target: 'row'` run is on; fills `{label}` and `{row.<key>}` in its confirm. */
+  row?: { label: string; values: GridRow },
 ): Promise<boolean> {
   if (def.form && !deps.runFormAction) return false;
   // What started the run (the button, or the menu's trigger the menu handed focus back to): an
@@ -62,11 +87,12 @@ export async function runAction(
   const active = typeof document === 'undefined' ? null : document.activeElement;
   const opener = active instanceof HTMLElement && active !== document.body ? active : null;
   if (def.confirm) {
-    const count = req.ids.length;
+    const fill = (text: string) =>
+      fillConfirmText(text, { count: req.ids.length, label: row?.label, row: row?.values });
     const ok = await deps.confirm({
-      title: withCount(def.confirm.title, count),
-      description: def.confirm.description && withCount(def.confirm.description, count),
-      confirmLabel: withCount(def.confirm.confirmLabel, count),
+      title: fill(def.confirm.title),
+      description: def.confirm.description && fill(def.confirm.description),
+      confirmLabel: fill(def.confirm.confirmLabel),
       tone: def.tone === 'danger' ? 'danger' : 'default',
     });
     if (!ok) return false;
@@ -102,8 +128,9 @@ export async function runAction(
 }
 
 /**
- * `run(def, target, ids)` for the grid in context, plus `isRunning(def, target, ids)` so its
- * buttons and menu items can show a spinner and not be pressed twice. The runs in flight live in
+ * `run(def, target, ids, row?)` for the grid in context (`row`: the one row a `target: 'row'`
+ * run is on, for its confirm's `{label}` and `{row.<key>}`), plus `isRunning(def, target, ids)`
+ * so its buttons and menu items can show a spinner and not be pressed twice. The runs in flight live in
  * the grid, so every runner of a row (buttons, ⋯, right-click menu) shares them, and a run that is
  * already in flight is not sent again. `run` is undefined without an endpoint.
  */
@@ -112,6 +139,7 @@ export function useActionRunner(): {
     def: ActionDef,
     target: ActionRequest['target'],
     ids: ActionRequest['ids'],
+    row?: GridRow,
   ): Promise<boolean>;
   isRunning(def: ActionDef, target: ActionRequest['target'], ids: ActionRequest['ids']): boolean;
 } {
@@ -122,7 +150,12 @@ export function useActionRunner(): {
   const endpoint = page.endpoints?.action;
 
   const run = useCallback(
-    async (def: ActionDef, target: ActionRequest['target'], ids: ActionRequest['ids']) => {
+    async (
+      def: ActionDef,
+      target: ActionRequest['target'],
+      ids: ActionRequest['ids'],
+      row?: GridRow,
+    ) => {
       if (!endpoint) return false;
       const key = runKey(def, target, ids);
       let started = false;
@@ -135,12 +168,13 @@ export function useActionRunner(): {
           def,
           { target, ids },
           { adapter, t, confirm, refresh, endpoint, onRequest, runFormAction },
+          target === 'row' && row ? { label: rowLabel(page, row), values: row } : undefined,
         );
       } finally {
         if (started) endAction(key);
       }
     },
-    [adapter, t, confirm, refresh, endpoint, startAction, endAction, runFormAction],
+    [adapter, t, confirm, refresh, endpoint, page, startAction, endAction, runFormAction],
   );
   const isRunning = useCallback(
     (def: ActionDef, target: ActionRequest['target'], ids: ActionRequest['ids']) =>

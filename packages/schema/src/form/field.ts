@@ -26,7 +26,10 @@ export type FieldBase = {
   /** 相對於所在容器的鍵；`embeds` 會加一層前綴 */
   name: string;
   label: string;
-  /** Authoritative new-owner fallback; does not initialize or overwrite the editable draft. */
+  /**
+   * Authoritative new-owner fallback. It also seeds the starting value of an action's input dialog
+   * and of a new repeater row (posted when left alone); it never overwrites an existing draft.
+   */
   defaultValue?: unknown;
   help?: string;
   placeholder?: string;
