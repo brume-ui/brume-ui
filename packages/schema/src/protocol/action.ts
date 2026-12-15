@@ -9,7 +9,7 @@ export const ActionDefSchema = Type.Object({
   tone: Type.Optional(Type.Union([Type.Literal('default'), Type.Literal('danger')])),
   /**
    * 執行前的確認視窗。文字中的佔位符由頁面一次填入（列上的文字不會再被展開）：
-   * `{count}` 為執行的列數；`{label}`（該列名稱）與 `{row.<key>}`（該列 `<key>` 欄的顯示文字）
+   * `{count}` 為執行的列數；`{label}`（該列名稱）與 `{row.<key>}`（`<key>` 是該列的欄位鍵，即 column key；值為該格的顯示文字）
    * 只在單列執行（`target: 'row'`）時填入，其他情況與不存在的 key 保留原文。
    */
   confirm: Type.Optional(

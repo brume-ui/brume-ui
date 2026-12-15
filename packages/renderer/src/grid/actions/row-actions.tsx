@@ -16,6 +16,7 @@ import { Fragment, type MouseEvent, type ReactElement, type ReactNode, useCallba
 import { formatCell, GridCell } from '../displays';
 import { useGrid } from '../grid-context';
 import { allowedRowActions, hasRowTools, rowEntries } from '../tools/row-tools';
+import { rowLabel } from './row-label';
 import { useActionRunner } from './run-action';
 
 /** At most this many exposed actions show as buttons on the row (row-actions mockup B). */
@@ -99,12 +100,7 @@ function useEditHandler(row: GridRow): (() => void) | undefined {
   return undefined;
 }
 
-/** The name shown for a row in labels: its primary (else first) column, else `#id`. */
-export function rowLabel(page: ListPage, row: GridRow): string {
-  const col = page.columns.find((c) => c.primary) ?? page.columns[0];
-  const text = col ? formatCell(row[col.key]) : '';
-  return text || `#${row.id}`;
-}
+export { rowLabel };
 
 /** Whether the grid needs a row-actions column at all. */
 export function hasRowActions(page: ListPage, canEdit: boolean): boolean {

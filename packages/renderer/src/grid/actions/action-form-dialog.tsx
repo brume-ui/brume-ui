@@ -14,7 +14,7 @@ import type {
   ErrorResponse,
   FormDef,
 } from '@brume-ui/brume-schema';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { FormView, type FormViewHandle } from '../../form/form-view';
 import { rowDefaults } from '../../form/row-defaults';
@@ -46,7 +46,8 @@ export function ActionFormDialog({
   };
   // Field defaults are the starting values and the baseline: shown, posted when left alone, and
   // an untouched dialog is not dirty. rowDefaults clones them, so no opening shares an array.
-  const api = useFormState(form, rowDefaults(form.nodes), t);
+  const [defaults] = useState(() => rowDefaults(form.nodes));
+  const api = useFormState(form, defaults, t);
   const view = useRef<FormViewHandle>(null);
   const openerRef = useRef(opener);
   const alive = useRef(true);
