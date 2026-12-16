@@ -172,6 +172,7 @@ export { TextInput, type TextInputProps } from './components/text-input';
 export { Textarea, type TextareaProps } from './components/textarea';
 export { Thumbnail, type ThumbnailProps } from './components/thumbnail';
 export { TimeInput, type TimeInputProps } from './components/time-input';
+export { Timeline, type TimelineItem, type TimelineProps } from './components/timeline';
 export { type ToastAction, Toaster, type ToastOptions, toast } from './components/toast';
 export { Tooltip, type TooltipProps } from './components/tooltip';
 export { TreeLabel, type TreeLabelProps } from './components/tree-label';
