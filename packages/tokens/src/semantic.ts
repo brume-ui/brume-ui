@@ -22,7 +22,7 @@ export const semantic = {
   'text-on-accent': { light: '#ffffff', dark: '#06222b' },
   'focus-ring': { light: '#0e7490', dark: '#4cc3e0' },
   'danger-tint': { light: '#fbeeea', dark: '#302728' },
-  danger: { light: '#c2412d', dark: '#f08a76' },
+  danger: { light: '#b83c29', dark: '#f08a76' },
   success: { light: '#166d38', dark: '#4ade80' },
   warning: { light: '#8a5a00', dark: '#e5b341' },
   info: { light: '#1d6fb8', dark: '#6cb4f0' },

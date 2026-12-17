@@ -241,6 +241,7 @@ export function TreeField(props: FieldProps) {
           key={search ? 'search' : 'normal'}
           id={id}
           label={def.label}
+          aria-required={def.required || undefined}
           mode={def.mode}
           options={options}
           defaultExpanded={!!search || def.expanded}
@@ -295,49 +296,51 @@ export function TreeField(props: FieldProps) {
       required={def.required}
       group
     >
-      {dialog ? (
-        <>
-          <Button
-            type="button"
-            disabled={disabled}
-            aria-haspopup="dialog"
-            variant="outline"
-            onClick={() => {
-              if (url) setRemote(undefined);
-              setPage(1);
-              setPaged(false);
-              setMore(false);
-              setDraft(ids);
-              setQuery('');
-              setOpen(true);
-            }}
-          >
-            {en ? 'Select' : '選擇'} {def.label} ({ids.length})
-          </Button>
-          <Dialog
-            open={open}
-            onOpenChange={setOpen}
-            title={def.label}
-            footer={
-              <Button
-                type="button"
-                disabled={!options || disabled}
-                onClick={() => {
-                  onChange(draft);
-                  setOpen(false);
-                  onBlur();
-                }}
-              >
-                {en ? 'Apply' : '套用'}
-              </Button>
-            }
-          >
-            {tree}
-          </Dialog>
-        </>
-      ) : (
-        tree
-      )}
+      <fieldset className="br:min-w-0">
+        {dialog ? (
+          <>
+            <Button
+              type="button"
+              disabled={disabled}
+              aria-haspopup="dialog"
+              variant="outline"
+              onClick={() => {
+                if (url) setRemote(undefined);
+                setPage(1);
+                setPaged(false);
+                setMore(false);
+                setDraft(ids);
+                setQuery('');
+                setOpen(true);
+              }}
+            >
+              {en ? 'Select' : '選擇'} {def.label} ({ids.length})
+            </Button>
+            <Dialog
+              open={open}
+              onOpenChange={setOpen}
+              title={def.label}
+              footer={
+                <Button
+                  type="button"
+                  disabled={!options || disabled}
+                  onClick={() => {
+                    onChange(draft);
+                    setOpen(false);
+                    onBlur();
+                  }}
+                >
+                  {en ? 'Apply' : '套用'}
+                </Button>
+              }
+            >
+              {tree}
+            </Dialog>
+          </>
+        ) : (
+          tree
+        )}
+      </fieldset>
     </Field>
   );
 }

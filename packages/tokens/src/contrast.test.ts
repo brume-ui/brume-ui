@@ -8,6 +8,12 @@ describe('contrast', () => {
     expect(contrastRatio('#ffffff', '#0e7490')).toBeGreaterThan(5.3);
   });
 
+  test('error text stays readable on a hovered light grid row', () => {
+    const hover = mixOklab(semantic.accent.light, 12, semantic.surface.light);
+    expect(contrastRatio(semantic.danger.light, hover)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(semantic.danger.light, '#e4eef1')).toBeGreaterThanOrEqual(4.5);
+  });
+
   test('contrastRatio is symmetric', () => {
     expect(contrastRatio('#1f2a37', '#eef2f6')).toBeCloseTo(
       contrastRatio('#eef2f6', '#1f2a37'),
