@@ -56,6 +56,7 @@ export function normalizeStructural(def: StructuralDef, value: unknown): unknown
       .map(({ key, value: text }) => ({ key: trimText(key), value: text }))
       .filter((row) => !(row.key === '' && row.value === ''));
   if (def.type === 'list') return (value as string[]).filter((item) => !isBlankText(item));
+  if (def.treeUrl) return value;
   return canonicalTreeValue(def.options, value as string[], def.mode);
 }
 

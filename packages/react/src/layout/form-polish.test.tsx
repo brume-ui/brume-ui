@@ -13,7 +13,7 @@ it('names section cards and associates their description', () => {
   expect(screen.getByText('Details').id).toBe('basic-description');
 });
 it('keeps page actions inside the bounded content column with reserved clearance', () => {
-  const { container } = render(
+  const { container, unmount } = render(
     <FormPageContent actions={<button type="button">Save</button>}>Last field</FormPageContent>,
   );
   expect(container.querySelector('[data-form-action-clearance]')).not.toBeNull();
@@ -25,6 +25,10 @@ it('keeps page actions inside the bounded content column with reserved clearance
   expect(
     screen.getByRole('button', { name: 'Save' }).closest('[data-form-content]'),
   ).not.toBeNull();
+  const style = document.documentElement.style;
+  expect(style.getPropertyValue('--br-toast-clearance')).toBe('120px');
+  unmount();
+  expect(style.getPropertyValue('--br-toast-clearance')).toBe('');
 });
 it('keeps the back action a real link', () => {
   render(<FormBackLink href="/items">Back</FormBackLink>);

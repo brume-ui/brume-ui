@@ -73,6 +73,7 @@ export function DateField(props: FieldProps) {
         />
       ) : (
         <DateInput
+          calendar
           {...common}
           label={def.label}
           withTime={def.type === 'datetime'}

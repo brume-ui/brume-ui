@@ -1,0 +1,25 @@
+/* The sidebar can leave a tablet with far less space than the viewport. */
+[data-brume-page-row] {
+  container: brume-row / inline-size;
+}
+
+@media (min-width: 48rem) {
+  @container brume-row (width < 56rem) {
+    [data-brume-page-row="3,3,3,3"] > div {
+      grid-column: span 6;
+    }
+    [data-brume-page-row="8,4"] > div {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @container brume-row (width < 28rem) {
+    [data-brume-page-row="3,3,3,3"] > div {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+[data-brume-toaster] {
+  bottom: var(--br-toast-clearance, 1rem);
+}

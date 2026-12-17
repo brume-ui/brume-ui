@@ -100,7 +100,16 @@ export function RelationPicker(props: RelationPickerProps) {
   }, []);
   const open = draft !== null;
   useLayoutEffect(() => {
-    if (open) search.current?.focus();
+    if (!open || !search.current) return;
+    const input = search.current;
+    input.focus({ preventScroll: true });
+    const clearance =
+      Number.parseFloat(getComputedStyle(input).getPropertyValue('--br-form-footer-clearance')) ||
+      0;
+    const rect = input.getBoundingClientRect();
+    if (rect.top < 0 || rect.bottom + 240 > window.innerHeight - clearance) {
+      trigger.current?.scrollIntoView?.({ block: 'start', inline: 'nearest' });
+    }
   }, [open]);
   const close = () => {
     generation.current++;
@@ -315,7 +324,19 @@ export function RelationPicker(props: RelationPickerProps) {
                     {props.items.map((option) => {
                       const checked = draft.some((item) => item.id === option.value);
                       return (
-                        <tr key={option.value} className={cn(checked && 'br:bg-accent-tint')}>
+                        <tr
+                          key={option.value}
+                          data-brume-hover={
+                            checked ||
+                            option.disabled ||
+                            props.disabled ||
+                            props.loading ||
+                            props.error
+                              ? undefined
+                              : ''
+                          }
+                          className={cn(checked && 'br:bg-accent-tint')}
+                        >
                           <td className="br:px-3 br:py-2">
                             <label className="br:flex br:cursor-pointer br:items-center br:gap-2.5">
                               <input

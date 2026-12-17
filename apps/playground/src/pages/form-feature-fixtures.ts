@@ -302,6 +302,11 @@ export function buildFocusedFixture(id: string): {
     const active = eq('active', true);
     const conditions: Record<string, Condition> = {
       eq: c,
+      gt: { op: 'gt', field: { scope: 'root', path: 'threshold' }, value: 10 },
+      gte: { op: 'gte', field: { scope: 'root', path: 'threshold' }, value: 10 },
+      lt: { op: 'lt', field: { scope: 'root', path: 'threshold' }, value: 10 },
+      lte: { op: 'lte', field: { scope: 'root', path: 'threshold' }, value: 10 },
+      contains: { op: 'contains', field: { scope: 'root', path: 'emptyArray' }, value: 'A' },
       ne: { op: 'ne', field: { scope: 'root', path: 'type' }, value: 'coupon' },
       in: { op: 'in', field: { scope: 'root', path: 'type' }, values: ['coupon', 'points'] },
       empty: { op: 'empty', field: { scope: 'root', path: 'empty' } },
@@ -312,6 +317,7 @@ export function buildFocusedFixture(id: string): {
     form.nodes = [
       node(type),
       node({ type: 'switch', name: 'active', label: '啟用' }),
+      node({ type: 'number', name: 'threshold', label: '比較數字（門檻 10）', step: 1 }),
       node(text('empty', '空值控制')),
       node({ type: 'hidden', name: 'nullable', label: 'null 控制值' }),
       node({ type: 'multipleSelect', name: 'emptyArray', label: '空陣列控制', options: opts }),

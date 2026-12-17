@@ -1,3 +1,4 @@
+import { Calendar } from './calendar';
 import { TextInput } from './text-input';
 
 export interface DateInputProps {
@@ -6,6 +7,7 @@ export interface DateInputProps {
   onChange(value: string): void;
   /** Native `datetime-local` instead of `date`. */
   withTime?: boolean;
+  calendar?: boolean;
   /** Accessible name of the field. */
   label: string;
   id?: string;
@@ -28,8 +30,8 @@ export interface DateInputProps {
  * that tokens.css sets on `:root` per theme (light / dark, including the manual switch). A local `color-scheme: light dark` would instead
  * follow the OS preference and draw a light-scheme picker inside a manually darkened page.
  */
-export function DateInput({ value, onChange, withTime, label, ...rest }: DateInputProps) {
-  return (
+export function DateInput({ value, onChange, withTime, label, calendar, ...rest }: DateInputProps) {
+  const input = (
     <TextInput
       {...rest}
       type={withTime ? 'datetime-local' : 'date'}
@@ -37,5 +39,18 @@ export function DateInput({ value, onChange, withTime, label, ...rest }: DateInp
       value={value}
       onChange={(e) => onChange(e.target.value)}
     />
+  );
+  if (!calendar) return input;
+  return (
+    <div className="br:flex br:gap-2">
+      {input}
+      <Calendar
+        disabled={rest.disabled}
+        label={label}
+        value={value}
+        withTime={!!withTime}
+        onChange={onChange}
+      />
+    </div>
   );
 }

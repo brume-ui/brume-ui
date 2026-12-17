@@ -37,7 +37,7 @@ export function CompactTable({ columns, rows, caption }: CompactTableProps) {
       <tbody>
         {rows.map((row, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: nested rows have no id
-          <tr key={i}>
+          <tr key={i} data-brume-hover="">
             {columns.map((col) => (
               <td
                 key={col.key}

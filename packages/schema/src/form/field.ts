@@ -217,6 +217,9 @@ export type FieldDef =
   /** 值是節點 id 的 `string[]` */
   | (FieldBase & {
       type: 'tree';
+      dialog?: boolean;
+      searchable?: boolean;
+      treeUrl?: string;
       options: TreeOption[];
       mode: 'leaves' | 'all' | 'independent';
       expanded?: boolean;
@@ -513,6 +516,9 @@ export const FieldDefRaw = Type.Union(
       sortable: Type.Optional(Type.Boolean()),
     }),
     variant(literals('tree'), {
+      dialog: Type.Optional(Type.Boolean()),
+      searchable: Type.Optional(Type.Boolean()),
+      treeUrl: Type.Optional(Type.String({ pattern: '^/[^/].*' })),
       options: Type.Array(
         Type.Object({
           value: Type.String(),

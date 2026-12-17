@@ -113,7 +113,7 @@ export function StaticTable({ columns, rows, empty, striped = false, caption }: 
           ) : null}
           {rows.map((row, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: static rows have no id
-            <tr key={i}>
+            <tr key={i} data-brume-hover="">
               {columns.map((col) => (
                 <td
                   key={col.key}

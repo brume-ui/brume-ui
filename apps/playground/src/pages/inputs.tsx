@@ -14,6 +14,7 @@ import {
   SearchInput,
   Tabs,
   TagsInput,
+  Timeline,
   type UploadItem,
   UploadList,
   useBrume,
@@ -223,6 +224,16 @@ function InputsContent() {
             )}
           </Tabs>
         </Panel>
+      </Section>
+      <Section title="Timeline">
+        <Timeline
+          label="訂單歷程"
+          empty="尚無紀錄"
+          items={[
+            { id: 'ship', time: '11:15', title: '已出貨' },
+            { id: 'paid', time: '10:20', title: '已付款' },
+          ]}
+        />
       </Section>
       <Section title="uploads">
         <Panel>

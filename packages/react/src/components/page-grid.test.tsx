@@ -13,6 +13,7 @@ describe('PageGrid', () => {
       />,
     );
     const root = container.firstElementChild as HTMLElement;
+    expect(root.dataset.brumePageRow).toBe('7,5');
     expect(root.className).toContain('br:max-md:grid-cols-1');
     expect(root.className).toContain('br:md:grid-cols-12');
     const cols = Array.from(root.children) as HTMLElement[];

@@ -162,6 +162,21 @@ export function evaluateCondition(
       typeof expected === 'string'
         ? (canonicalizeFieldValue(def, expected).value ?? expected)
         : expected;
+    if (node.op === 'contains') return Array.isArray(value) && value.includes(node.value);
+    if (node.op === 'gt' || node.op === 'gte' || node.op === 'lt' || node.op === 'lte') {
+      if (value == null || value === '' || !Number.isFinite(Number(value))) return false;
+      const n = Number(value);
+      switch (node.op) {
+        case 'gt':
+          return n > node.value;
+        case 'gte':
+          return n >= node.value;
+        case 'lt':
+          return n < node.value;
+        case 'lte':
+          return n <= node.value;
+      }
+    }
     if (node.op === 'in') return node.values.some((expected) => value === operand(expected));
     return node.op === 'eq' ? value === operand(node.value) : value !== operand(node.value);
   };

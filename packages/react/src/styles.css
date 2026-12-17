@@ -3,6 +3,8 @@
 @import "@brume-ui/brume-tokens/motion-theme.css";
 @import "@brume-ui/brume-tokens/tokens.css";
 @import "./fonts.css";
+@import "./layout/responsive.css";
+@import "./components/table.css";
 @import "./components/rich-text/rich-text.css";
 @import "./components/color-input.css";
 

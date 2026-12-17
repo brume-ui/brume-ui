@@ -406,7 +406,7 @@ export function DataTable<T>({
 
   const cellBase =
     'br:h-11 br:truncate br:bg-surface br:px-4 br:text-sm br:text-text br:shadow-row br:first:rounded-l-card br:last:rounded-r-card';
-  // Hovering a data row shifts its surface a step towards the text colour.
+  // Sticky cells and their edge shadows share the row hover colour.
   const rowHover = 'br:transition-colors br:duration-fast br:group-hover/row:bg-(--br-row-hover)';
   // Selected rows take the selected surface (also while hovered); the accent stays on the checkbox.
   const rowSelected = 'br:group-aria-selected/row:bg-surface-selected';
@@ -528,7 +528,8 @@ export function DataTable<T>({
     >
       <table
         aria-busy={loading || undefined}
-        className="br:w-full br:table-fixed br:border-separate br:border-spacing-y-1 br:[--br-row-hover:color-mix(in_oklab,var(--br-surface)_96%,var(--br-text))]"
+        data-brume-grid=""
+        className="br:w-full br:table-fixed br:border-separate br:border-spacing-y-1"
         style={{ minWidth: minTableWidth(columns, extraWidths) }}
       >
         {caption ? <caption className="br:sr-only">{caption}</caption> : null}

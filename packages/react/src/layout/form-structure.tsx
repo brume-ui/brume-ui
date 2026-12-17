@@ -156,6 +156,13 @@ export function FormPageContent({
   const footer = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(96);
   useLayoutEffect(() => {
+    const style = document.documentElement.style;
+    style.setProperty('--br-toast-clearance', `${height + 24}px`);
+    return () => {
+      style.removeProperty('--br-toast-clearance');
+    };
+  }, [height]);
+  useLayoutEffect(() => {
     const element = footer.current;
     if (!element) return;
     const measure = () => setHeight(element.getBoundingClientRect().height || 96);

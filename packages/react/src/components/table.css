@@ -1,0 +1,15 @@
+[data-brume-grid] {
+  --br-row-hover: var(--br-accent-tint);
+}
+
+@media (hover: hover) {
+  tr[data-brume-hover]:hover {
+    background-color: var(--br-accent-tint);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  tr[data-brume-hover] {
+    transition: background-color var(--br-duration-fast);
+  }
+}

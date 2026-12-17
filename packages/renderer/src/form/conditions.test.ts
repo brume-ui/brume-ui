@@ -158,3 +158,12 @@ it('canonicalizes condition operands for rate fields like decimal and currency',
   expect(() => publicApi.validateConditionDeclarations(nodes('showWhen'))).not.toThrow();
   expect(() => publicApi.validateConditionDeclarations(nodes('enableWhen'))).not.toThrow();
 });
+
+it('compares numeric fields and list membership', () => {
+  const field = { scope: 'root', path: 'x' } as const;
+  const run = (condition: Condition, x: unknown) => publicApi.evaluateCondition(condition, { x });
+  expect(run({ op: 'contains', field, value: '1' }, ['1'])).toBe(true);
+  expect(run({ op: 'contains', field, value: '1' }, [1])).toBe(false);
+  expect(run({ op: 'gte', field, value: 5 }, '5')).toBe(true);
+  expect(run({ op: 'lt', field, value: 10 }, '')).toBe(false);
+});

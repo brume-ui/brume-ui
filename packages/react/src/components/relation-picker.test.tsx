@@ -66,7 +66,10 @@ it('keeps ordered draft extras across pages and sections, cancels without publis
   ).toBe(true);
   fireEvent.change(screen.getByLabelText('Quantity a'), { target: { value: '7' } });
   fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Banana' }));
+  const banana = screen.getByRole('checkbox', { name: 'Select Banana' });
+  expect(banana.closest('tr')?.hasAttribute('data-brume-hover')).toBe(true);
+  fireEvent.click(banana);
+  expect(banana.closest('tr')?.hasAttribute('data-brume-hover')).toBe(false);
   fireEvent.change(screen.getByLabelText('Section'), { target: { value: 'fruit' } });
   expect(screen.getByLabelText('Quantity a')).toHaveProperty('value', '7');
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));

@@ -46,6 +46,23 @@ export const ConditionSchema = Type.Recursive(
       ),
       Type.Object(
         {
+          op: Type.Union([
+            Type.Literal('gt'),
+            Type.Literal('gte'),
+            Type.Literal('lt'),
+            Type.Literal('lte'),
+          ]),
+          field: ConditionPathSchema,
+          value: Type.Number(),
+        },
+        { additionalProperties: false },
+      ),
+      Type.Object(
+        { op: Type.Literal('contains'), field: ConditionPathSchema, value: Type.String() },
+        { additionalProperties: false },
+      ),
+      Type.Object(
+        {
           op: Type.Literal('in'),
           field: ConditionPathSchema,
           values: Type.Array(JsonPrimitiveSchema),

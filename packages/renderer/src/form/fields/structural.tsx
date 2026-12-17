@@ -1,10 +1,16 @@
 import {
+  Button,
   CheckboxTree,
+  Dialog,
   Field,
   KeyValueInput,
   type KeyValuePair,
   ListInput,
+  TextInput,
+  useBrume,
 } from '@brume-ui/brume-react';
+import { findTreeOptionErrors, type TreeOption } from '@brume-ui/brume-schema';
+import { useEffect, useRef, useState } from 'react';
 import type { FieldProps } from '../contract';
 import { KEY_VALUE_MAX_PAIRS, LIST_MAX_ITEMS, type StructuralDef, trimText } from '../structural';
 import { ReadOnlyField } from './misc';
@@ -114,6 +120,73 @@ export function ListField(props: FieldProps) {
 
 export function TreeField(props: FieldProps) {
   const { def, value, id, errors, describedBy, invalid, disabled, onChange, onBlur } = props;
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<string[]>([]);
+  const [remote, setRemote] = useState<TreeOption[]>();
+  const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [more, setMore] = useState(false);
+  const [paged, setPaged] = useState(false);
+  const term = paged ? query.trim() : '';
+  const container = useRef<HTMLDivElement>(null);
+  const { locale } = useBrume();
+  const en = locale === 'en';
+  const url = def.type === 'tree' ? def.treeUrl : undefined;
+  useEffect(() => {
+    if (!url || !open) return;
+    const abort = new AbortController();
+    setRemote(undefined);
+    setFailed(false);
+    async function load(path: string) {
+      const target = new URL(path, window.location.origin);
+      if (target.origin !== window.location.origin) throw Error();
+      if (term) target.searchParams.set('q', term);
+      if (page > 1) target.searchParams.set('page', String(page));
+      const response = await fetch(target, {
+        signal: abort.signal,
+        redirect: 'error',
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw Error();
+      const { options, hasMore } = await response.json();
+      const field = { type: 'tree', options };
+      if (
+        !Array.isArray(options) ||
+        options.length > 2000 ||
+        options.some(
+          (o) =>
+            !o ||
+            typeof o.value !== 'string' ||
+            typeof o.label !== 'string' ||
+            !Number.isInteger(o.depth) ||
+            o.depth < 0 ||
+            o.depth > 20 ||
+            (o.disabled !== undefined && typeof o.disabled !== 'boolean'),
+        ) ||
+        findTreeOptionErrors({
+          page: { type: 'form', form: { nodes: [{ type: 'field', field }] } },
+        }).length
+      )
+        throw Error();
+      if (!abort.signal.aborted) {
+        setPaged(typeof hasMore === 'boolean');
+        setMore(hasMore === true);
+        setRemote(options);
+      }
+    }
+    const timer = setTimeout(
+      () =>
+        load(url).catch(() => {
+          if (!abort.signal.aborted) setFailed(true);
+        }),
+      term ? 220 : 0,
+    );
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [url, open, term, page]);
   if (def.type !== 'tree') return null;
   const ids = Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
   if (props.readOnly)
@@ -125,6 +198,95 @@ export function TreeField(props: FieldProps) {
           .join('、')}
       />
     );
+  const options = url ? remote : def.options;
+  const dialog = def.dialog || Boolean(url);
+  const search = query.trim().toLocaleLowerCase();
+  const matches = options?.filter((o) => o.label.toLocaleLowerCase().includes(search)) ?? [];
+  const tree = (
+    <div ref={container}>
+      {def.searchable && (
+        <TextInput
+          type="search"
+          placeholder={en ? 'Search' : '搜尋'}
+          aria-label={en ? 'Search' : '搜尋'}
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(1);
+          }}
+        />
+      )}
+      {search && options && (
+        <div className="br:flex br:flex-wrap br:gap-2">
+          {matches.length === 0 && (en ? 'No results' : '沒有符合的項目')}
+          {matches.map((o) => (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              key={o.value}
+              onClick={() =>
+                container.current
+                  ?.querySelectorAll<HTMLElement>('[role=treeitem]')
+                  [options?.indexOf(o) ?? -1]?.focus()
+              }
+            >
+              {o.label}
+            </Button>
+          ))}
+        </div>
+      )}
+      {options ? (
+        <CheckboxTree
+          key={search ? 'search' : 'normal'}
+          id={id}
+          label={def.label}
+          mode={def.mode}
+          options={options}
+          defaultExpanded={!!search || def.expanded}
+          value={dialog ? draft : ids}
+          disabled={disabled}
+          invalid={invalid}
+          onBlur={dialog ? undefined : onBlur}
+          aria-describedby={describedBy}
+          onChange={
+            dialog
+              ? (next) => {
+                  if (!paged) return setDraft(next);
+                  const visible = new Set(options.map((o) => o.value));
+                  setDraft((old) => [
+                    ...old.filter((id) => !visible.has(id)),
+                    ...next.filter((id) => visible.has(id)),
+                  ]);
+                }
+              : onChange
+          }
+        />
+      ) : (
+        <span role="status">{failed ? (en ? 'Unable to load' : '載入失敗') : '…'}</span>
+      )}
+      {paged && (page > 1 || more) && (
+        <div className="br:flex br:gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={page === 1}
+            onClick={() => setPage(page - 1)}
+          >
+            {en ? 'Previous' : '上一頁'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!more || !options}
+            onClick={() => setPage(page + 1)}
+          >
+            {en ? 'Next' : '下一頁'}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
   return (
     <Field
       label={def.label}
@@ -133,19 +295,49 @@ export function TreeField(props: FieldProps) {
       required={def.required}
       group
     >
-      <CheckboxTree
-        id={id}
-        label={def.label}
-        mode={def.mode}
-        options={def.options}
-        defaultExpanded={def.expanded}
-        value={ids}
-        disabled={disabled}
-        invalid={invalid}
-        onBlur={onBlur}
-        aria-describedby={describedBy}
-        onChange={onChange}
-      />
+      {dialog ? (
+        <>
+          <Button
+            type="button"
+            disabled={disabled}
+            aria-haspopup="dialog"
+            variant="outline"
+            onClick={() => {
+              if (url) setRemote(undefined);
+              setPage(1);
+              setPaged(false);
+              setMore(false);
+              setDraft(ids);
+              setQuery('');
+              setOpen(true);
+            }}
+          >
+            {en ? 'Select' : '選擇'} {def.label} ({ids.length})
+          </Button>
+          <Dialog
+            open={open}
+            onOpenChange={setOpen}
+            title={def.label}
+            footer={
+              <Button
+                type="button"
+                disabled={!options || disabled}
+                onClick={() => {
+                  onChange(draft);
+                  setOpen(false);
+                  onBlur();
+                }}
+              >
+                {en ? 'Apply' : '套用'}
+              </Button>
+            }
+          >
+            {tree}
+          </Dialog>
+        </>
+      ) : (
+        tree
+      )}
     </Field>
   );
 }
