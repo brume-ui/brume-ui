@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { cn } from '../cn';
 import { useBrume } from '../provider';
+import { DateInput } from './date-input';
 import { ariaOn, type FieldControlProps } from './field';
 import { CONTROL_BASE, CONTROL_BORDER, FOCUS_RING } from './focus';
 import { NumberInput } from './number-input';
@@ -11,6 +12,7 @@ export interface RangeValue {
 }
 
 export interface RangeInputProps extends FieldControlProps {
+  calendar?: boolean;
   disabled?: boolean;
   onBlur?(): void;
   /** Per-bound messages are rendered and linked to only that bound. */
@@ -41,6 +43,7 @@ const INPUT_TYPE = {
  * The invalid and required states go on both fields, which support them.
  */
 export function RangeInput({
+  calendar,
   of,
   seconds,
   decimals,
@@ -90,6 +93,20 @@ export function RangeInput({
             decimals={decimals}
             // NumberInput only accepts a minus sign when min < 0; range checks live in the validator.
             min={Number.NEGATIVE_INFINITY}
+            value={value[bound] ?? ''}
+            onChange={(text) => change(bound, text)}
+          />
+        ) : calendar && (of === 'date' || of === 'datetime') ? (
+          <DateInput
+            calendar
+            withTime={of === 'datetime'}
+            id={`${baseId}-${bound}`}
+            disabled={disabled}
+            label={boundLabel}
+            onBlur={onBlur}
+            aria-describedby={errorDescribedBy}
+            aria-required={ariaOn(ariaRequired) || undefined}
+            invalid={isInvalid || Boolean(errors?.[bound])}
             value={value[bound] ?? ''}
             onChange={(text) => change(bound, text)}
           />

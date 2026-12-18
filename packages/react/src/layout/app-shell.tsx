@@ -8,6 +8,7 @@ import type { Locale } from '../i18n';
 import { OVERLAY_MOTION } from '../motion/classes';
 import { useBrume } from '../provider';
 import { type BreadcrumbItem, Breadcrumbs } from './breadcrumbs';
+import { CommandMenu, type ShellCommand } from './command-menu';
 import { ColorSchemeMenu, LocaleMenu } from './navbar-menus';
 import { AppLogo, Sidebar, SidebarNav, useAppLogo } from './sidebar';
 import { TopMenu } from './top-menu';
@@ -17,6 +18,7 @@ const ACCENT_VAR = '--br-accent-custom';
 export const SIDEBAR_COLLAPSED_STORAGE_KEY = 'brume.sidebar-collapsed';
 
 export interface AppShellProps {
+  commands?: ShellCommand[];
   appName: string;
   /** Image URL shown beside the name (side and top layouts). */
   appLogo?: string | null;
@@ -53,6 +55,7 @@ function readCollapsed(): boolean {
 }
 
 export function AppShell({
+  commands,
   appName,
   appLogo,
   menu,
@@ -111,6 +114,7 @@ export function AppShell({
         {t('shell.skipToContent')}
       </a>
 
+      <CommandMenu menu={menu} commands={commands} />
       {sideMenu ? (
         <Sidebar
           appName={appName}

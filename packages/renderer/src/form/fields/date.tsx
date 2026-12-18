@@ -52,6 +52,7 @@ export function DateField(props: FieldProps) {
     >
       {range ? (
         <RangeInput
+          calendar
           {...common}
           of={
             def.type === 'datetimeRange' ? 'datetime' : def.type === 'timeRange' ? 'time' : 'date'

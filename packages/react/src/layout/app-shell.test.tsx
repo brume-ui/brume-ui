@@ -189,3 +189,14 @@ describe('AppShell', () => {
     });
   });
 });
+
+it('searches the visible menu and visits by keyboard', async () => {
+  const { adapter, ui } = renderShell();
+  render(ui());
+  fireEvent.keyDown(document, { key: 'k', metaKey: true });
+  const input = await screen.findByRole('searchbox');
+  await userEvent.type(input, '文章{Enter}');
+  await vi.waitFor(() =>
+    expect(adapter.calls).toContainEqual({ fn: 'visit', args: ['/admin/posts'] }),
+  );
+});

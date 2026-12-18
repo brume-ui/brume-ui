@@ -342,7 +342,7 @@ function FocusedContent({
               api={api}
               uploadUrl="/demo/focused/upload"
             />
-            <div className="pg-section">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBlock: 16 }}>
               {(['edit', 'list', 'create', 'view'] as const).map((after) => (
                 <Button
                   key={after}

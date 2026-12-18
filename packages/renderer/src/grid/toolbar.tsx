@@ -41,7 +41,10 @@ export function GridToolbar({
   const { t } = useBrume();
   const { navigate, refresh } = useGridNavigation();
   return (
-    <div className="br:flex br:flex-wrap br:items-center br:gap-2 br:sm:justify-between br:max-sm:justify-start">
+    <div
+      data-brume-toolbar=""
+      className="br:flex br:flex-wrap br:items-center br:gap-2 br:sm:justify-between br:max-sm:justify-start"
+    >
       {/* On phones both halves dissolve into the toolbar's one wrapping row, so the icons wrap
           with the buttons instead of onto a line of their own. */}
       <div className="br:min-w-0 br:flex-1 br:flex-wrap br:items-center br:gap-2 br:sm:flex br:max-sm:contents">
