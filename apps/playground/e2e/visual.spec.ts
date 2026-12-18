@@ -10,6 +10,14 @@ async function expectFormGeometry(page: Page): Promise<void> {
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
   const start = page.getByLabel('配送時段（起）', { exact: true });
   const end = page.getByLabel('配送時段（迄）', { exact: true });
+  const calendars = page.getByRole('button', { name: /日曆.*配送時段/ });
+  await expect(calendars).toHaveCount(2);
+  for (const calendar of await calendars.all()) {
+    await expect(calendar).toBeVisible();
+    const box = await calendar.boundingBox();
+    expect(box).not.toBeNull();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(clientWidth);
+  }
   for (const bound of [start, end]) {
     const metrics = await bound.evaluate((element) => {
       const box = element.getBoundingClientRect();
