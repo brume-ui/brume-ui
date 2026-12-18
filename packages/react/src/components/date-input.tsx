@@ -42,8 +42,9 @@ export function DateInput({ value, onChange, withTime, label, calendar, ...rest 
   );
   if (!calendar) return input;
   return (
-    <div className="br:flex br:gap-2">
-      {input}
+    <div className={withTime ? 'br:flex br:flex-wrap br:gap-2' : 'br:flex br:gap-2'}>
+      {/* Wrap the calendar before it squeezes the native date and time segments. */}
+      {withTime ? <div className="br:min-w-0 br:flex-[1_1_240px]">{input}</div> : input}
       <Calendar
         disabled={rest.disabled}
         label={label}

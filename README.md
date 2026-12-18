@@ -13,11 +13,18 @@ Brume admin-panel UI kit (pnpm monorepo).
 Without Laravel/Inertia, use `createFetchAdapter` + `BrumeRemotePage` with any backend: see
 [standalone use](docs/standalone.md).
 
-## 0.1.0-alpha.49
+## 0.1.0-alpha.51
 
-Pin all installed Brume packages to `0.1.0-alpha.49` (schema `0.4.0`).
-This release includes row hover for tables, calendar input for single dates and
-datetimes, and searchable tree dialogs. A paginated tree response returns
+Pin all installed Brume packages to `0.1.0-alpha.51` (schema `0.4.0`).
+In AppShell, press Command+K or Ctrl+K to search visible menu pages and
+toolbar actions. Type to filter, move with the arrow keys and press Enter to
+run an action. Escape closes the dialog. Supply extra commands through the
+AppShell commands prop as an array of objects with key, title and run().
+Enforce authorization on the server for every action.
+
+Date and datetime ranges now offer a calendar for each bound. When using
+RangeInput directly, enable the calendar prop. Empty bounds remain omitted.
+Table rows highlight on hover. A paginated tree response returns
 `{ options, hasMore }`. Keep each root and its descendants together on one page
 so parent selection remains consistent. The renderer retains selections from
 other pages when the user applies changes.
