@@ -13,6 +13,15 @@ Brume admin-panel UI kit (pnpm monorepo).
 Without Laravel/Inertia, use `createFetchAdapter` + `BrumeRemotePage` with any backend: see
 [standalone use](docs/standalone.md).
 
+## 0.1.0-alpha.49
+
+Pin all installed Brume packages to `0.1.0-alpha.49` (schema `0.4.0`).
+This release includes row hover for tables, calendar input for single dates and
+datetimes, and searchable tree dialogs. A paginated tree response returns
+`{ options, hasMore }`. Keep each root and its descendants together on one page
+so parent selection remains consistent. The renderer retains selections from
+other pages when the user applies changes.
+
 ## Commands
 
 ```sh
