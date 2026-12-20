@@ -85,10 +85,10 @@ type GroupWithoutShowWhen =
   | { type: 'group'; children: FormNode[] };
 // @ts-expect-error group 節點的 showWhen 必填
 const groupWithoutShowWhen = (x: GroupWithoutShowWhen): FormNodeInferred => x;
-type ListboxWithRemote = Omit<ListboxFieldDef, 'remote'> & {
+type ListboxWithRemote = Omit<Extract<ListboxFieldDef, { options: unknown[] }>, 'remote'> & {
   remote?: { url: string };
 };
-// @ts-expect-error listbox 外觀不可搭配 remote
+// @ts-expect-error listbox 不可同時提供 options 與 remote
 const listboxWithRemote = (x: ListboxWithRemote): FieldDefInferred => x;
 type KeyValueInPlain = Extract<FieldDef, { type: 'keyValue' }>;
 // @ts-expect-error keyValue 不是 PlainFieldDef

@@ -27,6 +27,13 @@ export interface DualListboxProps extends FieldControlProps {
   onChange(value: string[]): void;
   onBlur?(): void;
   options: DualListboxOption[];
+  /** The caller filters the available pane and supplies only loaded matches and selected options. */
+  remote?: {
+    onSearch(query: string): void;
+    loading: boolean;
+    footer?: ReactNode;
+    selectedFooter?: ReactNode;
+  };
   /** Accessible name of the group and part of each pane's name. */
   label: string;
   /** At this many selected values nothing more can be moved in. */
@@ -58,6 +65,7 @@ export function DualListbox({
   onChange,
   onBlur,
   options,
+  remote,
   label,
   max,
   disabled,
@@ -94,6 +102,7 @@ export function DualListbox({
   }, [options, value, byValue]);
 
   const visible = (name: PaneName) => {
+    if (remote && name === 'available') return items.available;
     const q = state[name].filter.trim().toLowerCase();
     return q ? items[name].filter((o) => o.label.toLowerCase().includes(q)) : items[name];
   };
@@ -150,7 +159,13 @@ export function DualListbox({
       invalid={name === 'selected' && isInvalid}
       required={name === 'selected' && ariaOn(ariaRequired)}
       describedBy={describedBy}
-      onPatch={(next) => patch(name, next)}
+      busy={name === 'available' && remote?.loading}
+      footer={name === 'available' ? remote?.footer : remote?.selectedFooter}
+      remote={!!remote}
+      onPatch={(next) => {
+        patch(name, next);
+        if (next.filter !== undefined && name === 'available') remote?.onSearch(next.filter);
+      }}
       onMove={(values) => move(name, values)}
     />
   );
@@ -187,7 +202,7 @@ export function DualListbox({
             <ChevronRight aria-hidden="true" className={cn('br:size-4', arrow)} />
           </MoveButton>
           <MoveButton
-            label={t('dual.addAll')}
+            label={t(remote ? 'dual.addLoaded' : 'dual.addAll')}
             disabled={addAllDisabled}
             onClick={() => moveByButton('available', allOf('available'))}
           >
@@ -246,6 +261,9 @@ function MoveButton({
 }
 
 interface PaneProps {
+  remote: boolean;
+  busy?: boolean;
+  footer?: ReactNode;
   name: PaneName;
   baseId: string;
   title: string;
@@ -263,6 +281,9 @@ interface PaneProps {
 }
 
 function Pane({
+  remote,
+  busy,
+  footer,
   name,
   baseId,
   title,
@@ -397,8 +418,10 @@ function Pane({
         className={cn(
           'br:flex br:min-w-0 br:cursor-default br:select-none br:items-center br:gap-2 br:rounded-[6px] br:px-2 br:py-1.5 br:text-sm',
           on ? 'br:bg-accent-tint br:text-accent-tint-text' : 'br:text-text',
+          !on && !o.disabled && !disabled && 'br:hover:bg-surface-canvas',
           o.disabled && 'br:opacity-50',
-          o.value === activeValue && 'br:ring-2 br:ring-inset br:ring-focus-ring',
+          o.value === activeValue &&
+            'br:group-focus/listbox:ring-2 br:ring-inset br:ring-focus-ring',
         )}
       >
         <span className="br:min-w-0 br:truncate">{o.label}</span>
@@ -442,7 +465,9 @@ function Pane({
       <div className="br:flex br:items-baseline br:justify-between br:text-sm br:font-medium br:text-text">
         <span id={`${baseId}-${name}-title`}>{title}</span>
         <span className="br:text-xs br:font-normal br:text-text-muted">
-          {t('dual.count', { shown: list.length, total })}
+          {remote && name === 'available'
+            ? t('dual.loaded', { count: list.length })
+            : t('dual.count', { shown: list.length, total })}
         </span>
       </div>
       <input
@@ -450,14 +475,21 @@ function Pane({
         aria-label={t('dual.filter', { pane: `${label} ${title}` })}
         autoComplete="off"
         disabled={disabled}
+        placeholder={
+          remote ? t(name === 'available' ? 'dual.search' : 'dual.filterLocal') : undefined
+        }
         value={state.filter}
-        onChange={(e) => onPatch({ filter: e.target.value })}
+        onChange={(e) => {
+          if (root.current) root.current.scrollTop = 0;
+          onPatch({ filter: e.target.value, active: null, picked: [] });
+        }}
         className={cn(CONTROL_BASE, CONTROL_BORDER, FOCUS_RING, 'br:w-full br:min-w-0')}
       />
       <div className="br:relative">
         <div
           ref={root}
           role="listbox"
+          aria-busy={busy || undefined}
           data-pane={name}
           tabIndex={disabled ? -1 : 0}
           aria-label={`${label} ${title}`}
@@ -472,7 +504,12 @@ function Pane({
           aria-activedescendant={activeValue !== null ? optionId(activeValue) : undefined}
           onKeyDown={onKeyDown}
           className={cn(
-            'br:h-56 br:overflow-y-auto br:rounded-input br:border br:bg-surface br:p-1',
+            remote && name === 'available'
+              ? 'br:h-[76px] br:@min-[460px]:h-[172px] br:@min-[640px]:h-56'
+              : remote
+                ? 'br:h-[108px] br:@min-[460px]:h-[172px] br:@min-[640px]:h-56'
+                : 'br:h-56',
+            'br:group/listbox br:overflow-y-auto br:rounded-input br:border br:bg-surface br:p-1',
             invalid ? 'br:border-danger' : 'br:border-border-strong',
             disabled && 'br:opacity-50',
             FOCUS_RING,
@@ -485,10 +522,11 @@ function Pane({
             id={emptyId}
             className="br:pointer-events-none br:absolute br:inset-x-0 br:top-0 br:m-0 br:px-3 br:py-2 br:text-sm br:text-text-muted"
           >
-            {t('dual.empty')}
+            {t(busy ? 'common.loading' : 'dual.empty')}
           </p>
         ) : null}
       </div>
+      {footer}
     </div>
   );
 }

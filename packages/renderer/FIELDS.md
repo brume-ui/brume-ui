@@ -102,7 +102,7 @@ properties only. Empty paths address the root. Prototype-related path segments
   `KeyValueInput`, `ListInput` and `CheckboxTree`; `autocomplete` is text with suggestions
   (`AutocompleteInput`; static `options`, or `remote` through the same `useRemoteOptions` loader and
   `dependsOn` scoping as a remote select; the suggestion text is the option `label`; blank is `null`);
-  `multipleSelect` with `appearance: 'listbox'` renders `DualListbox` (static options only).
+  `multipleSelect` with `appearance: 'listbox'` renders `DualListbox` with static options or a remote source. Remote search pages append to the available pane. Adding all moves only loaded matches, and the selected pane resolves labels independently.
   `keyValue`, `list`, `tree`, `markdown`, `map` and listbox are long (full width) fields.
 - **Normalisation, shared by validation, conditions and submit** (`form/structural.ts`; the server
   mirrors it, see `packages/schema/docs/forms.md`). `keyValue`: keys are trimmed (JS `trim()`, the one

@@ -14,6 +14,7 @@ import type { FieldProps } from '../contract';
 import { excludedChoiceValues } from '../exclusions';
 import { useRemoteOptions } from '../use-remote-options';
 import { ReadOnlyField } from './misc';
+import { RemoteListbox } from './remote-listbox';
 
 export function ChoiceField(props: FieldProps) {
   const { def, value, id, errors, describedBy, invalid, disabled, onChange, onBlur } = props;
@@ -100,8 +101,15 @@ export function ChoiceField(props: FieldProps) {
       break;
     case 'multipleSelect':
       if ('appearance' in def && def.appearance === 'listbox') {
-        // Static options only (the schema forbids `remote` here); a long field, full width.
-        control = (
+        control = remote ? (
+          <RemoteListbox
+            {...common}
+            source={source}
+            max={def.max}
+            value={values}
+            onChange={onChange}
+          />
+        ) : (
           <DualListbox
             {...common}
             options={options}

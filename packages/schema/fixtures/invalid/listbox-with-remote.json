@@ -22,6 +22,7 @@
             "name": "m",
             "label": "M",
             "appearance": "listbox",
+            "options": [],
             "remote": {
               "url": "/x"
             }

@@ -117,15 +117,15 @@ export type RemoteAutocompleteFieldDef = FieldBase & {
   maxLength?: number;
 };
 
-/** `multipleSelect` 的 listbox 外觀，只接受靜態選項（不是 PlainFieldDef）。 */
+/** `multipleSelect` 的 listbox 外觀，接受靜態或遠端選項（不是 PlainFieldDef）。 */
 export type ListboxFieldDef = FieldBase & {
   type: 'multipleSelect';
-  appearance?: 'listbox';
-  options: OptionItem[];
   max?: number;
-  remote?: never;
   excludeSelectedIn?: never;
-};
+} & (
+    | { appearance?: 'listbox'; options: OptionItem[]; remote?: never }
+    | { appearance: 'listbox'; remote: RemoteOptions; options?: never }
+  );
 
 /** 扁平、深度優先的樹節點；`depth` 0 為根。 */
 export type TreeOption = { value: string; label: string; depth: number; disabled?: boolean };
@@ -462,6 +462,13 @@ export const FieldDefRaw = Type.Union(
       options: Type.Optional(Type.Never()),
       minLength: count(),
       maxLength: count(),
+    }),
+    variant(literals('multipleSelect'), {
+      appearance: Type.Literal('listbox'),
+      options: Type.Optional(Type.Never()),
+      remote: RemoteOptionsSchema,
+      max: Type.Optional(Type.Integer({ minimum: 1 })),
+      excludeSelectedIn: Type.Optional(Type.Never()),
     }),
     Type.Object(
       {
