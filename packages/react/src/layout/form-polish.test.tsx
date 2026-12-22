@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { CompositeField, FormBackLink, FormPageContent, FormSection } from './form-structure';
 
 it('names section cards and associates their description', () => {
@@ -30,6 +30,36 @@ it('keeps page actions inside the bounded content column with reserved clearance
   unmount();
   expect(style.getPropertyValue('--br-toast-clearance')).toBe('');
 });
+afterEach(() => vi.restoreAllMocks());
+
+it('keeps the toast clear of every mounted form footer, whatever the unmount order', () => {
+  // jsdom measures nothing: each footer reports the height its action declares.
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const height = Number(this.querySelector<HTMLElement>('[data-h]')?.dataset.h ?? 0);
+    return { height } as DOMRect;
+  });
+  const clearance = () => document.documentElement.style.getPropertyValue('--br-toast-clearance');
+  const form = (height: number) => (
+    <FormPageContent actions={<button type="button" data-h={height} />}>Fields</FormPageContent>
+  );
+  const page = render(form(60));
+  expect(clearance()).toBe('84px');
+  const modal = render(form(140));
+  expect(clearance()).toBe('164px');
+  // Closing the taller (later) form goes back to the page form's own clearance.
+  modal.unmount();
+  expect(clearance()).toBe('84px');
+  const second = render(form(40));
+  expect(clearance()).toBe('84px');
+  // The first form leaving must not take the clearance of the one that stays.
+  page.unmount();
+  expect(clearance()).toBe('64px');
+  second.unmount();
+  expect(clearance()).toBe('');
+});
+
 it('keeps the back action a real link', () => {
   render(<FormBackLink href="/items">Back</FormBackLink>);
   expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/items');

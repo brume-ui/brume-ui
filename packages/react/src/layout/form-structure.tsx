@@ -145,6 +145,18 @@ export function FormFieldset({ legend, children }: { legend: string; children: R
   );
 }
 
+/**
+ * The toaster reads one variable on <html>, so every mounted form reports its own clearance here
+ * and the largest wins: a form that unmounts (a modal form closing over a page form, or the old
+ * page of a transition) never clears or overwrites the value another form still needs.
+ */
+const toastClearances = new Map<object, number>();
+function syncToastClearance() {
+  const style = document.documentElement.style;
+  if (toastClearances.size === 0) style.removeProperty('--br-toast-clearance');
+  else style.setProperty('--br-toast-clearance', `${Math.max(...toastClearances.values())}px`);
+}
+
 /** Footer clearance tracks wrapping, zoom and localization rather than assuming a fixed height. */
 export function FormPageContent({
   children,
@@ -155,13 +167,16 @@ export function FormPageContent({
 }) {
   const footer = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(96);
+  // An object, not useId: separate React roots hand out the same ids.
+  const [key] = useState(() => ({}));
   useLayoutEffect(() => {
-    const style = document.documentElement.style;
-    style.setProperty('--br-toast-clearance', `${height + 24}px`);
+    toastClearances.set(key, height + 24);
+    syncToastClearance();
     return () => {
-      style.removeProperty('--br-toast-clearance');
+      toastClearances.delete(key);
+      syncToastClearance();
     };
-  }, [height]);
+  }, [key, height]);
   useLayoutEffect(() => {
     const element = footer.current;
     if (!element) return;
