@@ -13,9 +13,15 @@ Brume admin-panel UI kit (pnpm monorepo).
 Without Laravel/Inertia, use `createFetchAdapter` + `BrumeRemotePage` with any backend: see
 [standalone use](docs/standalone.md).
 
+## 0.1.0-alpha.52
+
+Pin all installed Brume packages to `0.1.0-alpha.52` (schema `0.4.0`).
+`listbox` accepts `remote` in place of `options`: the dual list pages and
+searches the server's choices and keeps the selected order. Give a field one
+or the other, never both.
+
 ## 0.1.0-alpha.51
 
-Pin all installed Brume packages to `0.1.0-alpha.51` (schema `0.4.0`).
 In AppShell, press Command+K or Ctrl+K to search visible menu pages and
 toolbar actions. Type to filter, move with the arrow keys and press Enter to
 run an action. Escape closes the dialog. Supply extra commands through the
