@@ -10,6 +10,70 @@ import type { buildFocusedFixture } from './form-feature-fixtures';
 import { GEOCODE_QUERIES, GEOCODE_URL } from './map-demo-data';
 import { CAPTCHA_ANSWER } from './small-fields-data';
 export type Reply = 'success' | 'server422' | 'cancel' | 'network';
+
+/** Root branches of the remote tree demo, paged two at a time like the server's `searchTree`. */
+export const REGION_BRANCHES: [string, string, [string, string][]][] = [
+  [
+    'north',
+    '北部',
+    [
+      ['taipei', '臺北'],
+      ['newtaipei', '新北'],
+      ['keelung', '基隆'],
+    ],
+  ],
+  [
+    'central',
+    '中部',
+    [
+      ['taichung', '臺中'],
+      ['changhua', '彰化'],
+    ],
+  ],
+  [
+    'south',
+    '南部',
+    [
+      ['tainan', '臺南'],
+      ['kaohsiung', '高雄'],
+    ],
+  ],
+  [
+    'east',
+    '東部',
+    [
+      ['hualien', '花蓮'],
+      ['taitung', '臺東'],
+    ],
+  ],
+  [
+    'islands',
+    '離島',
+    [
+      ['penghu', '澎湖'],
+      ['kinmen', '金門'],
+    ],
+  ],
+];
+const REGION_PAGE_SIZE = 2;
+/** Whole root branches only, so a checked parent always stands for a complete subtree. */
+export function searchRegionTree(query: unknown, page: unknown) {
+  const q = typeof query === 'string' ? query.trim().toLowerCase() : '';
+  const branches = REGION_BRANCHES.filter(
+    ([, label, children]) =>
+      !q || label.toLowerCase().includes(q) || children.some(([, name]) => name.includes(q)),
+  );
+  const index = Math.max(1, Number(page ?? 1) || 1);
+  return {
+    options: branches
+      .slice((index - 1) * REGION_PAGE_SIZE, index * REGION_PAGE_SIZE)
+      .flatMap(([value, label, children]) => [
+        { value, label, depth: 0 },
+        ...children.map(([id, name]) => ({ value: id, label: name, depth: 1 })),
+      ]),
+    hasMore: branches.length > index * REGION_PAGE_SIZE,
+  };
+}
 export interface Store {
   saved: Record<string, unknown>;
   wire: Record<string, unknown>;
@@ -42,6 +106,14 @@ export function createFocusedAdapter(
         store.current.geocodes = (store.current.geocodes ?? 0) + 1;
         changed();
         return geocode(String(req.query?.q ?? ''));
+      }
+      if (req.method === 'get' && req.url === '/demo/focused/tree') {
+        store.current.pendingOptions++;
+        changed();
+        await delay(current.slow ? 1400 : 30);
+        store.current.pendingOptions--;
+        changed();
+        return { status: 200, data: searchRegionTree(req.query?.q, req.query?.page) };
       }
       if (req.method === 'get' && req.url === '/demo/focused/options') {
         store.current.pendingOptions++;

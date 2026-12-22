@@ -856,7 +856,11 @@ export const DEMO_FEATURES: DemoFeature[] = [
     title: '完整應用外殼',
     summary: '操作側欄、導覽模式、色彩與語系；名稱旁顯示 logo。',
     href: '#/shell',
-    steps: ['用設定列切換語系、主題、側欄位置與強調色。', '縮小視窗並開啟導覽抽屜。'],
+    steps: [
+      '用設定列切換語系、主題、側欄位置與強調色。',
+      '縮小視窗並開啟導覽抽屜。',
+      '按 ⌘K／Ctrl+K 或頂列的搜尋按鈕開啟指令面板，輸入「新增」後按 Enter。',
+    ],
     expected: '外殼與列表依設定變更；導航連結以示範通知回應，偏好設定可能存於瀏覽器。',
     persistence: 'visual',
     sources: ['brume-ui:apps/playground/src/pages/shell.tsx'],

@@ -190,6 +190,34 @@ export function buildFocusedFixture(id: string): {
       hidden: 'hidden-token-42',
       display: '2026-11-01',
     };
+  } else if (example.kind === 'remote-tree') {
+    const regions: FieldDef = {
+      type: 'tree',
+      name: 'regions',
+      label: '配送地區',
+      mode: 'independent',
+      treeUrl: '/demo/focused/tree',
+      options: [],
+      dialog: true,
+      searchable: true,
+      expanded: true,
+    };
+    form.nodes = [
+      node(regions),
+      node({ ...regions, name: 'locked', label: '已選地區（唯讀）', readOnly: true }),
+    ];
+    values = { regions: ['taipei'], locked: ['kaohsiung', 'hualien'] };
+  } else if (example.kind === 'remote-listbox') {
+    form.nodes = [
+      node({
+        type: 'multipleSelect',
+        name: 'products',
+        label: '推薦商品',
+        appearance: 'listbox',
+        remote: { url: '/demo/focused/options' },
+      }),
+    ];
+    values = { products: ['25'] };
   } else if (example.kind === 'default-value') {
     form.nodes = [
       node({ type: 'switch', name: 'editNotes', label: '編輯列備註' }),

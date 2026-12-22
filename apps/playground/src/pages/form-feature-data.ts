@@ -248,6 +248,8 @@ const behaviorTitles: Record<string, string> = {
   'custom-readonly': '自訂地址的狀態與錯誤',
   'custom-display-only': '純顯示自訂地址',
   'client-rule-message': '前後端驗證訊息比對',
+  'remote-tree': '遠端核取樹（彈窗、搜尋、分頁）',
+  'remote-listbox': '遠端雙欄選單（搜尋、載入更多、順序）',
 };
 const RICH_TEXT_GUIDE = {
   steps: [
@@ -476,6 +478,16 @@ export const FORM_EXAMPLES: FormExample[] = [
   })),
 ];
 function behaviorSteps(id: string): string[] {
+  if (id === 'remote-tree')
+    return [
+      '按「選擇 配送地區」開啟彈窗：節點由記憶體端點分頁載入；用「下一頁」翻頁、在搜尋欄輸入「高雄」，勾選後按「套用」。',
+      '換頁或搜尋後，先前在其他頁勾選的節點仍保留；按 Esc 關閉則不變更。「已選地區（唯讀）」顯示的是節點名稱，不是 id。',
+    ];
+  if (id === 'remote-listbox')
+    return [
+      '「推薦商品」的「可選」清單由記憶體端點載入：在搜尋欄輸入「商品 4」，再按「載入更多」取得下一頁。',
+      '依序加入兩個商品，核對草稿的順序與加入順序相同；已選的「商品 25」不在第一頁，名稱仍會補上。',
+    ];
   if (id === 'server422')
     return [
       '在「名稱」填入待驗證文字，將「模擬回應」選為「422 欄位錯誤」，按「儲存後繼續編輯」。',
@@ -512,6 +524,10 @@ function behaviorSteps(id: string): string[] {
   ];
 }
 function behaviorExpected(id: string) {
+  if (id === 'remote-tree')
+    return '值是節點 id 的陣列；瀏覽器一次只拿到一頁，所以不在本頁的已選 id 原樣保留，由伺服器依完整的樹正規化。請求都經由 adapter。';
+  if (id === 'remote-listbox')
+    return '值是選項 id 的陣列，順序即加入順序；搜尋與分頁只影響「可選」清單，已選項目的名稱另行補回。';
   if (id === 'server422')
     return '名稱顯示「此名稱已被使用。」且草稿保留；選擇成功並修正後可重試，接受值更新、錯誤清除。';
   return id.startsWith('submit-')

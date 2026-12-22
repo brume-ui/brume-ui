@@ -114,6 +114,8 @@ export function ShellPage({ onLocaleChange }: { onLocaleChange(locale: Locale): 
         layout={{ menuPosition, accent, sidebarCollapsible: true, breadcrumbs: true }}
         logoutUrl="/admin/logout"
         onLocaleChange={onLocaleChange}
+        // Listed in the command menu (⌘K / Ctrl+K, or the header's search button).
+        commands={[{ key: 'new-user', title: '新增使用者（指令）', run: () => setOpen(true) }]}
       >
         <DemoGuide featureId="component.shell">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
