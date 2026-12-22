@@ -50,6 +50,26 @@ describe('dist/styles.css', () => {
     expect(css).toContain('.br\\:md\\:max-xl\\:grid-cols-2');
   });
 
+  it('re-flows any page row of narrow columns in a small container, outside every layer', () => {
+    const css = readFileSync(resolve(root, 'dist/styles.css'), 'utf8');
+    const declared = (selector: string) =>
+      css.slice(css.indexOf(selector) + selector.length).match(/^\{([^}]*)\}/)?.[1];
+    const tablet = '@media (min-width:48rem) > @container brume-row not (min-width:56rem) > ';
+    const rules = styleRules(css).filter((rule) => rule.includes('data-brume-col'));
+    const cols = (...widths: number[]) =>
+      `[data-brume-page-row]>:is(${widths.map((w) => `[data-brume-col="${w}"]`).join(',')})`;
+    // Unlayered (no `@layer` ancestor), so they beat the `md:col-span-*` utilities they override.
+    expect(rules).toEqual([
+      tablet + cols(1, 2, 3),
+      tablet + cols(4, 5, 7, 8, 9, 10, 11),
+      '@media (min-width:48rem) > @container brume-row not (min-width:28rem) > [data-brume-page-row]>[data-brume-col]',
+    ]);
+    // The two rows these rules used to name keep their layout: 3,3,3,3 in halves, 8,4 stacked.
+    expect(declared(cols(1, 2, 3))).toBe('grid-column:span 6');
+    expect(declared(cols(4, 5, 7, 8, 9, 10, 11))).toBe('grid-column:1/-1');
+    expect(declared('[data-brume-page-row]>[data-brume-col]')).toBe('grid-column:1/-1');
+  });
+
   it('each utility is defined once', () => {
     const css = readFileSync(resolve(root, 'dist/styles.css'), 'utf8');
     const rules = styleRules(css).filter((rule) => rule.includes('.br\\:'));

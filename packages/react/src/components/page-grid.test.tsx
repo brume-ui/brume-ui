@@ -35,5 +35,6 @@ describe('PageGrid', () => {
     const cols = Array.from((container.firstElementChild as HTMLElement).children);
     expect(cols[0]?.className).toContain('br:md:col-span-12');
     expect(cols[1]?.className).toContain('br:md:col-span-1');
+    expect(cols.map((c) => c.getAttribute('data-brume-col'))).toEqual(['12', '1']);
   });
 });

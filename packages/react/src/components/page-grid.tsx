@@ -39,6 +39,8 @@ export function PageGrid({ columns }: PageGridProps) {
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: columns have no id
             key={i}
+            // responsive.css re-flows narrow columns by this width when the row's container is small.
+            data-brume-col={width}
             className={`br:flex br:min-w-0 br:flex-col br:gap-4 ${SPAN[width - 1]}`}
           >
             {col.children}
