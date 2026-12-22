@@ -13,6 +13,18 @@ Brume admin-panel UI kit (pnpm monorepo).
 Without Laravel/Inertia, use `createFetchAdapter` + `BrumeRemotePage` with any backend: see
 [standalone use](docs/standalone.md).
 
+## 0.1.0-alpha.53
+
+Pin all installed Brume packages to `0.1.0-alpha.53` (schema `0.4.0`).
+AppShell shows a search button in the header that opens the command menu;
+pass `commandButton={false}` to hide it. The calendar is a keyboard date grid
+(arrow keys, Home/End, PageUp/PageDown), keeps the time of a datetime value and
+disables days outside the other bound of a range. A remote tree loads through
+the adapter and shows labels when read-only. Calendar, command menu and tree
+dialog text follows all three locales. A row of narrow page columns re-flows in
+containers under 56rem: widths 1-3 take half the row, wider columns the full
+row, and under 28rem every column stacks.
+
 ## 0.1.0-alpha.52
 
 Pin all installed Brume packages to `0.1.0-alpha.52` (schema `0.4.0`).
