@@ -1,5 +1,5 @@
 import type { MenuItem } from '@brume-ui/brume-schema';
-import { useEffect, useId, useState } from 'react';
+import { type RefObject, useEffect, useId, useState } from 'react';
 import { Dialog } from '../components/dialog';
 import { TextInput } from '../components/text-input';
 import { useBrume } from '../provider';
@@ -14,36 +14,22 @@ export interface ShellCommand {
 export function CommandMenu({
   menu,
   commands = [],
+  openRef,
 }: {
   menu: MenuItem[];
   commands?: ShellCommand[];
+  /** Receives the function that opens the menu, for a visible trigger (the shell's header button). */
+  openRef?: RefObject<(() => void) | null>;
 }) {
-  const { locale, adapter } = useBrume();
+  const { t, adapter } = useBrume();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const [buttons, setButtons] = useState<HTMLButtonElement[]>([]);
   const id = useId();
-  const en = locale === 'en';
-  const title = en
-    ? 'Search pages and actions'
-    : locale === 'zh-CN'
-      ? '搜索页面与操作'
-      : '搜尋頁面與操作';
+  const title = t('command.title');
   useEffect(() => {
-    function keydown(event: KeyboardEvent) {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.repeat ||
-        event.altKey ||
-        event.shiftKey ||
-        !(event.metaKey || event.ctrlKey) ||
-        event.key.toLowerCase() !== 'k'
-      )
-        return;
-      if (document.querySelector('[role="dialog"],[role="alertdialog"]')) return;
-      event.preventDefault();
+    function show() {
       setButtons(
         Array.from(
           document.querySelectorAll<HTMLButtonElement>(
@@ -57,9 +43,28 @@ export function CommandMenu({
       setIndex(0);
       setOpen(true);
     }
+    function keydown(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.repeat ||
+        event.altKey ||
+        event.shiftKey ||
+        !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== 'k'
+      )
+        return;
+      if (document.querySelector('[role="dialog"],[role="alertdialog"]')) return;
+      event.preventDefault();
+      show();
+    }
+    if (openRef) openRef.current = show;
     document.addEventListener('keydown', keydown);
-    return () => document.removeEventListener('keydown', keydown);
-  }, []);
+    return () => {
+      if (openRef) openRef.current = null;
+      document.removeEventListener('keydown', keydown);
+    };
+  }, [openRef]);
   if (!open) return null;
   const pages = flattenMenu(menu).flatMap((item, position) => {
     const url = item.url;
@@ -104,6 +109,11 @@ export function CommandMenu({
     >
       <TextInput
         type="search"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls={`${id}list`}
+        aria-autocomplete="list"
+        aria-activedescendant={active ? id + index : undefined}
         aria-label={title}
         value={query}
         onChange={(e) => {
@@ -111,26 +121,28 @@ export function CommandMenu({
           setQuery(e.target.value);
         }}
       />
-      <div className="br:mt-2 br:grid br:max-h-[45vh] br:overflow-y-auto">
+      <div
+        id={`${id}list`}
+        role="listbox"
+        aria-label={title}
+        className="br:mt-2 br:grid br:max-h-[45vh] br:overflow-y-auto"
+      >
         {results.map((item, i) => (
-          <button
+          // biome-ignore lint/a11y/useFocusableInteractive: aria-activedescendant pattern; the input keeps focus and handles keys.
+          // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard selection is the input's Enter.
+          <div
             key={item.key}
             id={id + i}
-            type="button"
-            className="br:rounded-input br:px-3 br:py-2 br:text-left br:text-sm br:hover:bg-surface-canvas br:aria-current:bg-surface-selected br:aria-current:text-accent-tint-text"
-            aria-current={i === index ? 'true' : undefined}
-            onFocus={() => setIndex(i)}
+            role="option"
+            className="br:cursor-default br:rounded-input br:px-3 br:py-2 br:text-left br:text-sm br:select-none br:hover:bg-surface-canvas br:aria-selected:bg-surface-selected br:aria-selected:text-accent-tint-text"
+            aria-selected={i === index}
             onClick={() => choose(item)}
           >
             {item.title}
-          </button>
+          </div>
         ))}
-        {!results.length && (
-          <p role="status">
-            {en ? 'No results' : locale === 'zh-CN' ? '没有匹配项' : '沒有符合的項目'}
-          </p>
-        )}
       </div>
+      {!results.length && <p role="status">{t('command.empty')}</p>}
     </Dialog>
   );
 }

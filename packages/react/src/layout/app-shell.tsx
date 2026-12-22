@@ -1,15 +1,17 @@
 import type { LayoutSettings, MenuItem } from '@brume-ui/brume-schema';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Menu, X } from 'lucide-react';
-import { type ReactNode, useCallback, useLayoutEffect, useState } from 'react';
+import { Menu, Search, X } from 'lucide-react';
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '../cn';
+import { FOCUS_RING } from '../components/focus';
 import { IconButton } from '../components/icon-button';
+import { modifierName } from '../components/markdown/markdown-editor';
 import type { Locale } from '../i18n';
 import { OVERLAY_MOTION } from '../motion/classes';
 import { useBrume } from '../provider';
 import { type BreadcrumbItem, Breadcrumbs } from './breadcrumbs';
 import { CommandMenu, type ShellCommand } from './command-menu';
-import { ColorSchemeMenu, LocaleMenu } from './navbar-menus';
+import { ColorSchemeMenu, LocaleMenu, TRIGGER } from './navbar-menus';
 import { AppLogo, Sidebar, SidebarNav, useAppLogo } from './sidebar';
 import { TopMenu } from './top-menu';
 import { type ShellUser, UserMenu } from './user-menu';
@@ -19,6 +21,11 @@ export const SIDEBAR_COLLAPSED_STORAGE_KEY = 'brume.sidebar-collapsed';
 
 export interface AppShellProps {
   commands?: ShellCommand[];
+  /**
+   * The header button that opens the command menu (the only way in without a keyboard).
+   * Default true; the ⌘K / Ctrl+K shortcut works either way.
+   */
+  commandButton?: boolean;
   appName: string;
   /** Image URL shown beside the name (side and top layouts). */
   appLogo?: string | null;
@@ -56,6 +63,7 @@ function readCollapsed(): boolean {
 
 export function AppShell({
   commands,
+  commandButton = true,
   appName,
   appLogo,
   menu,
@@ -73,6 +81,10 @@ export function AppShell({
   const [storedCollapsed, setStoredCollapsed] = useState(readCollapsed);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [topLogo, onTopLogoError] = useAppLogo(appLogo);
+  const openCommands = useRef<(() => void) | null>(null);
+  const [modifier] = useState(() =>
+    modifierName(typeof navigator === 'undefined' ? '' : (navigator.platform ?? '')),
+  );
   const sideMenu = layout.menuPosition === 'side';
   const collapsed = sideMenu && layout.sidebarCollapsible && storedCollapsed;
 
@@ -114,7 +126,7 @@ export function AppShell({
         {t('shell.skipToContent')}
       </a>
 
-      <CommandMenu menu={menu} commands={commands} />
+      <CommandMenu menu={menu} commands={commands} openRef={openCommands} />
       {sideMenu ? (
         <Sidebar
           appName={appName}
@@ -149,6 +161,21 @@ export function AppShell({
             </>
           )}
           <div className="br:ml-auto br:flex br:items-center br:gap-1">
+            {commandButton ? (
+              <button
+                type="button"
+                aria-label={t('command.title')}
+                aria-keyshortcuts="Meta+K Control+K"
+                title={t('command.open', {
+                  title: t('command.title'),
+                  shortcut: `${modifier}K`,
+                })}
+                className={cn(TRIGGER, FOCUS_RING)}
+                onClick={() => openCommands.current?.()}
+              >
+                <Search aria-hidden="true" className="br:size-5" />
+              </button>
+            ) : null}
             <ColorSchemeMenu />
             {onLocaleChange ? <LocaleMenu onLocaleChange={onLocaleChange} /> : null}
             {user ? <UserMenu user={user} logoutUrl={logoutUrl} /> : null}
