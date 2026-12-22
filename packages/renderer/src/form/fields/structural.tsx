@@ -1,4 +1,5 @@
 import {
+  type BrumeAdapter,
   Button,
   CheckboxTree,
   Dialog,
@@ -118,6 +119,111 @@ export function ListField(props: FieldProps) {
   );
 }
 
+/**
+ * One page of a remote tree, through the adapter like every other remote field (CSRF, credentials
+ * and the host's transport). Rejects on any failure, an aborted request included.
+ */
+async function loadTree(
+  adapter: BrumeAdapter,
+  url: string,
+  query: Record<string, string>,
+  signal: AbortSignal,
+): Promise<{ options: TreeOption[]; hasMore?: boolean }> {
+  if (new URL(url, window.location.origin).origin !== window.location.origin) throw Error();
+  const response = await adapter.request<{ options?: unknown; hasMore?: unknown } | null>({
+    method: 'get',
+    url,
+    query,
+    signal,
+  });
+  if (response.status !== 200) throw Error();
+  const { options, hasMore } = response.data ?? {};
+  const field = { type: 'tree', options };
+  if (
+    !Array.isArray(options) ||
+    options.length > 2000 ||
+    options.some(
+      (o) =>
+        !o ||
+        typeof o.value !== 'string' ||
+        typeof o.label !== 'string' ||
+        !Number.isInteger(o.depth) ||
+        o.depth < 0 ||
+        o.depth > 20 ||
+        (o.disabled !== undefined && typeof o.disabled !== 'boolean'),
+    ) ||
+    findTreeOptionErrors({
+      page: { type: 'form', form: { nodes: [{ type: 'field', field }] } },
+    }).length
+  )
+    throw Error();
+  return { options, hasMore: typeof hasMore === 'boolean' ? hasMore : undefined };
+}
+
+/** Pages a selection's labels may be searched through before the ids are shown as they are. */
+const LABEL_PAGES = 50;
+
+/** A remote tree has no local options: its labels are read from the tree endpoint, page by page. */
+function RemoteReadOnlyTree(props: FieldProps & { url: string; ids: string[] }) {
+  const { url, ids } = props;
+  const { adapter, t } = useBrume();
+  const idsKey = JSON.stringify(ids);
+  const [labels, setLabels] = useState<{ key: string; found: Map<string, string> }>();
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the endpoint and the selected ids own hydration.
+  useEffect(() => {
+    const abort = new AbortController();
+    setFailed(false);
+    setLoading(ids.length > 0);
+    async function hydrate() {
+      const found = new Map<string, string>();
+      for (let page = 1; page <= LABEL_PAGES; page++) {
+        const { options, hasMore } = await loadTree(
+          adapter,
+          url,
+          page > 1 ? { page: String(page) } : {},
+          abort.signal,
+        );
+        for (const option of options)
+          if (ids.includes(option.value)) found.set(option.value, option.label);
+        if (!hasMore || found.size === new Set(ids).size) break;
+      }
+      return found;
+    }
+    if (ids.length)
+      hydrate().then(
+        (found) => {
+          if (abort.signal.aborted) return;
+          setLoading(false);
+          setLabels({ key: idsKey, found });
+        },
+        () => {
+          if (abort.signal.aborted) return;
+          setLoading(false);
+          setFailed(true);
+        },
+      );
+    return () => abort.abort();
+  }, [adapter, url, idsKey, retry]);
+  const found = labels?.key === idsKey ? labels.found : undefined;
+  return (
+    <>
+      <ReadOnlyField {...props} value={ids.map((v) => found?.get(v) ?? v).join('、')} />
+      {loading ? <div role="status">{t('common.loading')}</div> : null}
+      {failed ? (
+        <div role="status">
+          {t('tree.loadFailed')}{' '}
+          <Button type="button" variant="ghost" size="sm" onClick={() => setRetry((v) => v + 1)}>
+            {t('combobox.retry')}
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function TreeField(props: FieldProps) {
   const { def, value, id, errors, describedBy, invalid, disabled, onChange, onBlur } = props;
   const [open, setOpen] = useState(false);
@@ -130,8 +236,7 @@ export function TreeField(props: FieldProps) {
   const [paged, setPaged] = useState(false);
   const term = paged ? query.trim() : '';
   const container = useRef<HTMLDivElement>(null);
-  const { locale } = useBrume();
-  const en = locale === 'en';
+  const { adapter, t } = useBrume();
   const url = def.type === 'tree' ? def.treeUrl : undefined;
   useEffect(() => {
     if (!url || !open) return;
@@ -139,38 +244,12 @@ export function TreeField(props: FieldProps) {
     setRemote(undefined);
     setFailed(false);
     async function load(path: string) {
-      const target = new URL(path, window.location.origin);
-      if (target.origin !== window.location.origin) throw Error();
-      if (term) target.searchParams.set('q', term);
-      if (page > 1) target.searchParams.set('page', String(page));
-      const response = await fetch(target, {
-        signal: abort.signal,
-        redirect: 'error',
-        headers: { Accept: 'application/json' },
-      });
-      if (!response.ok) throw Error();
-      const { options, hasMore } = await response.json();
-      const field = { type: 'tree', options };
-      if (
-        !Array.isArray(options) ||
-        options.length > 2000 ||
-        options.some(
-          (o) =>
-            !o ||
-            typeof o.value !== 'string' ||
-            typeof o.label !== 'string' ||
-            !Number.isInteger(o.depth) ||
-            o.depth < 0 ||
-            o.depth > 20 ||
-            (o.disabled !== undefined && typeof o.disabled !== 'boolean'),
-        ) ||
-        findTreeOptionErrors({
-          page: { type: 'form', form: { nodes: [{ type: 'field', field }] } },
-        }).length
-      )
-        throw Error();
+      const query: Record<string, string> = {};
+      if (term) query.q = term;
+      if (page > 1) query.page = String(page);
+      const { options, hasMore } = await loadTree(adapter, path, query, abort.signal);
       if (!abort.signal.aborted) {
-        setPaged(typeof hasMore === 'boolean');
+        setPaged(hasMore !== undefined);
         setMore(hasMore === true);
         setRemote(options);
       }
@@ -186,9 +265,10 @@ export function TreeField(props: FieldProps) {
       clearTimeout(timer);
       abort.abort();
     };
-  }, [url, open, term, page]);
+  }, [adapter, url, open, term, page]);
   if (def.type !== 'tree') return null;
   const ids = Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
+  if (props.readOnly && url) return <RemoteReadOnlyTree {...props} url={url} ids={ids} />;
   if (props.readOnly)
     return (
       <ReadOnlyField
@@ -207,8 +287,8 @@ export function TreeField(props: FieldProps) {
       {def.searchable && (
         <TextInput
           type="search"
-          placeholder={en ? 'Search' : '搜尋'}
-          aria-label={en ? 'Search' : '搜尋'}
+          placeholder={t('tree.search')}
+          aria-label={t('tree.search')}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -218,7 +298,7 @@ export function TreeField(props: FieldProps) {
       )}
       {search && options && (
         <div className="br:flex br:flex-wrap br:gap-2">
-          {matches.length === 0 && (en ? 'No results' : '沒有符合的項目')}
+          {matches.length === 0 && t('tree.noResults')}
           {matches.map((o) => (
             <Button
               type="button"
@@ -239,7 +319,8 @@ export function TreeField(props: FieldProps) {
       {options ? (
         <CheckboxTree
           key={search ? 'search' : 'normal'}
-          id={id}
+          // The closed dialog's trigger carries the field id; the tree inside gets its own.
+          id={dialog ? `${id}-tree` : id}
           label={def.label}
           aria-required={def.required || undefined}
           mode={def.mode}
@@ -264,7 +345,7 @@ export function TreeField(props: FieldProps) {
           }
         />
       ) : (
-        <span role="status">{failed ? (en ? 'Unable to load' : '載入失敗') : '…'}</span>
+        <span role="status">{failed ? t('tree.loadFailed') : '…'}</span>
       )}
       {paged && (page > 1 || more) && (
         <div className="br:flex br:gap-2">
@@ -274,7 +355,7 @@ export function TreeField(props: FieldProps) {
             disabled={page === 1}
             onClick={() => setPage(page - 1)}
           >
-            {en ? 'Previous' : '上一頁'}
+            {t('tree.previousPage')}
           </Button>
           <Button
             type="button"
@@ -282,7 +363,7 @@ export function TreeField(props: FieldProps) {
             disabled={!more || !options}
             onClick={() => setPage(page + 1)}
           >
-            {en ? 'Next' : '下一頁'}
+            {t('tree.nextPage')}
           </Button>
         </div>
       )}
@@ -301,8 +382,11 @@ export function TreeField(props: FieldProps) {
           <>
             <Button
               type="button"
+              id={id}
               disabled={disabled}
               aria-haspopup="dialog"
+              aria-invalid={invalid || undefined}
+              aria-describedby={describedBy}
               variant="outline"
               onClick={() => {
                 if (url) setRemote(undefined);
@@ -314,7 +398,7 @@ export function TreeField(props: FieldProps) {
                 setOpen(true);
               }}
             >
-              {en ? 'Select' : '選擇'} {def.label} ({ids.length})
+              {t('tree.select', { label: def.label, count: ids.length })}
             </Button>
             <Dialog
               open={open}
@@ -330,7 +414,7 @@ export function TreeField(props: FieldProps) {
                     onBlur();
                   }}
                 >
-                  {en ? 'Apply' : '套用'}
+                  {t('common.apply')}
                 </Button>
               }
             >

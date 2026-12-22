@@ -1,5 +1,4 @@
 import type { FieldDef } from '@brume-ui/brume-schema';
-import type { RenderResult } from '@testing-library/react';
 import { useState } from 'react';
 import { type Mock, vi } from 'vitest';
 import { resolveField } from '../../index';
@@ -47,11 +46,13 @@ function Harness({
 export function setup(
   def: FieldDef,
   extra: Partial<FieldProps> = {},
-): RenderResult & { onChange: Mock; onBlur: Mock } {
+  opts: Parameters<typeof renderWithBrume>[1] = {},
+): ReturnType<typeof renderWithBrume> & { onChange: Mock; onBlur: Mock } {
   const onChange = vi.fn();
   const onBlur = vi.fn();
   const result = renderWithBrume(
     <Harness def={def} extra={extra} onChange={onChange} onBlur={onBlur} />,
+    opts,
   );
   return { ...result, onChange, onBlur };
 }

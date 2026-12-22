@@ -56,6 +56,8 @@ export function normalizeStructural(def: StructuralDef, value: unknown): unknown
       .map(({ key, value: text }) => ({ key: trimText(key), value: text }))
       .filter((row) => !(row.key === '' && row.value === ''));
   if (def.type === 'list') return (value as string[]).filter((item) => !isBlankText(item));
+  // A remote tree declares no options here (the browser sees a page at a time), so canonicalising
+  // would drop every id. The server normalises against its full tree and rejects unknown ids.
   if (def.treeUrl) return value;
   return canonicalTreeValue(def.options, value as string[], def.mode);
 }
