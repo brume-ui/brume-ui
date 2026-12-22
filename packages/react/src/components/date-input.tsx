@@ -47,6 +47,8 @@ export function DateInput({ value, onChange, withTime, label, calendar, ...rest 
       {withTime ? <div className="br:min-w-0 br:flex-[1_1_240px]">{input}</div> : input}
       <Calendar
         disabled={rest.disabled}
+        min={rest.min}
+        max={rest.max}
         label={label}
         value={value}
         withTime={!!withTime}

@@ -100,6 +100,10 @@ export function RangeInput({
           <DateInput
             calendar
             withTime={of === 'datetime'}
+            // Each end limits the other, in the native picker and the calendar alike; a typed
+            // value can still cross, which the form's range-order validation reports.
+            min={bound === 'end' ? value.start : undefined}
+            max={bound === 'start' ? value.end : undefined}
             id={`${baseId}-${bound}`}
             disabled={disabled}
             label={boundLabel}
