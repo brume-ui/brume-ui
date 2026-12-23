@@ -13,6 +13,14 @@ Brume admin-panel UI kit (pnpm monorepo).
 Without Laravel/Inertia, use `createFetchAdapter` + `BrumeRemotePage` with any backend: see
 [standalone use](docs/standalone.md).
 
+## 0.1.0-alpha.54
+
+Pin all installed Brume packages to `0.1.0-alpha.54` (schema `0.4.0`).
+An empty list shows its message on a card surface under the column headers,
+with an icon: an inbox when the list has no rows, a search mark when a search
+or filters hide every row. `EmptyState` takes `framed` for the card surface and
+draws its icon in a tinted badge.
+
 ## 0.1.0-alpha.53
 
 Pin all installed Brume packages to `0.1.0-alpha.53` (schema `0.4.0`).
