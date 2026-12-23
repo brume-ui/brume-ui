@@ -116,6 +116,9 @@ export function EmptyStatePage() {
           />
         </Panel>
       </Section>
+      <Section title="framed, as an empty list shows it">
+        <EmptyState framed icon={Inbox} title="沒有案件" description="這個清單目前是空的。" />
+      </Section>
       <Section title="text only">
         <Panel>
           <EmptyState title="找不到符合條件的資料" description="試著清除篩選條件再搜尋一次。" />

@@ -11,6 +11,8 @@ export interface EmptyStateProps {
   code?: string | number;
   /** The title's element: 'p' (default) inside a page, a heading when the state is the page. */
   titleAs?: 'p' | 'h1' | 'h2';
+  /** Sits on a card surface, for a state that stands in for a list's rows. */
+  framed?: boolean;
 }
 
 /** Explains why nothing is shown and offers the next step. */
@@ -21,10 +23,23 @@ export function EmptyState({
   icon: Icon,
   code,
   titleAs: Title = 'p',
+  framed = false,
 }: EmptyStateProps) {
   return (
-    <div className="br:flex br:flex-col br:items-center br:gap-2 br:px-6 br:py-12 br:text-center">
-      {Icon ? <Icon aria-hidden="true" className="br:mb-2 br:size-8 br:text-text-muted" /> : null}
+    <div
+      className={cn(
+        'br:flex br:flex-col br:items-center br:gap-2 br:px-6 br:text-center',
+        framed ? 'br:rounded-card br:bg-surface br:py-14 br:shadow-row' : 'br:py-12',
+      )}
+    >
+      {Icon ? (
+        <span
+          aria-hidden="true"
+          className="br:mb-2 br:grid br:size-12 br:place-items-center br:rounded-full br:bg-accent-tint br:text-accent-tint-text"
+        >
+          <Icon className="br:size-6" />
+        </span>
+      ) : null}
       {code !== undefined ? (
         <p className="br:mb-1 br:text-5xl br:font-semibold br:leading-none br:tracking-tight br:text-text-muted br:tabular-nums">
           {code}

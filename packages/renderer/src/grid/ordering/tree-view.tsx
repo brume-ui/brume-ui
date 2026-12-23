@@ -132,7 +132,7 @@ export function TreeView({
   const canEdit = Boolean(onEdit) || page.rows.some((row) => row._meta?.editUrl);
   const withActions = hasRowActions(page, canEdit);
 
-  if (page.rows.length === 0) return <EmptyState {...empty} />;
+  if (page.rows.length === 0) return <EmptyState framed {...empty} />;
 
   return (
     <SortableTree

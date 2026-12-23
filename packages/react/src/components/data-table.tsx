@@ -72,7 +72,7 @@ export interface DataTableProps<T> {
   rows: T[];
   getRowId(row: T): string;
   loading?: boolean;
-  empty: Pick<EmptyStateProps, 'title' | 'description' | 'action'>;
+  empty: Pick<EmptyStateProps, 'title' | 'description' | 'action' | 'icon'>;
   caption?: string;
   /** Adds a checkbox column. The header checkbox only acts on the rows of the current page. */
   selection?: {
@@ -903,7 +903,7 @@ export function DataTable<T>({
       </table>
       {showEmpty ? (
         <div className="br:animate-[br-fade-in_var(--br-duration-base)_var(--br-ease-out)]">
-          <EmptyState {...empty} />
+          <EmptyState framed {...empty} />
         </div>
       ) : null}
     </div>,
