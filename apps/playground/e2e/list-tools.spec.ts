@@ -215,8 +215,8 @@ test.describe('toolbar tools', () => {
     await openTools(page);
     const create = page.locator('main').getByRole('link', { name: '新增訂單', exact: true });
     await expect(create).toHaveAttribute('href', `${TOOLS}/create`);
-    expect(await create.evaluate((a) => a.firstElementChild?.tagName.toLowerCase() === 'svg')).toBe(
-      true,
+    expect(await create.evaluate((a) => a.querySelector('svg')?.nextSibling?.textContent)).toBe(
+      '新增訂單',
     );
     await create.click();
     await expect.poll(() => calls(page, 'visit')).toEqual([`visit ${TOOLS}/create`]);
