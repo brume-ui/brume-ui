@@ -12,6 +12,18 @@ describe('createInertiaAdapter', () => {
     expect(visit).toHaveBeenCalledWith('/a', expect.objectContaining({ preserveScroll: true }));
   });
 
+  it('visit reports when the request starts and finishes', () => {
+    vi.spyOn(router, 'visit').mockImplementation((_url, options) => {
+      options?.onStart?.({} as never);
+      options?.onFinish?.({} as never);
+    });
+    const onStart = vi.fn();
+    const onFinish = vi.fn();
+    createInertiaAdapter().visit('/a', { onStart, onFinish });
+    expect(onStart).toHaveBeenCalledExactlyOnceWith();
+    expect(onFinish).toHaveBeenCalledExactlyOnceWith();
+  });
+
   it('reload forwards only', () => {
     const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
     createInertiaAdapter().reload({ only: ['envelope'] });

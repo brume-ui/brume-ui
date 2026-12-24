@@ -5,6 +5,13 @@ export interface VisitOptions {
   preserveState?: boolean;
   only?: string[];
   replace?: boolean;
+  /**
+   * The request went out, so nothing (an unsaved form) stopped the visit. An adapter that calls it
+   * must call `onFinish` too; one that calls neither just shows no loading state.
+   */
+  onStart?(): void;
+  /** The visit is over: loaded, failed or cancelled by another one. */
+  onFinish?(): void;
 }
 
 export interface SubmitOptions {

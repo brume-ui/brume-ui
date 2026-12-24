@@ -1,5 +1,5 @@
 import { Loader2, type LucideIcon } from 'lucide-react';
-import type { ButtonHTMLAttributes, Ref } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { cn } from '../cn';
 import { PRESS } from '../motion/classes';
 import { FOCUS_RING } from './focus';
@@ -46,6 +46,32 @@ export function buttonClasses(variant: ButtonVariant = 'primary', size: ButtonSi
   );
 }
 
+/** What is inside a Button or a button-styled link, with a spinner over it while loading. */
+export function ButtonContent({ loading, children }: { loading: boolean; children: ReactNode }) {
+  return (
+    <>
+      {/* Content stays in the layout (hidden while loading) so the width never jumps. */}
+      <span
+        className={cn(
+          'br:inline-flex br:items-center br:gap-2 br:transition-[opacity,filter] br:duration-fade br:ease-out',
+          loading && 'br:opacity-0 br:blur-[2px]',
+        )}
+      >
+        {children}
+      </span>
+      {loading ? (
+        // Fades in over the hidden label; the spin itself stops under reduced motion.
+        <span className="br:absolute br:inline-flex br:animate-[br-fade-in_var(--br-duration-fade)_var(--br-ease-out)]">
+          <Loader2
+            aria-hidden="true"
+            className="br:size-4 br:animate-spin br:motion-reduce:animate-none"
+          />
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 export function Button({
   variant = 'primary',
   size = 'md',
@@ -71,13 +97,7 @@ export function Button({
         className,
       )}
     >
-      {/* Content stays in the layout (hidden while loading) so the width never jumps. */}
-      <span
-        className={cn(
-          'br:inline-flex br:items-center br:gap-2 br:transition-[opacity,filter] br:duration-fade br:ease-out',
-          loading && 'br:opacity-0 br:blur-[2px]',
-        )}
-      >
+      <ButtonContent loading={loading}>
         {Icon ? <Icon aria-hidden="true" className="br:size-4" /> : null}
         {children}
         {count ? (
@@ -92,16 +112,7 @@ export function Button({
             {countLabel ? <span className="br:sr-only">{countLabel}</span> : null}
           </>
         ) : null}
-      </span>
-      {loading ? (
-        // Fades in over the hidden label; the spin itself stops under reduced motion.
-        <span className="br:absolute br:inline-flex br:animate-[br-fade-in_var(--br-duration-fade)_var(--br-ease-out)]">
-          <Loader2
-            aria-hidden="true"
-            className="br:size-4 br:animate-spin br:motion-reduce:animate-none"
-          />
-        </span>
-      ) : null}
+      </ButtonContent>
     </button>
   );
 }

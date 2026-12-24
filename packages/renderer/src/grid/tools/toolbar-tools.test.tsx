@@ -449,9 +449,9 @@ describe('grid toolbar tools', () => {
 
 describe('button icon', () => {
   const iconFirst = (link: HTMLElement) => {
-    const first = link.firstElementChild;
-    expect(first?.tagName.toLowerCase()).toBe('svg');
-    expect(first?.getAttribute('aria-hidden')).toBe('true');
+    const icon = link.querySelector('svg');
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(icon?.nextSibling?.textContent).toBe('新增問答');
   };
 
   it('shows the icon before the label in a Grid toolbar', () => {

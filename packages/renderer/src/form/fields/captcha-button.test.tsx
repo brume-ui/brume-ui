@@ -239,7 +239,7 @@ describe('button node', () => {
   it('a plain click visits through the adapter', () => {
     const { adapter } = renderWithBrume(<NodesHarness form={buttonForm} />);
     fireEvent.click(screen.getByRole('link', { name: '說明文件' }));
-    expect(adapter.calls).toContainEqual({ fn: 'visit', args: ['/help'] });
+    expect(adapter.calls.filter((c) => c.fn === 'visit').map((c) => c.args[0])).toEqual(['/help']);
   });
   it('takes no part in validation, tabs or value collection', () => {
     expect(collectFields(buttonForm.nodes).map((f) => f.path)).toEqual(['name', 'meta.tag']);

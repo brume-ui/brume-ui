@@ -1,9 +1,15 @@
 import type { LucideIcon } from 'lucide-react';
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react';
+import {
+  type AnchorHTMLAttributes,
+  type ButtonHTMLAttributes,
+  type MouseEvent,
+  type ReactNode,
+  useState,
+} from 'react';
 import { cn } from '../cn';
 import { isPlainClick } from '../layout/menu-utils';
 import { useBrume } from '../provider';
-import { type ButtonSize, type ButtonVariant, buttonClasses } from './button';
+import { ButtonContent, type ButtonSize, type ButtonVariant, buttonClasses } from './button';
 import { FOCUS_RING } from './focus';
 
 export interface LinkProps
@@ -37,7 +43,7 @@ const TEXT =
 /**
  * A real `<a href>`: a plain left click on an internal link visits through the adapter, while
  * modified and middle clicks (new tab, new window) stay with the browser. External, download and
- * other-origin links are always native.
+ * other-origin links are always native. The button look spins while its visit loads.
  */
 export function Link({
   href,
@@ -51,25 +57,45 @@ export function Link({
   ...rest
 }: LinkProps) {
   const { adapter, t } = useBrume();
+  const [loading, setLoading] = useState(false);
+  const button = variant === 'button';
   const native = external || rest.download !== undefined || isCrossOrigin(href);
 
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event);
     if (native || !isPlainClick(event)) return;
     event.preventDefault();
-    adapter.visit(href);
+    if (loading) return;
+    if (button) {
+      adapter.visit(href, {
+        onStart: () => setLoading(true),
+        onFinish: () => setLoading(false),
+      });
+    } else adapter.visit(href);
   }
+
+  const icon = Icon ? <Icon aria-hidden="true" className="br:size-4 br:shrink-0" /> : null;
 
   return (
     <a
       {...rest}
       href={href}
       onClick={handleClick}
+      aria-busy={loading || undefined}
       {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-      className={cn(variant === 'button' ? buttonClasses(buttonVariant, size) : TEXT, FOCUS_RING)}
+      className={cn(button ? buttonClasses(buttonVariant, size) : TEXT, FOCUS_RING)}
     >
-      {Icon ? <Icon aria-hidden="true" className="br:size-4 br:shrink-0" /> : null}
-      {variant === 'text' ? <span className="br:truncate">{children}</span> : children}
+      {button ? (
+        <ButtonContent loading={loading}>
+          {icon}
+          {children}
+        </ButtonContent>
+      ) : (
+        <>
+          {icon}
+          <span className="br:truncate">{children}</span>
+        </>
+      )}
       {external ? <span className="br:sr-only">{t('link.newTab')}</span> : null}
     </a>
   );

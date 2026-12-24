@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Download } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { VisitOptions } from '../adapter';
 import { createMemoryAdapter } from '../memory-adapter';
 import { BrumeProvider } from '../provider';
 import { Link, LinkButton } from './link';
@@ -73,6 +74,46 @@ describe('Link', () => {
       </Link>,
     );
     expect(screen.getByRole('link').className).toContain('br:bg-accent');
+  });
+});
+
+describe('Link as a button: loading', () => {
+  const press = () => {
+    const adapter = setup(
+      <Link href="/admin/report?range=90" variant="button">
+        近 90 天
+      </Link>,
+    );
+    const link = screen.getByRole('link', { name: '近 90 天' });
+    fireEvent.click(link);
+    return { adapter, link, options: visits(adapter)[0]?.args[1] as VisitOptions };
+  };
+
+  it('spins from the start of its visit to the end, keeping its name', () => {
+    const { link, options } = press();
+    expect(link.getAttribute('aria-busy')).toBeNull();
+    act(() => options.onStart?.());
+    expect(link.getAttribute('aria-busy')).toBe('true');
+    expect(link.querySelector('svg.br\\:animate-spin')).not.toBeNull();
+    expect(screen.getByRole('link', { name: '近 90 天' })).toBe(link);
+    act(() => options.onFinish?.());
+    expect(link.getAttribute('aria-busy')).toBeNull();
+    expect(link.querySelector('svg')).toBeNull();
+  });
+
+  it('ignores another press while loading, and works again afterwards', () => {
+    const { adapter, link, options } = press();
+    act(() => options.onStart?.());
+    expect(fireEvent.click(link)).toBe(false);
+    expect(visits(adapter)).toHaveLength(1);
+    act(() => options.onFinish?.());
+    fireEvent.click(link);
+    expect(visits(adapter)).toHaveLength(2);
+  });
+
+  it('does not spin when the visit never starts (an unsaved form said no)', () => {
+    const { link } = press();
+    expect(link.getAttribute('aria-busy')).toBeNull();
   });
 });
 

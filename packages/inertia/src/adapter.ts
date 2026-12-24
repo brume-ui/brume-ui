@@ -48,7 +48,13 @@ function keepHash(requestedUrl: string) {
 /** BrumeAdapter backed by the Inertia router. Stateless, so one instance can be shared. */
 export function createInertiaAdapter(): BrumeAdapter {
   return {
-    visit: (url, options = {}) => router.visit(url, { ...options, onBeforeUpdate: keepHash(url) }),
+    visit: (url, { onStart, onFinish, ...options } = {}) =>
+      router.visit(url, {
+        ...options,
+        onStart: () => onStart?.(),
+        onFinish: () => onFinish?.(),
+        onBeforeUpdate: keepHash(url),
+      }),
     reload: (options = {}) => router.reload({ ...options, onBeforeUpdate: keepHash(currentUrl()) }),
     submit: (method, url, data, options = {}) =>
       router.visit(url, {
