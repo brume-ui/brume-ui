@@ -40,10 +40,18 @@ export function isCrossOrigin(href: string): boolean {
 const TEXT =
   'br:inline-flex br:max-w-full br:items-center br:gap-1 br:rounded-[4px] br:text-text br:underline br:decoration-border-strong br:underline-offset-2 br:transition-colors br:duration-fast br:hover:decoration-text';
 
+/** True when `href` is the page at `current` with another query: a filter, not a move. */
+function staysOnPage(href: string, current: string): boolean {
+  const from = new URL(current, window.location.href);
+  const to = new URL(href, from);
+  return to.pathname === from.pathname && to.hash === '';
+}
+
 /**
  * A real `<a href>`: a plain left click on an internal link visits through the adapter, while
  * modified and middle clicks (new tab, new window) stay with the browser. External, download and
- * other-origin links are always native. The button look spins while its visit loads.
+ * other-origin links are always native. The button look spins while its visit loads,
+ * and keeps the scroll position when it only changes the current page's query.
  */
 export function Link({
   href,
@@ -68,6 +76,7 @@ export function Link({
     if (loading) return;
     if (button) {
       adapter.visit(href, {
+        preserveScroll: staysOnPage(href, adapter.currentUrl()),
         onStart: () => setLoading(true),
         onFinish: () => setLoading(false),
       });

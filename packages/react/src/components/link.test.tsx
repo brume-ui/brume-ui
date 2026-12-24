@@ -117,6 +117,32 @@ describe('Link as a button: loading', () => {
   });
 });
 
+describe('Link as a button: scroll', () => {
+  const preserveScroll = (href: string) => {
+    const adapter = createMemoryAdapter('/admin/report?range=30');
+    const { unmount } = render(
+      <BrumeProvider adapter={adapter}>
+        <Link href={href} variant="button">
+          go
+        </Link>
+      </BrumeProvider>,
+    );
+    fireEvent.click(screen.getByRole('link'));
+    unmount();
+    return (visits(adapter)[0]?.args[1] as VisitOptions).preserveScroll;
+  };
+
+  it("stays put when it only changes the current page's query", () => {
+    expect(preserveScroll('/admin/report?range=90')).toBe(true);
+    expect(preserveScroll('?range=90')).toBe(true);
+  });
+
+  it('starts at the top of another page, and lets an anchor scroll', () => {
+    expect(preserveScroll('/admin/orders')).toBe(false);
+    expect(preserveScroll('/admin/report?range=90#products')).toBe(false);
+  });
+});
+
 describe('LinkButton', () => {
   it('is a button with the text-link look that runs onClick', () => {
     const onClick = vi.fn();
