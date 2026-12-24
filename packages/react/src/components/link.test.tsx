@@ -129,7 +129,7 @@ describe('Link as a button: scroll', () => {
     );
     fireEvent.click(screen.getByRole('link'));
     unmount();
-    return (visits(adapter)[0]?.args[1] as VisitOptions).preserveScroll;
+    return (visits(adapter)[0]?.args[1] as VisitOptions | undefined)?.preserveScroll;
   };
 
   it("stays put when it only changes the current page's query", () => {
