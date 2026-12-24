@@ -13,6 +13,15 @@ Brume admin-panel UI kit (pnpm monorepo).
 Without Laravel/Inertia, use `createFetchAdapter` + `BrumeRemotePage` with any backend: see
 [standalone use](docs/standalone.md).
 
+## 0.1.0-alpha.55
+
+Pin all installed Brume packages to `0.1.0-alpha.55` (schema `0.4.0`).
+A button-styled `Link` (a page's or toolbar's `button()`) shows the Button
+spinner from the start of its visit to its end and ignores presses in between.
+When it only changes the current page's query, the scroll position stays.
+`VisitOptions` gains optional `onStart` and `onFinish`; a custom adapter that
+calls neither shows no spinner.
+
 ## 0.1.0-alpha.54
 
 Pin all installed Brume packages to `0.1.0-alpha.54` (schema `0.4.0`).
