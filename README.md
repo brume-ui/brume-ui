@@ -13,6 +13,18 @@ Brume admin-panel UI kit (pnpm monorepo).
 Without Laravel/Inertia, use `createFetchAdapter` + `BrumeRemotePage` with any backend: see
 [standalone use](docs/standalone.md).
 
+## 0.1.0-alpha.56
+
+Pin all installed Brume packages to `0.1.0-alpha.56` (schema `0.4.0`).
+The batch bar now sticks to the bottom of the window instead of sitting above
+the toolbar, so ticking a row no longer moves the list. On phones a row shows
+only its ⋯ menu (exposed actions are inside it), opening the filters scrolls to
+the panel, and text fields are 16px so iOS does not zoom in. Long popovers such
+as the column menu scroll inside the window. After a row is deleted, focus moves
+to the row that takes its place.
+Date and datetime fields take two form tracks instead of one, to fit their
+calendar button: a stacked form that placed several on one line may wrap.
+
 ## 0.1.0-alpha.55
 
 Pin all installed Brume packages to `0.1.0-alpha.55` (schema `0.4.0`).
