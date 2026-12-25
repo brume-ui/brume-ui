@@ -74,6 +74,8 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
     [endpoint],
   );
   function finishActionForm(ran: boolean) {
+    if (ran && actionForm?.request.target === 'row')
+      keepRowFocus(String(actionForm.request.ids[0]));
     actionOwner.current?.(ran);
     actionOwner.current = null;
     setActionForm(null);
@@ -142,7 +144,13 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
 
   // The Grid's root, where the row-tool host finds the table to focus when a row is gone.
   const root = useRef<HTMLDivElement>(null);
-  const { openRowTool, registerRowActions, dialog: toolDialog } = useRowToolHost(page.rows, root);
+  const {
+    openRowTool,
+    registerRowActions,
+    keepRowFocus,
+    recoverFocus,
+    dialog: toolDialog,
+  } = useRowToolHost(page.rows, root);
 
   const grid = useMemo<GridContextValue>(
     () => ({
@@ -164,6 +172,8 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
       endAction,
       openRowTool,
       registerRowActions,
+      keepRowFocus,
+      recoverFocus,
     }),
     [
       page,
@@ -183,6 +193,8 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
       endAction,
       openRowTool,
       registerRowActions,
+      keepRowFocus,
+      recoverFocus,
     ],
   );
 
@@ -195,7 +207,6 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
     <GridContext.Provider value={grid}>
       <div ref={root} className="br:flex br:flex-col br:gap-4">
         {embedded ? null : <PageHeader title={page.title} description={page.description} />}
-        <BatchBar />
         <GridToolbar
           beforeSearch={toolbarStart}
           hidden={hidden}
@@ -232,6 +243,7 @@ function OwnedGridView({ page, onEdit, toolbarStart, embedded = false }: GridVie
             <GridFooter />
           </>
         )}
+        <BatchBar />
         {actionForm ? (
           <ActionFormDialog
             def={actionForm.def}

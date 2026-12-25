@@ -1,3 +1,4 @@
+import { cn } from '../cn';
 import { Calendar } from './calendar';
 import { TextInput } from './text-input';
 
@@ -42,9 +43,11 @@ export function DateInput({ value, onChange, withTime, label, calendar, ...rest 
   );
   if (!calendar) return input;
   return (
-    <div className={withTime ? 'br:flex br:flex-wrap br:gap-2' : 'br:flex br:gap-2'}>
-      {/* Wrap the calendar before it squeezes the native date and time segments. */}
-      {withTime ? <div className="br:min-w-0 br:flex-[1_1_240px]">{input}</div> : input}
+    <div className="br:flex br:flex-wrap br:gap-2">
+      {/* The calendar wraps before it squeezes the native segments or runs out of a narrow cell. */}
+      <div className={cn('br:min-w-0', withTime ? 'br:flex-[1_1_240px]' : 'br:flex-[1_1_140px]')}>
+        {input}
+      </div>
       <Calendar
         disabled={rest.disabled}
         min={rest.min}

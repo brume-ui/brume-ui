@@ -482,7 +482,7 @@ export function Combobox({
               if (open) close();
               else setEditing(false);
             }}
-            className="br:h-7 br:min-w-[6ch] br:flex-1 br:bg-transparent br:px-1.5 br:text-sm br:text-text br:outline-none br:placeholder:text-text-muted br:disabled:cursor-not-allowed"
+            className="br:h-7 br:min-w-[6ch] br:flex-1 br:bg-transparent br:px-1.5 br:text-sm br:pointer-coarse:text-base br:text-text br:outline-none br:placeholder:text-text-muted br:disabled:cursor-not-allowed"
           />
           {clearable && !multiple && values.length > 0 && !disabled ? (
             <IconButton

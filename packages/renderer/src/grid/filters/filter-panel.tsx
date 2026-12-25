@@ -1,7 +1,7 @@
 import { Button, Card, Field, useBrume } from '@brume-ui/brume-react';
 import type { FilterDef, FilterPanel, FilterValue } from '@brume-ui/brume-schema';
 import { ListFilter } from 'lucide-react';
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useGrid } from '../grid-context';
 import { useGridNavigation } from '../use-grid-navigation';
 import { FilterInputControl, withFilter } from './filter-input';
@@ -127,6 +127,17 @@ export function FilterPanelView({ id, open }: FilterPanelViewProps) {
     setDraft(pickFilters(applied, defs));
   }
 
+  const panel = useRef<HTMLElement>(null);
+  // On a small screen the panel can open below the fold, where the press seems to do nothing:
+  // bring it into view and continue from it. A panel already in view leaves both alone.
+  useEffect(() => {
+    const element = panel.current;
+    if (!open || !element) return;
+    const before = element.getBoundingClientRect().top;
+    element.scrollIntoView?.({ block: 'nearest' });
+    if (element.getBoundingClientRect().top !== before) element.focus({ preventScroll: true });
+  }, [open]);
+
   if (!page.filters || placed.length === 0) return null;
 
   const apply = () => {
@@ -137,7 +148,14 @@ export function FilterPanelView({ id, open }: FilterPanelViewProps) {
   };
 
   return (
-    <section id={id} hidden={!open} aria-label={t('grid.filter')}>
+    <section
+      ref={panel}
+      id={id}
+      hidden={!open}
+      tabIndex={-1}
+      aria-label={t('grid.filter')}
+      data-brume-filter-panel=""
+    >
       {/* The inputs mount only while open, so a closed panel asks for no remote labels. */}
       {open ? (
         <Card>

@@ -32,7 +32,7 @@ describe('ActionBar', () => {
     );
     const bar = () => screen.getByRole('region', { name: '操作' });
     expect(bar().className).toContain('br:sticky');
-    expect(bar().className).toContain('br:bottom-0');
+    expect(bar().className).toContain('br:bottom-2');
     rerender(
       <ActionBar aria-label="操作" sticky="top">
         x

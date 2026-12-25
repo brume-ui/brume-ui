@@ -12,11 +12,13 @@ export const HIGHLIGHT_RING =
 
 /**
  * Border, colours, type, height and motion of text-like controls, without radius or padding.
+ * Text is 16px on touch screens: iOS Safari zooms the page in when a field with smaller text gets
+ * focus, so a text field that does not start from this needs `pointer-coarse:text-base` too.
  * Controls with their own shape (the search pill) start from this: tailwind-merge does not know
  * the radius tokens, so overriding `rounded-input` with `rounded-pill` would leave both classes.
  */
 export const CONTROL_SKIN =
-  'br:border br:bg-surface br:text-text br:text-sm br:h-9 br:transition-[color,background-color,border-color] br:duration-fast br:ease-out br:disabled:opacity-50 br:disabled:cursor-not-allowed br:placeholder:text-text-muted';
+  'br:border br:bg-surface br:text-text br:text-sm br:pointer-coarse:text-base br:h-9 br:transition-[color,background-color,border-color] br:duration-fast br:ease-out br:disabled:opacity-50 br:disabled:cursor-not-allowed br:placeholder:text-text-muted';
 
 export const CONTROL_BASE = `br:rounded-input br:px-3 ${CONTROL_SKIN}`;
 

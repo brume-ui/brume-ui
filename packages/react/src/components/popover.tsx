@@ -51,7 +51,11 @@ export function Popover({
             onEscapeKeyDown?.(event);
           }}
           aria-labelledby={title ? titleId : undefined}
-          className={cn(POPOVER_SURFACE, 'br:w-[min(20rem,calc(100vw-2rem))] br:p-4')}
+          className={cn(
+            POPOVER_SURFACE,
+            // A long panel (every column of a wide list) scrolls inside the space there is.
+            'br:max-h-(--radix-popover-content-available-height) br:w-[min(20rem,calc(100vw-2rem))] br:overflow-y-auto br:p-4',
+          )}
         >
           {title ? (
             <div id={titleId} className="br:mb-3 br:text-sm br:font-semibold br:text-text">

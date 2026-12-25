@@ -9,17 +9,17 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-/** The `sm` breakpoint: below it fixed columns are off (the actions column is not affected). */
+/** The `sm` breakpoint: below it fixed columns are off (the actions column stays, narrower). */
 const WIDE_QUERY = '(min-width: 640px)';
 
-function subscribeWide(onChange: () => void): () => void {
+export function subscribeWide(onChange: () => void): () => void {
   if (typeof matchMedia !== 'function') return () => {};
   const mq = matchMedia(WIDE_QUERY);
   mq.addEventListener('change', onChange);
   return () => mq.removeEventListener('change', onChange);
 }
 /** Without matchMedia (tests, server) the viewport counts as wide. */
-const isWide = () => typeof matchMedia !== 'function' || matchMedia(WIDE_QUERY).matches;
+export const isWide = () => typeof matchMedia !== 'function' || matchMedia(WIDE_QUERY).matches;
 
 export interface FixedColumnsInput {
   scrollRef: RefObject<HTMLElement | null>;

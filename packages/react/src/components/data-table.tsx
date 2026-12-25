@@ -20,6 +20,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { cn } from '../cn';
 import { prefersReducedMotion } from '../motion/reduced-motion';
@@ -30,7 +31,7 @@ import { EmptyState, type EmptyStateProps } from './empty-state';
 import { FOCUS_RING } from './focus';
 import { Skeleton } from './skeleton';
 import { useFitColumn } from './use-fit-column';
-import { useFixedColumns } from './use-fixed-columns';
+import { isWide, subscribeWide, useFixedColumns } from './use-fixed-columns';
 import { useSortableSetup } from './use-sortable-setup';
 
 export interface DataColumn<T> {
@@ -131,6 +132,8 @@ const DRAG_STATES = [
 ].join(' ');
 /** The actions column's width while its content fits; wider content grows it (useFitColumn). */
 const ACTIONS_COLUMN_REM = 10;
+/** On phones: room for the ⋯ alone. The column is sticky, so 10rem would hide half of the row. */
+const PHONE_ACTIONS_COLUMN_REM = 4;
 /** Ids of the non-data columns among the sticky cells (data columns use their keys). */
 const HANDLE_ID = '\u0000handle';
 const SELECT_ID = '\u0000select';
@@ -380,7 +383,8 @@ export function DataTable<T>({
   const scrollRef = useRef<HTMLDivElement>(null);
   // Exposed row buttons (icon + label) can need more than 10rem: the column then grows so the ⋯
   // button stays inside it. Content that fits keeps exactly 10rem.
-  const actionsColumn = useFitColumn(ACTIONS_COLUMN_REM);
+  const wide = useSyncExternalStore(subscribeWide, isWide, () => true);
+  const actionsColumn = useFitColumn(wide ? ACTIONS_COLUMN_REM : PHONE_ACTIONS_COLUMN_REM);
   // A scroll container must be reachable by keyboard when it actually scrolls (WCAG 2.1.1).
   const { overflows: scrolls, moreAtEnd, moreAtStart } = useHorizontalOverflow(scrollRef);
   // The handle and checkbox columns stick with the left-fixed ones (even when those are hidden:

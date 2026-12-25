@@ -424,7 +424,7 @@ export function TagsInput({
               setOpen(false);
               setActive(-1);
             }}
-            className="br:h-7 br:min-w-[8ch] br:flex-1 br:bg-transparent br:px-1.5 br:text-sm br:text-text br:outline-none br:placeholder:text-text-muted br:disabled:cursor-not-allowed"
+            className="br:h-7 br:min-w-[8ch] br:flex-1 br:bg-transparent br:px-1.5 br:text-sm br:pointer-coarse:text-base br:text-text br:outline-none br:placeholder:text-text-muted br:disabled:cursor-not-allowed"
           />
         </div>
       </RadixPopover.Anchor>

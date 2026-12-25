@@ -66,9 +66,8 @@ export function isLongField(def: FieldDef): boolean {
 }
 /** Fields whose values are a few characters wide: one stacked track instead of two. */
 export function isShortField(def: FieldDef): boolean {
-  return ['number', 'decimal', 'currency', 'rate', 'date', 'datetime', 'time', 'switch'].includes(
-    def.type,
-  );
+  // Dates are not here: with their calendar button they need the ordinary two tracks.
+  return ['number', 'decimal', 'currency', 'rate', 'time', 'switch'].includes(def.type);
 }
 /** A field cell's span in the stacked grid (see Stacked). */
 function cellClass(def: FieldDef, layout: 'stacked' | 'horizontal'): string {

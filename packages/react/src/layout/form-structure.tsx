@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { buttonClasses } from '../components/button';
 import { Card } from './card';
+import { reserveToastClearance } from './toast-clearance';
 
 /** True inside a FormSection card: nested blocks render flat instead of as another card. */
 const InFormSection = createContext(false);
@@ -145,18 +146,6 @@ export function FormFieldset({ legend, children }: { legend: string; children: R
   );
 }
 
-/**
- * The toaster reads one variable on <html>, so every mounted form reports its own clearance here
- * and the largest wins: a form that unmounts (a modal form closing over a page form, or the old
- * page of a transition) never clears or overwrites the value another form still needs.
- */
-const toastClearances = new Map<object, number>();
-function syncToastClearance() {
-  const style = document.documentElement.style;
-  if (toastClearances.size === 0) style.removeProperty('--br-toast-clearance');
-  else style.setProperty('--br-toast-clearance', `${Math.max(...toastClearances.values())}px`);
-}
-
 /** Footer clearance tracks wrapping, zoom and localization rather than assuming a fixed height. */
 export function FormPageContent({
   children,
@@ -167,16 +156,7 @@ export function FormPageContent({
 }) {
   const footer = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(96);
-  // An object, not useId: separate React roots hand out the same ids.
-  const [key] = useState(() => ({}));
-  useLayoutEffect(() => {
-    toastClearances.set(key, height + 24);
-    syncToastClearance();
-    return () => {
-      toastClearances.delete(key);
-      syncToastClearance();
-    };
-  }, [key, height]);
+  useLayoutEffect(() => reserveToastClearance(height + 24), [height]);
   useLayoutEffect(() => {
     const element = footer.current;
     if (!element) return;

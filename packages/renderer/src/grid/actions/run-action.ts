@@ -146,7 +146,7 @@ export function useActionRunner(): {
   const { adapter, t } = useBrume();
   const confirm = useConfirm();
   const { refresh } = useGridNavigation();
-  const { page, runningActions, startAction, endAction, runFormAction } = useGrid();
+  const { page, runningActions, startAction, endAction, runFormAction, keepRowFocus } = useGrid();
   const endpoint = page.endpoints?.action;
 
   const run = useCallback(
@@ -163,18 +163,33 @@ export function useActionRunner(): {
         started = startAction(key);
         return started;
       };
+      const refreshAfter = () => {
+        if (target === 'row') keepRowFocus?.(String(ids[0]));
+        refresh();
+      };
       try {
         return await runAction(
           def,
           { target, ids },
-          { adapter, t, confirm, refresh, endpoint, onRequest, runFormAction },
+          { adapter, t, confirm, refresh: refreshAfter, endpoint, onRequest, runFormAction },
           target === 'row' && row ? { label: rowLabel(page, row), values: row } : undefined,
         );
       } finally {
         if (started) endAction(key);
       }
     },
-    [adapter, t, confirm, refresh, endpoint, page, startAction, endAction, runFormAction],
+    [
+      adapter,
+      t,
+      confirm,
+      refresh,
+      endpoint,
+      page,
+      startAction,
+      endAction,
+      runFormAction,
+      keepRowFocus,
+    ],
   );
   const isRunning = useCallback(
     (def: ActionDef, target: ActionRequest['target'], ids: ActionRequest['ids']) =>

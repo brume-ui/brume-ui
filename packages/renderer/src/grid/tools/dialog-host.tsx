@@ -30,6 +30,9 @@ export interface RowToolHost {
   openRowTool(def: RowToolDef, row: GridRow, url: string, opener?: HTMLElement | null): void;
   /** Records a row's actions cell (where its ⋯ button lives); returns its removal. */
   registerRowActions(rowId: string, element: HTMLElement): () => void;
+  /** See GridContextValue. */
+  keepRowFocus(rowId: string): void;
+  recoverFocus(): void;
   /** The dialog, to render once inside the Grid. */
   dialog: ReactNode;
 }
@@ -50,6 +53,11 @@ function tableTarget(root: HTMLElement | null): HTMLElement | null {
   return target;
 }
 
+function focusLost(): boolean {
+  const active = document.activeElement;
+  return !active || active === document.body || !active.isConnected;
+}
+
 /**
  * The grid-level host for row tools that open a dialog (lazy modal, dialog form, dialog table).
  * One dialog at a time; closing hands focus back to what opened it (the exposed button or the row's
@@ -65,7 +73,8 @@ export function useRowToolHost(
   const cells = useRef(new Map<string, HTMLElement>());
   const opener = useRef<HTMLElement | null>(null);
   const openRow = useRef<string | null>(null);
-  const savedRow = useRef<string | null>(null);
+  // `index`: where the row stood, when the row that takes its place should get focus.
+  const savedRow = useRef<{ id: string; index?: number } | null>(null);
   const stopWaiting = useRef<(() => void) | null>(null);
 
   // The saved row's claim on focus lasts until the reload answers (the rows change). The adapter
@@ -77,9 +86,9 @@ export function useRowToolHost(
     stopWaiting.current = null;
   }, []);
   const rememberSaved = useCallback(
-    (rowId: string) => {
+    (rowId: string, index?: number) => {
       forgetSaved();
-      savedRow.current = rowId;
+      savedRow.current = { id: rowId, index };
       const onPress = () => forgetSaved();
       document.addEventListener('pointerdown', onPress, true);
       document.addEventListener('keydown', onPress, true);
@@ -129,14 +138,28 @@ export function useRowToolHost(
 
   // The reload after a save answered: a row that is gone took the focused ⋯ with it.
   useEffect(() => {
-    const id = savedRow.current;
-    if (id === null) return;
+    const saved = savedRow.current;
+    if (saved === null) return;
     forgetSaved();
-    if (rows.some((row) => String(row.id) === id)) return;
-    const active = document.activeElement;
-    if (!active || active === document.body || !active.isConnected)
-      tableTarget(root.current)?.focus();
+    if (rows.some((row) => String(row.id) === saved.id)) return;
+    if (!focusLost()) return;
+    const next = saved.index === undefined ? undefined : (rows[saved.index] ?? rows.at(-1));
+    const menu = next ? menuButton(cells.current.get(String(next.id))) : null;
+    (menu ?? tableTarget(root.current))?.focus();
   }, [rows, root, forgetSaved]);
+
+  const keepRowFocus = useCallback(
+    (rowId: string) => {
+      const index = rows.findIndex((row) => String(row.id) === rowId);
+      if (index >= 0) rememberSaved(rowId, index);
+    },
+    [rows, rememberSaved],
+  );
+  const recoverFocus = useCallback(() => {
+    requestAnimationFrame(() => {
+      if (focusLost()) tableTarget(root.current)?.focus({ preventScroll: true });
+    });
+  }, [root]);
 
   const onOpenChange = useCallback((open: boolean) => {
     if (!open) setState((prev) => (prev ? { ...prev, open: false } : prev));
@@ -184,5 +207,5 @@ export function useRowToolHost(
         />
       );
   }
-  return { openRowTool, registerRowActions, dialog };
+  return { openRowTool, registerRowActions, keepRowFocus, recoverFocus, dialog };
 }

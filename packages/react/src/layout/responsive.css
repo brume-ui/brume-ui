@@ -40,3 +40,8 @@
 [data-brume-toaster] {
   bottom: var(--br-toast-clearance, 1rem);
 }
+
+/* Opened below the fold the panel is scrolled into view: clear of the 56px app header. */
+[data-brume-filter-panel] {
+  scroll-margin-block: 4.5rem 1rem;
+}

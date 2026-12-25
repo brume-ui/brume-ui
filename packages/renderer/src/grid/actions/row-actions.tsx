@@ -130,7 +130,11 @@ function useRowMenu(row: GridRow) {
   return { items, runner };
 }
 
-/** The last cell of a row: up to two exposed actions or tools as pill buttons, then the ⋯ menu. */
+/**
+ * The last cell of a row: up to two exposed actions or tools as pill buttons, then the ⋯ menu.
+ * Phones show only the ⋯ (it lists the exposed ones too): this column is sticky, and the buttons
+ * would cover half of the row.
+ */
 export function RowActions({ row }: { row: GridRow }) {
   const { page, openRowTool, registerRowActions } = useGrid();
   const { t } = useBrume();
@@ -148,46 +152,48 @@ export function RowActions({ row }: { row: GridRow }) {
     .slice(0, MAX_EXPOSED);
   return (
     <div ref={cellRef} className="br:inline-flex br:items-center br:justify-end br:gap-1.5">
-      {exposed.map((entry) => {
-        if (entry.type === 'action') {
-          const def = entry.def;
+      <div className="br:sm:contents br:max-sm:hidden">
+        {exposed.map((entry) => {
+          if (entry.type === 'action') {
+            const def = entry.def;
+            return (
+              <Button
+                key={def.key}
+                variant="outline"
+                size="sm"
+                loading={isRunning(def, 'row', [row.id])}
+                onClick={() => void run?.(def, 'row', [row.id], row)}
+              >
+                {def.label}
+              </Button>
+            );
+          }
+          const { def, url } = entry;
+          const icon = def.icon ? resolveIcon(def.icon) : undefined;
+          const button =
+            def.kind === 'link' ? (
+              <Link href={url} variant="button" size="sm" external={def.newTab} iconStart={icon}>
+                {def.label}
+              </Link>
+            ) : openRowTool ? (
+              <Button
+                variant="outline"
+                size="sm"
+                iconStart={icon}
+                aria-haspopup="dialog"
+                onClick={(event) => openRowTool(def, row, url, event.currentTarget)}
+              >
+                {def.label}
+              </Button>
+            ) : null;
+          if (!button) return null;
           return (
-            <Button
-              key={def.key}
-              variant="outline"
-              size="sm"
-              loading={isRunning(def, 'row', [row.id])}
-              onClick={() => void run?.(def, 'row', [row.id], row)}
-            >
-              {def.label}
-            </Button>
+            <Fragment key={def.key}>
+              {def.tooltip ? <Tooltip text={def.tooltip}>{button}</Tooltip> : button}
+            </Fragment>
           );
-        }
-        const { def, url } = entry;
-        const icon = def.icon ? resolveIcon(def.icon) : undefined;
-        const button =
-          def.kind === 'link' ? (
-            <Link href={url} variant="button" size="sm" external={def.newTab} iconStart={icon}>
-              {def.label}
-            </Link>
-          ) : openRowTool ? (
-            <Button
-              variant="outline"
-              size="sm"
-              iconStart={icon}
-              aria-haspopup="dialog"
-              onClick={(event) => openRowTool(def, row, url, event.currentTarget)}
-            >
-              {def.label}
-            </Button>
-          ) : null;
-        if (!button) return null;
-        return (
-          <Fragment key={def.key}>
-            {def.tooltip ? <Tooltip text={def.tooltip}>{button}</Tooltip> : button}
-          </Fragment>
-        );
-      })}
+        })}
+      </div>
       <ActionMenu items={items} label={t('menu.moreActions', { name: rowLabel(page, row) })} />
     </div>
   );

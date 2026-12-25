@@ -56,6 +56,13 @@ export interface GridContextValue {
   openRowTool?(def: RowToolDef, row: GridRow, url: string, opener?: HTMLElement | null): void;
   /** Records a row's actions cell, so the host can find that row's ⋯ button; returns its removal. */
   registerRowActions?(rowId: string, element: HTMLElement): () => void;
+  /**
+   * An action ran on this row and the list is about to reload: if the row is gone then and focus
+   * went with it, focus moves to the row now in its place (or the table).
+   */
+  keepRowFocus?(rowId: string): void;
+  /** After the next render: if focus was lost with a removed control, moves it to the table. */
+  recoverFocus?(): void;
 }
 
 export const GridContext = createContext<GridContextValue | null>(null);
